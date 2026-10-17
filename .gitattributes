@@ -1,0 +1,6 @@
+# توحيد نهايات الأسطر: ملفات gradlew يجب أن تبقى LF لتعمل على Linux (بناء GitHub Actions).
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.jar binary
