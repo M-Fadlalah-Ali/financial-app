@@ -34,13 +34,29 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: تهيئة أدوات أندرويد
-        uses: android-actions/setup-android@v3
-
-      - name: تثبيت حِزم SDK المطلوبة وقبول التراخيص
+      # لا نستخدم android-actions/setup-android@v3 لأنه يفشل على المُشغِّلات
+      # الحديثة عند محاولة قبول التراخيص تفاعلياً. صورة ubuntu-latest تأتي
+      # أصلاً مزوّدة بـ Android SDK، فنستخدمها مباشرة.
+      - name: تهيئة أدوات أندرويد وقبول التراخيص
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+          TOOLS="$SDK/cmdline-tools/latest/bin"
+          if [ ! -x "$TOOLS/sdkmanager" ]; then
+            FOUND="$(find "$SDK/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND" ]; then TOOLS="$(dirname "$FOUND")"; fi
+          fi
+          echo "أداة sdkmanager: $TOOLS/sdkmanager"
+          echo "$TOOLS" >> "$GITHUB_PATH"
+
+          # قبول تراخيص SDK (الأمر التفاعلي ينتهي بخطأ عند انقطاع yes، لذا نتجاهله)
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+          "$TOOLS/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+          echo "sdk.dir=$SDK" > android/local.properties
 
       - name: تثبيت اعتماديات npm
         run: npm ci

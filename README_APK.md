@@ -27,6 +27,10 @@
 
 البناء يحدث على خوادم GitHub مجاناً، وأنت ترفع الشيفرة (~2 ميجا) وتنزّل APK (~10 ميجا).
 
+> **المستودع أُنشئ فعلاً في هذه الجلسة:** <https://github.com/mfadlalah/financial-app>
+> **صفحة البناء:** <https://github.com/mfadlalah/financial-app/actions>
+> ويعمل البناء تلقائياً عند كل رفع إلى الفرع `main`.
+
 ### الخطوة 1 — أنشئ رمز وصول شخصي
 1. افتح: GitHub ← **Settings** ← **Developer settings** ← **Personal access tokens** ← **Tokens (classic)**.
 2. **Generate new token (classic)**.
