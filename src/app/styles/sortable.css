@@ -1,0 +1,44 @@
+/* Sortable item and drag handle. */
+
+.sortable-item {
+  position: relative;
+}
+
+.sortable-handle {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  /* يقارب الزر من النص التالي له (الاسم)، دون تقليص مساحة اللمس. */
+  margin-inline-end: -12px;
+  background: transparent;
+  border: none;
+  margin-inline-start: -12px;
+  color: var(--color-fg-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* منطقة لمس موسَّعة 44×44، شفافة، بلا أثر بصري أو على التخطيط. */
+.sortable-handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+.sortable-handle:active {
+  cursor: grabbing;
+}
+
+.sortable-handle svg {
+  display: block;
+}

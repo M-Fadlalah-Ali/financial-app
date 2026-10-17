@@ -1,0 +1,240 @@
+import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type { Currency, Debt, DebtType, Person } from '../../db/types';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { formatAmount } from '../utils/format';
+import { formatDateDisplay } from '../utils/date';
+import '../styles/filters.css';
+import '../styles/debts.css';
+
+interface Props {
+  onBack?: () => void;
+  onOpenDebtDetails?: (debtId: number) => void;
+}
+
+type StatusFilter = 'all' | 'active' | 'settled' | 'archived';
+type TypeFilter = 'all' | DebtType;
+
+const STATUS_LABELS: Record<StatusFilter, string> = {
+  all: 'الكل',
+  active: 'نشط',
+  settled: 'مسدَّد',
+  archived: 'مؤرشف',
+};
+
+const TYPE_LABELS: Record<TypeFilter, string> = {
+  all: 'الكل',
+  PAYABLE: 'عليّ',
+  RECEIVABLE: 'لي',
+};
+
+export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [currencyFilter, setCurrencyFilter] = useState<number | 'all'>('all');
+
+  const data = useLiveQuery(async () => {
+    const [debts, currencies, people] = await Promise.all([
+      db.table('debts').toArray(),
+      db.table('currencies').toArray(),
+      db.table('people').toArray(),
+    ]);
+    return { debts, currencies, people };
+  }, []);
+
+  const filteredDebts = useMemo(() => {
+    if (!data) return [];
+    return data.debts.filter((d) => {
+      if (statusFilter === 'archived') {
+        if (!d.isArchived) return false;
+      } else if (statusFilter === 'active') {
+        if (d.isArchived || d.status !== 'active') return false;
+      } else if (statusFilter === 'settled') {
+        if (d.isArchived || d.status !== 'settled') return false;
+      }
+
+      if (typeFilter !== 'all' && d.type !== typeFilter) return false;
+      if (currencyFilter !== 'all' && d.currencyId !== currencyFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [data, statusFilter, typeFilter, currencyFilter]);
+
+  const sortedDebts = useMemo(() => {
+    const copy = [...filteredDebts];
+    copy.sort((a, b) => b.createdAt - a.createdAt);
+    return copy;
+  }, [filteredDebts]);
+
+  if (!data) {
+    return (
+      <div className="main-screen">
+        <ScreenHeader title="الديون" onBack={onBack} />
+      </div>
+    );
+  }
+
+  const currencyById = new Map<number, Currency>();
+  for (const c of data.currencies) currencyById.set(c.id, c);
+
+  const personById = new Map<number, Person>();
+  for (const p of data.people) personById.set(p.id, p);
+
+  const openAdd = () => {
+    onOpenDebtDetails?.(-1);
+  };
+
+  const openDetails = (d: Debt) => {
+    onOpenDebtDetails?.(d.id);
+  };
+
+  const activeCurrencies = data.currencies.filter((c) => !c.isArchived);
+
+  return (
+    <div className="main-screen">
+      <ScreenHeader title="الديون" onBack={onBack} />
+
+      <div className="main-body">
+        <div className="filters-row">
+          <div className="filter-cell">
+            <span className="filter-label">الحالة</span>
+            <select
+              className={`filter-select${
+                statusFilter !== 'all' ? ' selected' : ''
+              }`}
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as StatusFilter)
+              }
+            >
+              {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
+                <option key={k} value={k}>
+                  {STATUS_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">النوع</span>
+            <select
+              className={`filter-select${
+                typeFilter !== 'all' ? ' selected' : ''
+              }`}
+              value={typeFilter}
+              onChange={(e) =>
+                setTypeFilter(e.target.value as TypeFilter)
+              }
+            >
+              {(Object.keys(TYPE_LABELS) as TypeFilter[]).map((k) => (
+                <option key={k} value={k}>
+                  {TYPE_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">العملة</span>
+            <select
+              className={`filter-select${
+                currencyFilter !== 'all' ? ' selected' : ''
+              }`}
+              value={currencyFilter === 'all' ? '' : String(currencyFilter)}
+              onChange={(e) =>
+                setCurrencyFilter(
+                  e.target.value === '' ? 'all' : Number(e.target.value),
+                )
+              }
+            >
+              <option value="">الكل</option>
+              {activeCurrencies.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {sortedDebts.length === 0 ? (
+          <div className="event-empty">
+            {statusFilter === 'archived'
+              ? 'لا توجد ديون مؤرشفة.'
+              : statusFilter === 'settled'
+              ? 'لا توجد ديون مسدَّدة.'
+              : 'لا توجد ديون.'}
+          </div>
+        ) : (
+          <div className="debts-list">
+            {sortedDebts.map((debt) => {
+              const currency = currencyById.get(debt.currencyId);
+              const person = personById.get(debt.personId);
+              const paid = debt.originalAmount - debt.remainingAmount;
+              const dp = currency?.decimalPlaces ?? 2;
+              const sym = currency?.symbol ?? currency?.code ?? '';
+
+              return (
+                <div
+                  key={debt.id}
+                  className="debt-row"
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openDetails(debt)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') openDetails(debt);
+                  }}
+                >
+                  <div className="debt-row-header">
+                    <div className="debt-row-header-right">
+                      <span className="debt-person-name">
+                        {person?.name ?? '—'}
+                      </span>
+                      <span className="debt-type-badge">
+                        {debt.type === 'PAYABLE' ? 'عليّ' : 'لي'}
+                      </span>
+                      {debt.isArchived && (
+                        <span className="debt-status-tag">مؤرشف</span>
+                      )}
+                      {debt.status === 'settled' && !debt.isArchived && (
+                        <span className="debt-status-tag">مسدَّد</span>
+                      )}
+                    </div>
+                    <span className="debt-row-header-amount">
+                      {formatAmount(debt.remainingAmount, dp)} {sym}
+                    </span>
+                  </div>
+
+                  <div className="debt-row-line">
+                    أصل الدين: {formatAmount(debt.originalAmount, dp)} {sym}
+                  </div>
+
+                  <div className="debt-row-line">
+                    المسدَّد: {formatAmount(paid, dp)} {sym}
+                  </div>
+
+                  <div className="debt-row-line">
+                    الاستحقاق:{' '}
+                    {debt.dueDate
+                      ? formatDateDisplay(debt.dueDate)
+                      : '—'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="settings-add-button"
+          onClick={openAdd}
+        >
+          + إضافة دين
+        </button>
+      </div>
+    </div>
+  );
+}

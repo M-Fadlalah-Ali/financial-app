@@ -1,0 +1,247 @@
+import { useCallback, useRef, useState } from 'react';
+import { MainScreen } from './app/screens/MainScreen';
+import { SettingsScreen } from './app/screens/SettingsScreen';
+import { DebtsScreen } from './app/screens/DebtsScreen';
+import { DebtDetailsScreen } from './app/screens/DebtDetailsScreen';
+import { PlansScreen } from './app/screens/PlansScreen';
+import { PlanDetailsScreen } from './app/screens/PlanDetailsScreen';
+import {
+  ReportsScreen,
+  type ReportKind,
+} from './app/screens/ReportsScreen';
+import { IncomeExpenseReportScreen } from './app/screens/IncomeExpenseReportScreen';
+import { WalletMovementReportScreen } from './app/screens/WalletMovementReportScreen';
+import { TransfersReportScreen } from './app/screens/TransfersReportScreen';
+import { DebtsReportScreen } from './app/screens/DebtsReportScreen';
+import { EventLogScreen } from './app/screens/EventLogScreen';
+import { WalletsOverviewScreen } from './app/screens/WalletsOverviewScreen';
+import { TransactionDialog } from './app/components/TransactionDialog';
+import { DebtDialog } from './app/components/DebtDialog';
+import { PlanDialog } from './app/components/PlanDialog';
+import { ThemeApplier } from './app/components/ThemeApplier';
+import type { BottomBarTab } from './app/components/BottomBar';
+import { exitApp, useBackFallback } from './app/native/backButton';
+import './app/styles/native.css';
+
+type Screen =
+  | { kind: 'main' }
+  | { kind: 'settings' }
+  | { kind: 'walletsOverview' }
+  | { kind: 'debts' }
+  | { kind: 'debtDetails'; debtId: number }
+  | { kind: 'plans' }
+  | { kind: 'planDetails'; planId: number }
+  | { kind: 'reports' }
+  | { kind: 'report'; reportKind: ReportKind }
+  | { kind: 'eventLog' };
+
+/**
+ * الشاشة الأب لكل شاشة، مطابقة تماماً لدوال onBack المستعملة في العرض.
+ * تُستعمل لزر الرجوع في أندرويد. `null` تعني أننا في الجذر (الشاشة الرئيسية).
+ */
+function parentOf(screen: Screen): Screen | null {
+  switch (screen.kind) {
+    case 'main':
+      return null;
+    case 'debtDetails':
+      return { kind: 'debts' };
+    case 'planDetails':
+      return { kind: 'plans' };
+    case 'report':
+      return { kind: 'reports' };
+    default:
+      return { kind: 'main' };
+  }
+}
+
+/** مهلة الخروج بضغطتين متتاليتين على زر الرجوع. */
+const EXIT_CONFIRM_MS = 2000;
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>({ kind: 'main' });
+  const [txOpen, setTxOpen] = useState(false);
+  const [debtDialogOpen, setDebtDialogOpen] = useState(false);
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [exitHint, setExitHint] = useState(false);
+
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  const lastBackAtRef = useRef(0);
+  const exitHintTimerRef = useRef<number | undefined>(undefined);
+
+  const handleBack = useCallback(() => {
+    const parent = parentOf(screenRef.current);
+    if (parent) {
+      setScreen(parent);
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastBackAtRef.current < EXIT_CONFIRM_MS) {
+      lastBackAtRef.current = 0;
+      window.clearTimeout(exitHintTimerRef.current);
+      setExitHint(false);
+      void exitApp();
+      return;
+    }
+
+    lastBackAtRef.current = now;
+    setExitHint(true);
+    window.clearTimeout(exitHintTimerRef.current);
+    exitHintTimerRef.current = window.setTimeout(
+      () => setExitHint(false),
+      EXIT_CONFIRM_MS,
+    );
+  }, []);
+
+  useBackFallback(handleBack);
+
+  const handleNavigate = (tab: BottomBarTab) => {
+    switch (tab) {
+      case 'settings':
+        setScreen({ kind: 'settings' });
+        return;
+      case 'debts':
+        setScreen({ kind: 'debts' });
+        return;
+      case 'plans':
+        setScreen({ kind: 'plans' });
+        return;
+      case 'reports':
+        setScreen({ kind: 'reports' });
+        return;
+    }
+  };
+
+  const goHome = () => setScreen({ kind: 'main' });
+
+  const handleOpenDebtDetails = (debtId: number) => {
+    if (debtId === -1) {
+      setDebtDialogOpen(true);
+      return;
+    }
+    setScreen({ kind: 'debtDetails', debtId });
+  };
+
+  const handleOpenPlanDetails = (planId: number) => {
+    if (planId === -1) {
+      setPlanDialogOpen(true);
+      return;
+    }
+    setScreen({ kind: 'planDetails', planId });
+  };
+
+  let content;
+  switch (screen.kind) {
+    case 'main':
+      content = (
+        <MainScreen
+          onNavigate={handleNavigate}
+          onOpenEventLog={() => setScreen({ kind: 'eventLog' })}
+          onOpenWallets={() => setScreen({ kind: 'walletsOverview' })}
+          onOpenAdd={() => setTxOpen(true)}
+        />
+      );
+      break;
+    case 'settings':
+      content = <SettingsScreen onBack={goHome} />;
+      break;
+    case 'walletsOverview':
+      content = <WalletsOverviewScreen onBack={goHome} />;
+      break;
+    case 'debts':
+      content = (
+        <DebtsScreen
+          onBack={goHome}
+          onOpenDebtDetails={handleOpenDebtDetails}
+        />
+      );
+      break;
+    case 'debtDetails':
+      content = (
+        <DebtDetailsScreen
+          debtId={screen.debtId}
+          onBack={() => setScreen({ kind: 'debts' })}
+        />
+      );
+      break;
+    case 'plans':
+      content = (
+        <PlansScreen
+          onBack={goHome}
+          onOpenPlanDetails={handleOpenPlanDetails}
+        />
+      );
+      break;
+    case 'planDetails':
+      content = (
+        <PlanDetailsScreen
+          planId={screen.planId}
+          onBack={() => setScreen({ kind: 'plans' })}
+        />
+      );
+      break;
+    case 'reports':
+      content = (
+        <ReportsScreen
+          onBack={goHome}
+          onOpenReport={(k) =>
+            setScreen({ kind: 'report', reportKind: k })
+          }
+        />
+      );
+      break;
+    case 'report':
+      if (screen.reportKind === 'incomeExpense') {
+        content = (
+          <IncomeExpenseReportScreen
+            onBack={() => setScreen({ kind: 'reports' })}
+          />
+        );
+      } else if (screen.reportKind === 'walletMovement') {
+        content = (
+          <WalletMovementReportScreen
+            onBack={() => setScreen({ kind: 'reports' })}
+          />
+        );
+      } else if (screen.reportKind === 'transfers') {
+        content = (
+          <TransfersReportScreen
+            onBack={() => setScreen({ kind: 'reports' })}
+          />
+        );
+      } else if (screen.reportKind === 'debts') {
+        content = (
+          <DebtsReportScreen
+            onBack={() => setScreen({ kind: 'reports' })}
+          />
+        );
+      }
+      break;
+    case 'eventLog':
+      content = <EventLogScreen onBack={goHome} />;
+      break;
+  }
+
+  return (
+    <>
+      <ThemeApplier />
+      {content}
+      {exitHint && (
+        <div className="exit-hint" role="status">
+          اضغط «رجوع» مرة أخرى للخروج
+        </div>
+      )}
+      <TransactionDialog open={txOpen} onClose={() => setTxOpen(false)} />
+      <DebtDialog
+        open={debtDialogOpen}
+        debt={null}
+        onClose={() => setDebtDialogOpen(false)}
+      />
+      <PlanDialog
+        open={planDialogOpen}
+        onClose={() => setPlanDialogOpen(false)}
+      />
+    </>
+  );
+}

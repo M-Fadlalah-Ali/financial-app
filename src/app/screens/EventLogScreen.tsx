@@ -1,0 +1,443 @@
+import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type {
+  Category,
+  Currency,
+  EventType,
+  FinancialEvent,
+  Wallet,
+} from '../../db/types';
+import { EditEventDialog } from '../components/EditEventDialog';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { formatAmount } from '../utils/format';
+import {
+  computeDateRange,
+  quickRangeFullLabel,
+  QUICK_DATE_RANGE_ORDER,
+  type QuickDateRange,
+} from '../utils/dateRange';
+import '../styles/filters.css';
+
+interface Props {
+  onBack?: () => void;
+}
+
+const TYPE_LABELS: Record<EventType, string> = {
+  INCOME: 'إيراد',
+  EXPENSE: 'مصروف',
+  TRANSFER: 'تحويل',
+  TRANSFER_FEE: 'رسوم تحويل',
+  DEBT_CREATION: 'دين',
+  DEBT_PAYMENT: 'سداد دين',
+  DEBT_RECEIPT: 'قبض دين',
+  RETURN_EXPENSE: 'مرتجع مصروف',
+  RETURN_INCOME: 'مرتجع إيراد',
+  ADJUSTMENT: 'تسوية',
+  INITIAL_BALANCE: 'رصيد بدئي',
+};
+
+const DAY_NAMES_AR = [
+  'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
+
+function formatDateShort(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayName = DAY_NAMES_AR[dt.getUTCDay()];
+  const dd = String(d).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  return `${dayName} ${dd}-${mm}`;
+}
+
+export function EventLogScreen({ onBack }: Props) {
+  const [dateKind, setDateKind] = useState<QuickDateRange>('month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [currencyId, setCurrencyId] = useState<number | 'all'>('all');
+  const [walletId, setWalletId] = useState<number | 'all'>('all');
+  const [typeFilter, setTypeFilter] = useState<EventType | 'all'>('all');
+  const [categoryId, setCategoryId] = useState<number | 'all'>('all');
+  const [sortDesc, setSortDesc] = useState(true);
+  const [editEventId, setEditEventId] = useState<number | null>(null);
+
+  const data = useLiveQuery(async () => {
+    const [events, wallets, currencies, categories] = await Promise.all([
+      db.table('financialEvents').toArray(),
+      db.table('wallets').toArray(),
+      db.table('currencies').toArray(),
+      db.table('categories').toArray(),
+    ]);
+    return { events, wallets, currencies, categories };
+  }, []);
+
+  const filteredEvents = useMemo(() => {
+    if (!data) return [];
+    const { from, to } = computeDateRange(
+      dateKind,
+      customFrom,
+      customTo,
+    );
+    const walletById = new Map<number, Wallet>();
+    for (const w of data.wallets) walletById.set(w.id, w);
+
+    return data.events.filter((e) => {
+      if (from !== undefined && (e.date ?? '') < from) return false;
+      if (to !== undefined && (e.date ?? '') > to) return false;
+
+      if (typeFilter !== 'all' && e.type !== typeFilter) return false;
+      if (categoryId !== 'all' && e.categoryId !== categoryId) return false;
+
+      if (walletId !== 'all') {
+        if (
+          e.sourceWalletId !== walletId &&
+          e.destinationWalletId !== walletId
+        ) {
+          return false;
+        }
+      }
+
+      if (currencyId !== 'all') {
+        const src = walletById.get(e.sourceWalletId);
+        const dst =
+          e.destinationWalletId !== undefined
+            ? walletById.get(e.destinationWalletId)
+            : undefined;
+        const matchSrc = src?.currencyId === currencyId;
+        const matchDst = dst?.currencyId === currencyId;
+        if (!matchSrc && !matchDst) return false;
+      }
+
+      return true;
+    });
+  }, [
+    data,
+    dateKind,
+    customFrom,
+    customTo,
+    typeFilter,
+    categoryId,
+    walletId,
+    currencyId,
+  ]);
+
+  const sortedEvents = useMemo(() => {
+    const copy = [...filteredEvents];
+    copy.sort((a, b) => {
+      const da = a.date ?? '';
+      const dbb = b.date ?? '';
+      if (da !== dbb) {
+        const cmp = da.localeCompare(dbb);
+        return sortDesc ? -cmp : cmp;
+      }
+      const c = a.createdAt - b.createdAt;
+      if (c !== 0) return sortDesc ? -c : c;
+      return sortDesc ? b.id - a.id : a.id - b.id;
+    });
+    return copy;
+  }, [filteredEvents, sortDesc]);
+
+  if (!data) {
+    return (
+      <div className="main-screen">
+        <ScreenHeader title="سجل الحركات" onBack={onBack} />
+      </div>
+    );
+  }
+
+  const walletById = new Map<number, Wallet>();
+  for (const w of data.wallets) walletById.set(w.id, w);
+
+  const currencyById = new Map<number, Currency>();
+  for (const c of data.currencies) currencyById.set(c.id, c);
+
+  const categoryById = new Map<number, Category>();
+  for (const c of data.categories) categoryById.set(c.id, c);
+
+  return (
+    <div className="main-screen">
+      <ScreenHeader title="سجل الحركات" onBack={onBack} />
+
+      <div className="main-body">
+        <div className="filters-row">
+          <div className="filter-cell">
+            <span className="filter-label">التاريخ</span>
+            <select
+              className={`filter-select${
+                dateKind !== 'all' ? ' selected' : ''
+              }`}
+              value={dateKind}
+              onChange={(e) =>
+                setDateKind(e.target.value as QuickDateRange)
+              }
+            >
+              {QUICK_DATE_RANGE_ORDER.map((k) => (
+                <option key={k} value={k}>
+                  {quickRangeFullLabel(k)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">العملة</span>
+            <select
+              className={`filter-select${
+                currencyId !== 'all' ? ' selected' : ''
+              }`}
+              value={currencyId === 'all' ? '' : String(currencyId)}
+              onChange={(e) =>
+                setCurrencyId(
+                  e.target.value === '' ? 'all' : Number(e.target.value),
+                )
+              }
+            >
+              <option value="">الكل</option>
+              {data.currencies.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">المحفظة</span>
+            <select
+              className={`filter-select${
+                walletId !== 'all' ? ' selected' : ''
+              }`}
+              value={walletId === 'all' ? '' : String(walletId)}
+              onChange={(e) =>
+                setWalletId(
+                  e.target.value === '' ? 'all' : Number(e.target.value),
+                )
+              }
+            >
+              <option value="">الكل</option>
+              {data.wallets.map((w) => (
+                <option key={w.id} value={String(w.id)}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">النوع</span>
+            <select
+              className={`filter-select${
+                typeFilter !== 'all' ? ' selected' : ''
+              }`}
+              value={typeFilter}
+              onChange={(e) =>
+                setTypeFilter(e.target.value as EventType | 'all')
+              }
+            >
+              <option value="all">الكل</option>
+              {(Object.keys(TYPE_LABELS) as EventType[]).map((k) => (
+                <option key={k} value={k}>
+                  {TYPE_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">التصنيف</span>
+            <select
+              className={`filter-select${
+                categoryId !== 'all' ? ' selected' : ''
+              }`}
+              value={categoryId === 'all' ? '' : String(categoryId)}
+              onChange={(e) =>
+                setCategoryId(
+                  e.target.value === '' ? 'all' : Number(e.target.value),
+                )
+              }
+            >
+              <option value="">الكل</option>
+              {data.categories.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {dateKind === 'custom' && (
+          <div className="filter-custom-range">
+            <input
+              type="date"
+              value={customFrom}
+              onChange={(e) => setCustomFrom(e.target.value)}
+            />
+            <input
+              type="date"
+              value={customTo}
+              onChange={(e) => setCustomTo(e.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="event-sort-row">
+          <button
+            type="button"
+            className="event-sort-btn"
+            onClick={() => setSortDesc((v) => !v)}
+          >
+            {sortDesc ? 'الأحدث أولاً ↓' : 'الأقدم أولاً ↑'}
+          </button>
+        </div>
+
+        {sortedEvents.length === 0 ? (
+          <div className="event-empty">لا توجد حركات.</div>
+        ) : (
+          <div className="event-list">
+            {sortedEvents.map((event) => (
+              <EventRow
+                key={event.id}
+                event={event}
+                walletById={walletById}
+                currencyById={currencyById}
+                categoryById={categoryById}
+                onClick={() => setEditEventId(event.id)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <EditEventDialog
+        open={editEventId !== null}
+        eventId={editEventId}
+        onClose={() => setEditEventId(null)}
+      />
+    </div>
+  );
+}
+
+/* ---------- Row ---------- */
+
+interface RowProps {
+  event: FinancialEvent;
+  walletById: Map<number, Wallet>;
+  currencyById: Map<number, Currency>;
+  categoryById: Map<number, Category>;
+  onClick: () => void;
+}
+
+function EventRow({
+  event,
+  walletById,
+  currencyById,
+  categoryById,
+  onClick,
+}: RowProps) {
+  const sourceWallet = walletById.get(event.sourceWalletId);
+  const destWallet =
+    event.destinationWalletId !== undefined
+      ? walletById.get(event.destinationWalletId)
+      : undefined;
+
+  const sourceCurrency = sourceWallet
+    ? currencyById.get(sourceWallet.currencyId)
+    : undefined;
+  const destCurrency = destWallet
+    ? currencyById.get(destWallet.currencyId)
+    : undefined;
+
+  const category = event.categoryId
+    ? categoryById.get(event.categoryId)
+    : undefined;
+
+  const isTransfer = event.type === 'TRANSFER';
+  const isCrossCurrency =
+    isTransfer &&
+    sourceCurrency !== undefined &&
+    destCurrency !== undefined &&
+    sourceCurrency.id !== destCurrency.id;
+
+  const typeLabel = (() => {
+    if (event.type === 'ADJUSTMENT') {
+      return event.adjustmentDirection === 'INCREASE'
+        ? 'تسوية زيادة'
+        : 'تسوية نقصان';
+    }
+    if (event.type === 'DEBT_CREATION') {
+      return event.debtType === 'PAYABLE' ? 'اقتراض' : 'إقراض';
+    }
+    return TYPE_LABELS[event.type];
+  })();
+
+  const walletDisplay = (() => {
+    if (isTransfer && destWallet) {
+      return `${sourceWallet?.name ?? '—'} → ${destWallet.name}`;
+    }
+    return sourceWallet?.name ?? '—';
+  })();
+
+  const subtitle = category?.name ?? event.notes ?? '';
+
+  const dateDisplay = event.date ? formatDateShort(event.date) : '';
+
+  return (
+    <div
+      className="event-row"
+      role="button"
+      tabIndex={0}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onClick();
+      }}
+      style={{ cursor: 'pointer' }}
+    >
+      <div className="event-row-main">
+        <div className="event-row-title">
+          {dateDisplay && (
+            <span className="event-row-date">{dateDisplay}</span>
+          )}
+          <span>{typeLabel}</span>
+        </div>
+        <div className="event-row-subtitle">
+          {walletDisplay}
+          {subtitle && ` · ${subtitle}`}
+        </div>
+      </div>
+
+      <div className="event-amount">
+        {isCrossCurrency && sourceCurrency && destCurrency ? (
+          <>
+            <span>
+              {formatAmount(event.amount, sourceCurrency.decimalPlaces)}{' '}
+              {sourceCurrency.symbol ?? sourceCurrency.code}
+            </span>
+            <span className="event-amount-arrow">←</span>
+            <span>
+              {formatAmount(
+                event.destinationAmount ?? 0,
+                destCurrency.decimalPlaces,
+              )}{' '}
+              {destCurrency.symbol ?? destCurrency.code}
+            </span>
+          </>
+        ) : (
+          <span>
+            {formatAmount(
+              event.amount,
+              sourceCurrency?.decimalPlaces ?? 2,
+            )}{' '}
+            {sourceCurrency?.symbol ?? sourceCurrency?.code ?? ''}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}

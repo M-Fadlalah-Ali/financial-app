@@ -1,0 +1,423 @@
+import 'fake-indexeddb/auto';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { db } from '../../src/db/database';
+import { ValidationError } from '../../src/db/errors';
+import {
+  BACKUP_APP_VERSION,
+  BACKUP_SCHEMA_VERSION,
+  backupToJson,
+  exportBackup,
+  getBackupCounts,
+  importBackup,
+  parseBackupJson,
+  validateBackup,
+} from '../../src/services/backupService';
+import { createCategory } from '../../src/services/categoryService';
+import { createCurrency } from '../../src/services/currencyService';
+import { createPerson } from '../../src/services/personService';
+import {
+  reorderCurrencies,
+} from '../../src/services/currencyService';
+import { createWallet } from '../../src/services/walletService';
+
+/* ---------- Fixture ---------- */
+
+async function seed(): Promise<{
+  usdId: number;
+  eurId: number;
+  walletId: number;
+  categoryId: number;
+  personId: number;
+}> {
+  const usdId = await createCurrency({
+    name: 'USD',
+    code: 'USD',
+    decimalPlaces: 2,
+  });
+  const eurId = await createCurrency({
+    name: 'EUR',
+    code: 'EUR',
+    decimalPlaces: 2,
+  });
+  // Make USD primary (first in order).
+  await reorderCurrencies([usdId, eurId], 'all');
+
+  const walletId = await createWallet({
+    name: 'Main',
+    currencyId: usdId,
+    initialBalance: 1000,
+  });
+
+  const categoryId = await createCategory({
+    name: 'Food',
+    type: 'EXPENSE',
+  });
+
+  const personId = await createPerson({ name: 'Ali' });
+
+  return { usdId, eurId, walletId, categoryId, personId };
+}
+
+/* ---------- Export ---------- */
+
+describe('exportBackup — A14', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('produces a backup with the expected metadata', async () => {
+    await seed();
+    const backup = await exportBackup();
+    expect(backup.appVersion).toBe(BACKUP_APP_VERSION);
+    expect(backup.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(backup.encrypted).toBe(false);
+    expect(typeof backup.exportedAt).toBe('string');
+  });
+
+  it('includes all rows from all tables', async () => {
+    const f = await seed();
+    const backup = await exportBackup();
+
+    expect(backup.data.currencies).toHaveLength(2);
+    expect(backup.data.wallets).toHaveLength(1);
+    expect(backup.data.categories).toHaveLength(1);
+    expect(backup.data.people).toHaveLength(1);
+    // wallet creation added an INITIAL_BALANCE event.
+    expect(backup.data.financialEvents.length).toBeGreaterThanOrEqual(1);
+    expect(backup.data.debts).toHaveLength(0);
+    expect(backup.data.debtPayments).toHaveLength(0);
+    expect(backup.data.financialPlans).toHaveLength(0);
+    expect(backup.data.planPayments).toHaveLength(0);
+
+    void f;
+  });
+
+  it('serializes to JSON and back', async () => {
+    await seed();
+    const original = await exportBackup();
+    const json = backupToJson(original);
+    const parsed = parseBackupJson(json);
+
+    expect(parsed.appVersion).toBe(original.appVersion);
+    expect(parsed.schemaVersion).toBe(original.schemaVersion);
+    expect(parsed.data.currencies.length).toBe(
+      original.data.currencies.length,
+    );
+  });
+
+  it('returns per-table counts', async () => {
+    await seed();
+    const backup = await exportBackup();
+    const counts = getBackupCounts(backup);
+    expect(counts.currencies).toBe(2);
+    expect(counts.wallets).toBe(1);
+    expect(counts.categories).toBe(1);
+    expect(counts.people).toBe(1);
+  });
+});
+
+/* ---------- Validation ---------- */
+
+describe('validateBackup — A14', () => {
+  it('rejects non-object input', () => {
+    expect(() => validateBackup(null)).toThrow(ValidationError);
+    expect(() => validateBackup('string')).toThrow(ValidationError);
+    expect(() => validateBackup(42)).toThrow(ValidationError);
+  });
+
+  it('rejects missing appVersion', () => {
+    expect(() =>
+      validateBackup({
+        schemaVersion: 1,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: false,
+        data: {},
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects wrong schemaVersion', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.7.1',
+        schemaVersion: 99,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: false,
+        data: {},
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects encrypted backups', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.7.1',
+        schemaVersion: 1,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: true,
+        data: {},
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects missing data object', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.7.1',
+        schemaVersion: 1,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: false,
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a missing table', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.7.1',
+        schemaVersion: 1,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: false,
+        data: {
+          currencies: [],
+          wallets: [],
+          categories: [],
+          people: [],
+          settings: [],
+          financialEvents: [],
+          debts: [],
+          debtPayments: [],
+          financialPlans: [],
+          // planPayments missing
+        },
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('rejects a table that is not an array', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.7.1',
+        schemaVersion: 1,
+        exportedAt: '2026-10-07T00:00:00.000Z',
+        encrypted: false,
+        data: {
+          currencies: {},
+          wallets: [],
+          categories: [],
+          people: [],
+          settings: [],
+          financialEvents: [],
+          debts: [],
+          debtPayments: [],
+          financialPlans: [],
+          planPayments: [],
+        },
+      }),
+    ).toThrow(ValidationError);
+  });
+
+  it('accepts a well-formed empty backup', () => {
+    const result = validateBackup({
+      appVersion: '2.7.1',
+      schemaVersion: 1,
+      exportedAt: '2026-10-07T00:00:00.000Z',
+      encrypted: false,
+      data: {
+        currencies: [],
+        wallets: [],
+        categories: [],
+        people: [],
+        settings: [],
+        financialEvents: [],
+        debts: [],
+        debtPayments: [],
+        financialPlans: [],
+        planPayments: [],
+      },
+    });
+    expect(result.schemaVersion).toBe(1);
+  });
+
+  it('parseBackupJson rejects invalid JSON', () => {
+    expect(() => parseBackupJson('not json')).toThrow(ValidationError);
+  });
+
+  it('parseBackupJson rejects valid JSON that is not a backup', () => {
+    expect(() =>
+      parseBackupJson(JSON.stringify({ hello: 'world' })),
+    ).toThrow(ValidationError);
+  });
+});
+
+/* ---------- Import ---------- */
+
+describe('importBackup — A14', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('imports a backup into an empty database', async () => {
+    await seed();
+    const backup = await exportBackup();
+
+    await Promise.all(db.tables.map((table) => table.clear()));
+
+    await importBackup(backup);
+
+    expect(await db.table('currencies').count()).toBe(2);
+    expect(await db.table('wallets').count()).toBe(1);
+    expect(await db.table('categories').count()).toBe(1);
+    expect(await db.table('people').count()).toBe(1);
+  });
+
+  it('replaces existing data', async () => {
+    await seed();
+    const backup = await exportBackup();
+
+    // Add extra data that should be wiped.
+    await createCurrency({
+      name: 'GBP',
+      code: 'GBP',
+      decimalPlaces: 2,
+    });
+    await createPerson({ name: 'Sara' });
+
+    await importBackup(backup);
+
+    // Only the two currencies from the backup should remain.
+    expect(await db.table('currencies').count()).toBe(2);
+    expect(await db.table('people').count()).toBe(1);
+  });
+
+  it('preserves ids across round-trip', async () => {
+    const f = await seed();
+    const backup = await exportBackup();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(backup);
+
+    const currency = await db.table('currencies').get(f.usdId);
+    expect(currency).toBeDefined();
+    expect(currency?.code).toBe('USD');
+
+    const wallet = await db.table('wallets').get(f.walletId);
+    expect(wallet).toBeDefined();
+    expect(wallet?.name).toBe('Main');
+  });
+
+  it('preserves the primary currency across round-trip', async () => {
+    const f = await seed();
+    const backup = await exportBackup();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(backup);
+
+    const usd = await db.table('currencies').get(f.usdId);
+    expect(usd?.isPrimary).toBe(true);
+    expect(usd?.primaryMarker).toBe(1);
+  });
+
+  it('preserves the initial balance marker across round-trip', async () => {
+    const f = await seed();
+    const backup = await exportBackup();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(backup);
+
+    const initial = await db
+      .table('financialEvents')
+      .where('initialBalanceMarker')
+      .equals(f.walletId)
+      .first();
+    expect(initial).toBeDefined();
+    expect(initial?.type).toBe('INITIAL_BALANCE');
+  });
+
+  it('restores settings', async () => {
+    await seed();
+    await db.table('settings').put({
+      key: 'theme_mode',
+      value: 'dark',
+      updatedAt: Date.now(),
+    });
+    const backup = await exportBackup();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(backup);
+
+    const row = await db.table('settings').get('theme_mode');
+    expect(row?.value).toBe('dark');
+  });
+
+  it('rejects an invalid backup without altering existing data', async () => {
+    await seed();
+    const currencyCountBefore = await db.table('currencies').count();
+
+    await expect(
+      importBackup({ invalid: true }),
+    ).rejects.toThrow(ValidationError);
+
+    expect(await db.table('currencies').count()).toBe(currencyCountBefore);
+  });
+
+  it('handles import of an empty backup', async () => {
+    await seed();
+    const emptyBackup = {
+      appVersion: '2.7.1',
+      schemaVersion: 1,
+      exportedAt: '2026-10-07T00:00:00.000Z',
+      encrypted: false,
+      data: {
+        currencies: [],
+        wallets: [],
+        categories: [],
+        people: [],
+        settings: [],
+        financialEvents: [],
+        debts: [],
+        debtPayments: [],
+        financialPlans: [],
+        planPayments: [],
+      },
+    };
+
+    await importBackup(emptyBackup);
+
+    expect(await db.table('currencies').count()).toBe(0);
+    expect(await db.table('wallets').count()).toBe(0);
+  });
+
+  it('round-trips through JSON string', async () => {
+    const f = await seed();
+    const backup = await exportBackup();
+    const json = backupToJson(backup);
+    await Promise.all(db.tables.map((table) => table.clear()));
+
+    const parsed = parseBackupJson(json);
+    await importBackup(parsed);
+
+    const wallet = await db.table('wallets').get(f.walletId);
+    expect(wallet).toBeDefined();
+    expect(wallet?.name).toBe('Main');
+  });
+
+  it('preserves financial events across round-trip', async () => {
+    const f = await seed();
+    const eventsBefore = await db.table('financialEvents').count();
+    const backup = await exportBackup();
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(backup);
+
+    const eventsAfter = await db.table('financialEvents').count();
+    expect(eventsAfter).toBe(eventsBefore);
+
+    void f;
+  });
+});

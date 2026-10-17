@@ -1,0 +1,326 @@
+import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type {
+  Category,
+  Currency,
+  EventType,
+  FinancialEvent,
+  Wallet,
+} from '../../db/types';
+import { BottomBar, type BottomBarTab } from '../components/BottomBar';
+import { EditEventDialog } from '../components/EditEventDialog';
+import { formatAmount, formatAmountWithSymbol } from '../utils/format';
+import { useWalletsOverview } from '../hooks/useWalletsOverview';
+import '../styles/main.css';
+
+interface Props {
+  onNavigate?: (tab: BottomBarTab) => void;
+  onOpenEventLog?: () => void;
+  onOpenWallets?: () => void;
+  onOpenAdd?: () => void;
+}
+
+const TYPE_LABELS: Record<EventType, string> = {
+  INCOME: 'إيراد',
+  EXPENSE: 'مصروف',
+  TRANSFER: 'تحويل',
+  TRANSFER_FEE: 'رسوم تحويل',
+  DEBT_CREATION: 'دين',
+  DEBT_PAYMENT: 'سداد دين',
+  DEBT_RECEIPT: 'قبض دين',
+  RETURN_EXPENSE: 'مرتجع مصروف',
+  RETURN_INCOME: 'مرتجع إيراد',
+  ADJUSTMENT: 'تسوية',
+  INITIAL_BALANCE: 'رصيد بدئي',
+};
+
+function todayISO(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function signedAmount(
+  type: EventType,
+  amount: number,
+  event: FinancialEvent,
+): { sign: string; value: number } {
+  switch (type) {
+    case 'INCOME':
+    case 'RETURN_EXPENSE':
+    case 'DEBT_RECEIPT':
+    case 'INITIAL_BALANCE':
+      return { sign: '+', value: amount };
+    case 'EXPENSE':
+    case 'TRANSFER_FEE':
+    case 'RETURN_INCOME':
+    case 'DEBT_PAYMENT':
+      return { sign: '−', value: amount };
+    case 'DEBT_CREATION':
+      return event.debtType === 'RECEIVABLE'
+        ? { sign: '−', value: amount }
+        : { sign: '+', value: amount };
+    case 'ADJUSTMENT':
+      return event.adjustmentDirection === 'DECREASE'
+        ? { sign: '−', value: amount }
+        : { sign: '+', value: amount };
+    case 'TRANSFER':
+      return { sign: '−', value: amount };
+    default:
+      return { sign: '', value: amount };
+  }
+}
+
+export function MainScreen({
+  onNavigate,
+  onOpenEventLog,
+  onOpenWallets,
+  onOpenAdd,
+}: Props) {
+  const data = useWalletsOverview();
+  const [editEventId, setEditEventId] = useState<number | null>(null);
+
+  const currencies = useLiveQuery(
+    async (): Promise<Currency[]> => db.table('currencies').toArray(),
+    [],
+  );
+  const wallets = useLiveQuery(
+    async (): Promise<Wallet[]> => db.table('wallets').toArray(),
+    [],
+  );
+  const categories = useLiveQuery(
+    async (): Promise<Category[]> => db.table('categories').toArray(),
+    [],
+  );
+
+  const todayEvents = useLiveQuery(async () => {
+    const today = todayISO();
+    const events = (await db
+      .table('financialEvents')
+      .where('date')
+      .equals(today)
+      .toArray()) as FinancialEvent[];
+    events.sort((a, b) => b.createdAt - a.createdAt);
+    return events.slice(0, 5);
+  }, []);
+
+  const walletById = useMemo(() => {
+    const m = new Map<number, Wallet>();
+    if (wallets) for (const w of wallets) m.set(w.id, w);
+    return m;
+  }, [wallets]);
+
+  const currencyById = useMemo(() => {
+    const m = new Map<number, Currency>();
+    if (currencies) for (const c of currencies) m.set(c.id, c);
+    return m;
+  }, [currencies]);
+
+  const categoryById = useMemo(() => {
+    const m = new Map<number, Category>();
+    if (categories) for (const c of categories) m.set(c.id, c);
+    return m;
+  }, [categories]);
+
+  if (data === undefined) {
+    return (
+      <div className="main-screen">
+        <div className="main-body" />
+        <BottomBar onNavigate={onNavigate} />
+      </div>
+    );
+  }
+
+  const { wallets: walletRows, totals, hasActiveCurrency } = data;
+
+  const currencyOfTotalsById = new Map<number, Currency>();
+  for (const t of totals) currencyOfTotalsById.set(t.currency.id, t.currency);
+
+  return (
+    <div className="main-screen">
+      <div className="main-body">
+        <div className="main-card">
+          <button
+            type="button"
+            className="main-card-header"
+            onClick={onOpenWallets}
+          >
+            <span className="main-card-title">المحافظ</span>
+            <span className="main-card-arrow">←</span>
+          </button>
+
+          {!hasActiveCurrency ? (
+            <div className="empty-state">
+              <p>لا توجد عملة نشطة. يُرجى تفعيل عملة واحدة على الأقل.</p>
+            </div>
+          ) : walletRows.length === 0 ? (
+            <div className="empty-state">
+              <p>لا توجد محافظ. يُرجى إنشاء محفظة أولاً.</p>
+            </div>
+          ) : (
+            <>
+              {walletRows.map(({ wallet, balance }) => {
+                const currency = currencyOfTotalsById.get(wallet.currencyId);
+                return (
+                  <div key={wallet.id} className="main-wallet-row">
+                    <span className="main-wallet-name">{wallet.name}</span>
+                    <span className="main-wallet-balance">
+                      {currency
+                        ? formatAmountWithSymbol(balance, currency)
+                        : String(balance)}
+                    </span>
+                  </div>
+                );
+              })}
+
+              {totals.length > 0 && (
+                <div className="main-totals">
+                  {totals.map(({ currency, total }) => (
+                    <div key={currency.id} className="main-totals-row">
+                      <span className="main-totals-label">
+                        مجموع {currency.name}
+                      </span>
+                      <span>{formatAmountWithSymbol(total, currency)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="main-card">
+          <div className="main-events-header">
+            <span className="main-events-title">حركات اليوم</span>
+            <button
+              type="button"
+              className="main-events-view-all"
+              onClick={onOpenEventLog}
+            >
+              عرض الكل ←
+            </button>
+          </div>
+
+          {todayEvents === undefined && (
+            <div className="event-empty">جارٍ التحميل…</div>
+          )}
+
+          {todayEvents !== undefined && todayEvents.length === 0 && (
+            <div className="main-events-empty">
+              <div className="main-events-empty-title">
+                لا توجد حركات اليوم
+              </div>
+              <div className="main-events-empty-desc">
+                سجّل ما صرفته وما قبضته لتتابع أموالك بدقة.
+              </div>
+              <button
+                type="button"
+                className="main-events-empty-btn"
+                onClick={onOpenAdd}
+              >
+                + سجّل حركة
+              </button>
+            </div>
+          )}
+
+          {todayEvents !== undefined && todayEvents.length > 0 && (
+            <div className="main-events-list">
+              {todayEvents.map((event) => {
+                const wallet = walletById.get(event.sourceWalletId);
+                const currency = wallet
+                  ? currencyById.get(wallet.currencyId)
+                  : undefined;
+                const dp = currency?.decimalPlaces ?? 2;
+                const sym = currency?.symbol ?? currency?.code ?? '';
+
+                const cat = event.categoryId
+                  ? categoryById.get(event.categoryId)
+                  : undefined;
+
+                const { sign, value } = signedAmount(
+                  event.type,
+                  event.amount,
+                  event,
+                );
+
+                const typeLabel = (() => {
+                  if (event.type === 'ADJUSTMENT') {
+                    return event.adjustmentDirection === 'INCREASE'
+                      ? 'تسوية زيادة'
+                      : 'تسوية نقصان';
+                  }
+                  if (event.type === 'DEBT_CREATION') {
+                    return event.debtType === 'PAYABLE'
+                      ? 'اقتراض'
+                      : 'إقراض';
+                  }
+                  return TYPE_LABELS[event.type];
+                })();
+
+                return (
+                  <div
+                    key={event.id}
+                    className="main-event-row"
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setEditEventId(event.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') setEditEventId(event.id);
+                    }}
+                  >
+                    <div className="main-event-info">
+                      <div className="main-event-title">
+                        {typeLabel}
+                        {cat && ` · ${cat.name}`}
+                      </div>
+                      {event.notes && (
+                        <div className="main-event-notes">
+                          {event.notes}
+                        </div>
+                      )}
+                    </div>
+                    <div className="main-event-amount">
+                      {sign}
+                      {formatAmount(value, dp)} {sym}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <BottomBar onNavigate={onNavigate} />
+
+      <button
+        type="button"
+        className="main-fab"
+        aria-label="إضافة حركة"
+        onClick={onOpenAdd}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="28"
+          height="28"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+
+      <EditEventDialog
+        open={editEventId !== null}
+        eventId={editEventId}
+        onClose={() => setEditEventId(null)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,522 @@
+// 03 §1 — PWA uses camelCase for fields and plural names for tables.
+
+// 03 §3.5
+export const EVENT_TYPE = {
+  INCOME: 'INCOME',
+  EXPENSE: 'EXPENSE',
+  TRANSFER: 'TRANSFER',
+  TRANSFER_FEE: 'TRANSFER_FEE',
+  DEBT_CREATION: 'DEBT_CREATION',
+  DEBT_PAYMENT: 'DEBT_PAYMENT',
+  DEBT_RECEIPT: 'DEBT_RECEIPT',
+  RETURN_EXPENSE: 'RETURN_EXPENSE',
+  RETURN_INCOME: 'RETURN_INCOME',
+  ADJUSTMENT: 'ADJUSTMENT',
+  INITIAL_BALANCE: 'INITIAL_BALANCE'
+} as const;
+
+// 03 §3.5
+export type EventType =
+  (typeof EVENT_TYPE)[keyof typeof EVENT_TYPE];
+
+// 03 §3.6
+export const DEBT_TYPE = {
+  PAYABLE: 'PAYABLE',
+  RECEIVABLE: 'RECEIVABLE'
+} as const;
+
+// 03 §3.6
+export type DebtType =
+  (typeof DEBT_TYPE)[keyof typeof DEBT_TYPE];
+
+// 03 §3.6
+export const DEBT_STATUS = {
+  ACTIVE: 'active',
+  SETTLED: 'settled'
+} as const;
+
+// 03 §3.6
+export type DebtStatus =
+  (typeof DEBT_STATUS)[keyof typeof DEBT_STATUS];
+
+// 03 §3.8
+export const PLAN_TYPE = {
+  INSTALLMENT: 'installment',
+  ASSOCIATION: 'association',
+  PROJECT: 'project',
+  RENT: 'rent',
+  SAVING: 'saving'
+} as const;
+
+// 03 §3.8
+export type PlanType =
+  (typeof PLAN_TYPE)[keyof typeof PLAN_TYPE];
+
+// 03 §3.8
+export const PLAN_STATUS = {
+  ACTIVE: 'active',
+  FROZEN: 'frozen',
+  COMPLETED: 'completed'
+} as const;
+
+// 03 §3.8
+export type PlanStatus =
+  (typeof PLAN_STATUS)[keyof typeof PLAN_STATUS];
+
+// 03 §3.8
+export const PLAN_DIRECTION = {
+  PAY: 'pay',
+  RECEIVE: 'receive'
+} as const;
+
+// 03 §3.8
+export type PlanDirection =
+  (typeof PLAN_DIRECTION)[keyof typeof PLAN_DIRECTION];
+
+// 03 §3.8 (2.7.2) — accounting_nature narrowed to three values.
+export const PLAN_ACCOUNTING_NATURE = {
+  EXPENSE: 'expense',
+  INCOME: 'income',
+  TRANSFER: 'transfer'
+} as const;
+
+// 03 §3.8 (2.7.2)
+export type PlanAccountingNature =
+  (typeof PLAN_ACCOUNTING_NATURE)[keyof typeof PLAN_ACCOUNTING_NATURE];
+
+// 03 §3.8
+export const SCHEDULE_METHOD = {
+  AUTO: 'auto',
+  MANUAL: 'manual'
+} as const;
+
+// 03 §3.8
+export type ScheduleMethod =
+  (typeof SCHEDULE_METHOD)[keyof typeof SCHEDULE_METHOD];
+
+// 03 §3.8
+export const SCHEDULE_FREQUENCY = {
+  DAILY: 'daily',
+  WEEKLY: 'weekly',
+  SEMI_MONTHLY: 'semi_monthly',
+  MONTHLY: 'monthly',
+  QUARTERLY: 'quarterly'
+} as const;
+
+// 03 §3.8
+export type ScheduleFrequency =
+  (typeof SCHEDULE_FREQUENCY)[keyof typeof SCHEDULE_FREQUENCY];
+
+// 03 §3.8
+export const SCHEDULE_POSITION = {
+  FIRST: 'first',
+  LAST: 'last'
+} as const;
+
+// 03 §3.8
+export type SchedulePosition =
+  (typeof SCHEDULE_POSITION)[keyof typeof SCHEDULE_POSITION];
+
+// 03 §3.3
+export const CATEGORY_TYPE = {
+  INCOME: 'INCOME',
+  EXPENSE: 'EXPENSE',
+  BOTH: 'BOTH'
+} as const;
+
+// 03 §3.3
+export type CategoryType =
+  (typeof CATEGORY_TYPE)[keyof typeof CATEGORY_TYPE];
+
+// 03 §3.5
+export const ADJUSTMENT_DIRECTION = {
+  INCREASE: 'INCREASE',
+  DECREASE: 'DECREASE'
+} as const;
+
+// 03 §3.5
+export type AdjustmentDirection =
+  (typeof ADJUSTMENT_DIRECTION)[keyof typeof ADJUSTMENT_DIRECTION];
+
+/*
+ * PWA representation decision:
+ *
+ * 03 §3.1, §3.2, §3.3, §3.4, §3.6, §3.8 and §3.9 define
+ * binary flags in the storage specification as INTEGER 0/1.
+ *
+ * 03 §1 states that the PWA changes field naming to camelCase,
+ * while the semantic constraints remain the same.
+ *
+ * A2.1 TypeScript representation:
+ * binary semantic flags are represented as boolean.
+ *
+ * A different TypeScript representation is not specified explicitly
+ * by 03; therefore this is an A2.1 implementation decision.
+ */
+
+// 03 §3.1
+export interface Currency {
+  // 03 §3.1
+  id: number;
+
+  // 03 §3.1
+  name: string;
+
+  // 03 §3.1
+  code: string;
+
+  // 03 §3.1
+  symbol?: string;
+
+  // 03 §3.1
+  fractionName?: string;
+
+  // 03 §3.1
+  decimalPlaces: number;
+
+  // 03 §3.1
+  isArchived: boolean;
+
+  // 03 §3.1
+  isPrimary: boolean;
+
+  // 03 §3.1، §6.17 — PWA: undefined when not applicable.
+  primaryMarker?: 1;
+
+  // 03 §3.1
+  sortOrder: number;
+
+  // 03 §3.1
+  createdAt: number;
+
+  // 03 §3.1
+  updatedAt: number;
+}
+
+// 03 §3.2
+export interface Wallet {
+  // 03 §3.2
+  id: number;
+
+  // 03 §3.2
+  name: string;
+
+  // 03 §3.2
+  currencyId: number;
+
+  // 03 §3.2
+  allowNegative: boolean;
+
+  // 03 §3.2
+  isArchived: boolean;
+
+  // 03 §3.2
+  sortOrder: number;
+
+  // 03 §3.2
+  notes?: string;
+
+  // 03 §3.2
+  createdAt: number;
+
+  // 03 §3.2
+  updatedAt: number;
+}
+
+// 03 §3.3
+export interface Category {
+  // 03 §3.3
+  id: number;
+
+  // 03 §3.3
+  name: string;
+
+  // 03 §3.3
+  icon?: string;
+
+  // 03 §3.3
+  color?: string;
+
+  // 03 §3.3
+  type: CategoryType;
+
+  // 03 §3.3
+  isArchived: boolean;
+
+  // 03 §3.3
+  sortOrder: number;
+
+  // 03 §3.3
+  createdAt: number;
+
+  // 03 §3.3
+  updatedAt: number;
+}
+
+// 03 §3.4
+export interface Person {
+  // 03 §3.4
+  id: number;
+
+  // 03 §3.4
+  name: string;
+
+  // 03 §3.4
+  isArchived: boolean;
+
+  // 03 §3.4
+  createdAt: number;
+
+  // 03 §3.4
+  updatedAt: number;
+}
+
+// 03 §3.4.1
+export interface Setting {
+  // 03 §3.4.1
+  key: string;
+
+  // 03 §3.4.1
+  value: string;
+
+  // 03 §3.4.1
+  updatedAt: number;
+}
+
+// 03 §3.5
+export interface FinancialEvent {
+  // 03 §3.5
+  id: number;
+
+  // 03 §3.5
+  type: EventType;
+
+  // 03 §3.5
+  sourceWalletId: number;
+
+  // 03 §3.5
+  destinationWalletId?: number;
+
+  // 03 §3.5، §6.1
+  amount: number;
+
+  // 03 §3.5، §6.1
+  destinationAmount?: number;
+
+  // 03 §3.5 — type is not explicitly specified in §3.5; A2.1 decision: number.
+  exchangeRateValue?: number;
+
+  // 03 §3.5 — type is not explicitly specified in §3.5; A2.1 decision: number.
+  exchangeRateScale?: number;
+
+  // 03 §3.5، §6.5
+  date?: string;
+
+  // 03 §3.5
+  categoryId?: number;
+
+  // 03 §3.5
+  notes?: string;
+
+  // 03 §3.5 — reserved for deferred functionality; currently not populated.
+  relatedEventId?: number;
+
+  // 03 §3.5
+  debtId?: number;
+
+  // 03 §3.5
+  eventGroupId?: number;
+
+  // 03 §3.5
+  debtType?: DebtType;
+
+  // 03 §3.5
+  adjustmentDirection?: AdjustmentDirection;
+
+  // 03 §3.5
+  adjustmentNote?: string;
+
+  // 03 §3.5، §6.17 — PWA: undefined when not applicable.
+  initialBalanceMarker?: number;
+
+  // 03 §3.5
+  createdAt: number;
+
+  // 03 §3.5
+  updatedAt: number;
+}
+
+// 03 §3.6
+export interface Debt {
+  // 03 §3.6
+  id: number;
+
+  // 03 §3.6
+  personId: number;
+
+  // 03 §3.6
+  type: DebtType;
+
+  // 03 §3.6، §6.1
+  originalAmount: number;
+
+  // 03 §3.6
+  currencyId: number;
+
+  // 03 §3.6، §6.1
+  remainingAmount: number;
+
+  // 03 §3.6
+  status: DebtStatus;
+
+  // 03 §3.6
+  isArchived: boolean;
+
+  // 03 §3.6
+  dueDate?: string;
+
+  // 03 §3.6
+  notes?: string;
+
+  // 03 §3.6
+  createdAt: number;
+
+  // 03 §3.6
+  updatedAt: number;
+
+  // 03 §3.6 — set after the creation event is inserted (atomic procedure).
+  creationEventId?: number;
+}
+
+// 03 §3.7
+export interface DebtPayment {
+  // 03 §3.7
+  id: number;
+
+  // 03 §3.7
+  debtId: number;
+
+  // 03 §3.7
+  financialEventId: number;
+
+  // 03 §3.7
+  notes?: string;
+
+  // 03 §3.7
+  createdAt: number;
+
+  // 03 §3.7
+  updatedAt: number;
+}
+
+// 03 §3.8
+export interface FinancialPlan {
+  // 03 §3.8
+  id: number;
+
+  // 03 §3.8
+  name: string;
+
+  // 03 §3.8
+  type: PlanType;
+
+  // 03 §3.8، §6.1
+  totalAmount: number;
+
+  // 03 §3.8
+  currencyId: number;
+
+  // 03 §3.8
+  direction?: PlanDirection;
+
+  // 03 §3.8 (2.7.2) — narrowed to expense | income | transfer.
+  accountingNature?: PlanAccountingNature;
+
+  // 03 §3.8
+  walletSourceId?: number;
+
+  // 03 §3.8
+  walletTargetId?: number;
+
+  // 03 §3.8
+  personId?: number;
+
+  // 03 §3.8
+  status: PlanStatus;
+
+  // 03 §3.8
+  isArchived: boolean;
+
+  // 03 §3.8 (2.7.2) — positive = write-down, negative = surplus.
+  //                    undefined when there is no settlement.
+  settlementAmount?: number;
+
+  // 03 §3.8 (2.7.2) — settlement justification.
+  settlementNote?: string;
+
+  // 03 §3.8
+  statusNote?: string;
+
+  // 03 §3.8
+  startDate?: string;
+
+  // 03 §3.8
+  endDate?: string;
+
+  // 03 §3.8
+  notes?: string;
+
+  // 03 §3.8
+  scheduleMethod: ScheduleMethod;
+
+  // 03 §3.8
+  scheduleFrequency?: ScheduleFrequency;
+
+  // 03 §3.8
+  schedulePosition?: SchedulePosition;
+
+  // 03 §3.8
+  scheduleCount?: number;
+
+  // 03 §3.8
+  scheduleStartDate?: string;
+
+  // 03 §3.8
+  scheduleWeekStart?: number;
+
+  // 03 §3.8
+  createdAt: number;
+
+  // 03 §3.8
+  updatedAt: number;
+}
+
+// 03 §3.9
+export interface PlanPayment {
+  // 03 §3.9
+  id: number;
+
+  // 03 §3.9
+  planId: number;
+
+  // 03 §3.9 — PWA: undefined when the field is not populated.
+  financialEventId?: number;
+
+  // 03 §3.9
+  expectedDate: string;
+
+  // 03 §3.9، §6.1
+  expectedAmount: number;
+
+  // 03 §3.9
+  isDeferred: boolean;
+
+  // 03 §3.9
+  notes?: string;
+
+  // 03 §3.9
+  createdAt: number;
+
+  // 03 §3.9
+  updatedAt: number;
+}

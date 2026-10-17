@@ -1,0 +1,31 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# مخرجات البناء
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# أندرويد (Capacitor)
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/local.properties
+android/.idea/
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+android/key.properties
+*.keystore
+*.jks
+
+# محرّرات
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

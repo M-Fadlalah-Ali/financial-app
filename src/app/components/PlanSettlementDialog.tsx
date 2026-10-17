@@ -1,0 +1,107 @@
+import { useEffect, useState } from 'react';
+import { settlePlan } from '../../services/planService';
+import { FloatingInput } from './FloatingInput';
+import { InlineWarning } from './InlineWarning';
+import { Modal } from './Modal';
+import { formatAmount } from '../utils/format';
+import '../styles/transaction.css';
+
+interface Props {
+  open: boolean;
+  planId: number;
+  currencySymbol: string;
+  currencyDecimalPlaces: number;
+  /** signed: positive = shortfall (حسم), negative = surplus (زيادة). */
+  settlementAmountStored: number;
+  onClose: () => void;
+}
+
+export function PlanSettlementDialog({
+  open,
+  planId,
+  currencySymbol,
+  currencyDecimalPlaces,
+  settlementAmountStored,
+  onClose,
+}: Props) {
+  const [note, setNote] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setNote('');
+    setError(null);
+    setBusy(false);
+  }, [open]);
+
+  const isShortfall = settlementAmountStored > 0;
+  const absAmount = Math.abs(settlementAmountStored);
+
+  const handleSave = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await settlePlan(
+        planId,
+        settlementAmountStored,
+        note.trim() || undefined,
+      );
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="تسوية الخطة">
+      <div className="modal-body">
+        <div className="tx-form">
+          <div className="pp-summary">
+            <span className="pp-summary-label">
+              {isShortfall ? 'حسم (نقصان):' : 'زيادة (فائض):'}
+            </span>
+            <span className="pp-summary-value">
+              {formatAmount(absAmount, currencyDecimalPlaces)}{' '}
+              {currencySymbol}
+            </span>
+          </div>
+
+          <FloatingInput
+            id="settlement-note"
+            label="ملاحظة (اختياري)"
+            value={note}
+            onChange={setNote}
+          />
+        </div>
+      </div>
+
+      {error !== null && (
+        <div className="modal-error-bar">
+          <InlineWarning>{error}</InlineWarning>
+        </div>
+      )}
+
+      <div className="modal-footer">
+        <button
+          type="button"
+          className="modal-btn primary"
+          onClick={handleSave}
+          disabled={busy}
+        >
+          {busy ? '...' : 'تسوية'}
+        </button>
+        <button
+          type="button"
+          className="modal-btn secondary"
+          onClick={onClose}
+          disabled={busy}
+        >
+          إلغاء
+        </button>
+      </div>
+    </Modal>
+  );
+}

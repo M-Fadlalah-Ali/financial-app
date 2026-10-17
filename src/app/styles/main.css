@@ -1,0 +1,243 @@
+.main-screen {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-body {
+  padding: 12px 16px 96px;
+  flex: 1;
+}
+
+/* ---------- Cards ---------- */
+
+.main-card {
+  border: 1px solid var(--color-fg);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: var(--color-bg);
+}
+
+/* ---------- Card header ---------- */
+
+.main-card-header {
+  display: flex;
+  justify-content: flex-start;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-family: inherit;
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+  cursor: pointer;
+  text-align: right;
+  outline: none;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.main-card-header:focus,
+.main-card-header:focus-visible,
+.main-card-header:active {
+  outline: none;
+  box-shadow: none;
+}
+
+.main-card-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.main-card-arrow {
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
+/* ---------- FAB ---------- */
+
+.main-fab {
+  position: fixed;
+  bottom: calc(8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border: none;
+  cursor: pointer;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* ---------- Wallet rows ---------- */
+
+.main-wallet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.main-wallet-row + .main-wallet-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.main-wallet-name {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}
+
+.main-wallet-balance {
+  font-size: 15px;
+  text-align: left;
+}
+
+.main-totals {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 2px solid var(--color-border);
+}
+
+.main-totals-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  font-weight: 600;
+}
+
+.main-totals-label {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}
+
+/* ---------- Today's events ---------- */
+
+.main-events-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.main-events-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.main-events-view-all {
+  background: transparent;
+  border: none;
+  color: var(--color-fg-muted);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px 0;
+  text-decoration: underline;
+  outline: none;
+}
+
+.main-events-view-all:focus,
+.main-events-view-all:focus-visible {
+  outline: none;
+}
+
+.main-event-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.main-event-row + .main-event-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.main-event-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.main-event-title {
+  font-size: 13px;
+}
+
+.main-event-notes {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main-event-amount {
+  flex-shrink: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.main-events-empty {
+  padding: 24px 0;
+  text-align: center;
+}
+
+.main-events-empty-title {
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.main-events-empty-desc {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.main-events-empty-btn {
+  background: var(--color-button-bg);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 10px 20px;
+  font-family: inherit;
+  font-size: 14px;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------- Used by WalletsOverviewScreen ---------- */
+
+.empty-state {
+  padding: 24px 16px;
+  text-align: center;
+}
+
+.empty-state p {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+.event-empty {
+  padding: 16px;
+  text-align: center;
+  color: var(--color-fg-muted);
+  font-size: 13px;
+}

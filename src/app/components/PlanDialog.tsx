@@ -1,0 +1,695 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type {
+  Currency,
+  FinancialPlan,
+  PlanType,
+  ScheduleFrequency,
+  SchedulePosition,
+  Wallet,
+} from '../../db/types';
+import {
+  toDisplayAmount,
+  toStoredAmount,
+} from '../../domain/mathService';
+import {
+  distributeAmount,
+  generateScheduleDates,
+} from '../../domain/scheduleService';
+import {
+  createPlan,
+  getPlan,
+  updatePlan,
+} from '../../services/planService';
+import {
+  formatAmountInput,
+  parseAmountInput,
+} from '../utils/amountInput';
+import { formatAmount } from '../utils/format';
+import { formatDateDisplay } from '../utils/date';
+import { FloatingInput } from './FloatingInput';
+import { InlineWarning } from './InlineWarning';
+import { Modal } from './Modal';
+import { QuickAddPersonDialog } from './QuickAddPersonDialog';
+import '../styles/transaction.css';
+
+interface Props {
+  open: boolean;
+  planId?: number;
+  onClose: () => void;
+}
+
+const ADD_PERSON_VALUE = '__ADD_PERSON__';
+
+const TYPE_LABELS: Record<PlanType, string> = {
+  installment: 'تقسيط',
+  association: 'جمعية',
+  project: 'مشروع',
+  rent: 'إيجار',
+  saving: 'ادخار',
+};
+
+const FREQUENCY_LABELS: Record<ScheduleFrequency, string> = {
+  daily: 'يومي',
+  weekly: 'أسبوعي',
+  semi_monthly: 'نصف شهري',
+  monthly: 'شهري',
+  quarterly: 'ربع سنوي',
+};
+
+const POSITION_LABELS: Record<SchedulePosition, string> = {
+  first: 'أول المدة',
+  last: 'آخر المدة',
+};
+
+const DAY_NAMES_AR = [
+  'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
+
+function todayISO(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function PlanDialog({ open, planId, onClose }: Props) {
+  const editing = planId !== undefined;
+
+  const currencies = useLiveQuery(
+    () => db.table('currencies').filter((c) => !c.isArchived).toArray(),
+    [],
+  );
+
+  const wallets = useLiveQuery(
+    () => db.table('wallets').filter((w) => !w.isArchived).toArray(),
+    [],
+  );
+
+  const people = useLiveQuery(
+    () => db.table('people').filter((p) => !p.isArchived).toArray(),
+    [],
+  );
+
+  const executedCount = useLiveQuery(
+    async () => {
+      if (!open || !editing || planId === undefined) return 0;
+      const payments = await db
+        .table('planPayments')
+        .where('planId')
+        .equals(planId)
+        .toArray();
+      return payments.filter(
+        (p) => p.financialEventId !== undefined,
+      ).length;
+    },
+    [open, editing, planId],
+  );
+
+  const existingPlan = useLiveQuery(async () => {
+    if (!editing || planId === undefined || !open) return undefined;
+    return getPlan(planId);
+  }, [editing, planId, open]);
+
+  const [name, setName] = useState('');
+  const [type, setType] = useState<PlanType>('installment');
+  const [currencyId, setCurrencyId] = useState<number | null>(null);
+  const [totalAmount, setTotalAmount] = useState('');
+  const [walletSourceId, setWalletSourceId] = useState<number | null>(null);
+  const [walletTargetId, setWalletTargetId] = useState<number | null>(null);
+  const [personId, setPersonId] = useState<number | null>(null);
+  const [notes, setNotes] = useState('');
+
+  const [scheduleFrequency, setScheduleFrequency] =
+    useState<ScheduleFrequency>('monthly');
+  const [schedulePosition, setSchedulePosition] =
+    useState<SchedulePosition>('first');
+  const [scheduleCount, setScheduleCount] = useState('1');
+  const [scheduleStartDate, setScheduleStartDate] = useState(todayISO());
+  const [scheduleWeekStart, setScheduleWeekStart] = useState(6);
+
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [regenerateHint, setRegenerateHint] = useState(false);
+
+  const [quickPersonOpen, setQuickPersonOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+
+    if (editing && existingPlan) {
+      setName(existingPlan.name);
+      setType(existingPlan.type);
+      setCurrencyId(existingPlan.currencyId);
+      setTotalAmount(
+        formatAmountInput(
+          String(toDisplayAmount(existingPlan.totalAmount)),
+        ),
+      );
+      setWalletSourceId(existingPlan.walletSourceId ?? null);
+      setWalletTargetId(existingPlan.walletTargetId ?? null);
+      setPersonId(existingPlan.personId ?? null);
+      setNotes(existingPlan.notes ?? '');
+      setScheduleFrequency(existingPlan.scheduleFrequency ?? 'monthly');
+      setSchedulePosition(existingPlan.schedulePosition ?? 'first');
+      setScheduleCount(String(existingPlan.scheduleCount ?? 1));
+      setScheduleStartDate(
+        existingPlan.scheduleStartDate ?? todayISO(),
+      );
+      setScheduleWeekStart(existingPlan.scheduleWeekStart ?? 6);
+    } else if (!editing) {
+      setName('');
+      setType('installment');
+      setCurrencyId(null);
+      setTotalAmount('');
+      setWalletSourceId(null);
+      setWalletTargetId(null);
+      setPersonId(null);
+      setNotes('');
+      setScheduleFrequency('monthly');
+      setSchedulePosition('first');
+      setScheduleCount('1');
+      setScheduleStartDate(todayISO());
+      setScheduleWeekStart(6);
+    }
+    setError(null);
+    setBusy(false);
+    setRegenerateHint(false);
+  }, [open, editing, existingPlan]);
+
+  useEffect(() => {
+    if (!open || editing || currencyId !== null) return;
+    if (currencies && currencies.length > 0) {
+      setCurrencyId(currencies[0].id);
+    }
+  }, [open, editing, currencies, currencyId]);
+
+  // Auto-clear regenerate hint when schedule fields change again.
+  useEffect(() => {
+    if (!regenerateHint) return;
+    setRegenerateHint(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    scheduleFrequency,
+    schedulePosition,
+    scheduleCount,
+    scheduleStartDate,
+    scheduleWeekStart,
+  ]);
+
+  // Auto-clear error when any field changes.
+  useEffect(() => {
+    if (error === null) return;
+    setError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    name,
+    type,
+    currencyId,
+    totalAmount,
+    walletSourceId,
+    walletTargetId,
+    personId,
+    notes,
+    scheduleFrequency,
+    schedulePosition,
+    scheduleCount,
+    scheduleStartDate,
+    scheduleWeekStart,
+  ]);
+
+  const currencyById = useMemo(() => {
+    const m = new Map<number, Currency>();
+    if (currencies) for (const c of currencies) m.set(c.id, c);
+    return m;
+  }, [currencies]);
+
+  const selectedCurrency = currencyId
+    ? currencyById.get(currencyId)
+    : undefined;
+  const dp = selectedCurrency?.decimalPlaces ?? 2;
+  const sym = selectedCurrency?.symbol ?? selectedCurrency?.code ?? '';
+
+  const preview = useMemo(() => {
+    const count = Number.parseInt(scheduleCount, 10);
+    if (!Number.isFinite(count) || count <= 0) return null;
+    const cleaned = parseAmountInput(totalAmount).trim();
+    if (cleaned === '') return null;
+    try {
+      const stored = toStoredAmount(cleaned);
+      if (stored <= 0) return null;
+
+      const dates = generateScheduleDates({
+        frequency: scheduleFrequency,
+        position: schedulePosition,
+        count,
+        startDate: scheduleStartDate,
+        weekStart:
+          scheduleFrequency === 'weekly' ? scheduleWeekStart : undefined,
+      });
+      const amounts = distributeAmount(stored, dates.length);
+      return { dates, amounts, total: stored };
+    } catch {
+      return null;
+    }
+  }, [
+    scheduleCount,
+    totalAmount,
+    scheduleFrequency,
+    schedulePosition,
+    scheduleStartDate,
+    scheduleWeekStart,
+  ]);
+
+  const handleSave = async () => {
+    setBusy(true);
+    setError(null);
+    setRegenerateHint(false);
+    try {
+      const trimmedName = name.trim();
+      if (trimmedName === '') throw new Error('اسم الخطة مطلوب.');
+      if (currencyId === null) throw new Error('يجب اختيار عملة.');
+
+      const cleanedTotal = parseAmountInput(totalAmount).trim();
+      if (cleanedTotal === '') throw new Error('يجب إدخال المبلغ الإجمالي.');
+      const storedTotal = toStoredAmount(cleanedTotal);
+      if (storedTotal <= 0) {
+        throw new Error('المبلغ يجب أن يكون موجباً.');
+      }
+
+      const count = Number.parseInt(scheduleCount, 10);
+      if (!Number.isFinite(count) || count <= 0) {
+        throw new Error('عدد الدفعات يجب أن يكون موجباً.');
+      }
+
+      if (
+        walletSourceId !== null &&
+        walletTargetId !== null &&
+        walletSourceId === walletTargetId
+      ) {
+        throw new Error('محفظة المصدر والهدف يجب أن تكونا مختلفتين.');
+      }
+
+      if (editing && planId !== undefined) {
+        await updatePlan(planId, {
+          name: trimmedName,
+          type,
+          currencyId,
+          totalAmountStored: storedTotal,
+          walletSourceId: walletSourceId ?? undefined,
+          walletTargetId: walletTargetId ?? undefined,
+          personId: personId ?? undefined,
+          notes: notes.trim() || undefined,
+          scheduleFrequency,
+          schedulePosition,
+          scheduleCount: count,
+          scheduleStartDate,
+          scheduleWeekStart:
+            scheduleFrequency === 'weekly'
+              ? scheduleWeekStart
+              : undefined,
+        });
+      } else {
+        await createPlan({
+          name: trimmedName,
+          type,
+          currencyId,
+          totalAmountStored: storedTotal,
+          walletSourceId: walletSourceId ?? undefined,
+          walletTargetId: walletTargetId ?? undefined,
+          personId: personId ?? undefined,
+          notes: notes.trim() || undefined,
+          scheduleMethod: 'auto',
+          scheduleFrequency,
+          schedulePosition,
+          scheduleCount: count,
+          scheduleStartDate,
+          scheduleWeekStart:
+            scheduleFrequency === 'weekly'
+              ? scheduleWeekStart
+              : undefined,
+        });
+      }
+
+      const scheduleChanged =
+        editing &&
+        existingPlan !== undefined &&
+        (existingPlan.scheduleCount !== count ||
+          existingPlan.scheduleFrequency !== scheduleFrequency ||
+          existingPlan.schedulePosition !== schedulePosition ||
+          existingPlan.scheduleStartDate !== scheduleStartDate ||
+          existingPlan.scheduleWeekStart !==
+            (scheduleFrequency === 'weekly'
+              ? scheduleWeekStart
+              : undefined));
+
+      if (scheduleChanged) {
+        setRegenerateHint(true);
+        setBusy(false);
+        return;
+      }
+
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePersonChange = (value: string) => {
+    if (value === ADD_PERSON_VALUE) {
+      setQuickPersonOpen(true);
+      return;
+    }
+    setPersonId(value === '' ? null : Number(value));
+  };
+
+  const walletOptions = (excludeId: number | null): Wallet[] => {
+    return (wallets ?? []).filter((w) => w.id !== excludeId);
+  };
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title={editing ? 'تعديل خطة' : 'إضافة خطة'}
+      >
+        <div className="modal-body">
+          <div className="tx-form">
+            <FloatingInput
+              id="plan-name"
+              label="اسم الخطة"
+              value={name}
+              onChange={setName}
+            />
+
+            <div className="form-select">
+              <label className="form-select-label">النوع</label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value as PlanType)}
+              >
+                {(Object.keys(TYPE_LABELS) as PlanType[]).map((k) => (
+                  <option key={k} value={k}>
+                    {TYPE_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">العملة</label>
+              <select
+                value={currencyId ?? ''}
+                onChange={(e) =>
+                  setCurrencyId(
+                    e.target.value === '' ? null : Number(e.target.value),
+                  )
+                }
+              >
+                <option value="">— اختر —</option>
+                {(currencies ?? []).map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="tx-amount-row">
+              <div className="floating-input">
+                <input
+                  id="plan-total"
+                  type="text"
+                  inputMode="decimal"
+                  value={totalAmount}
+                  onChange={(e) =>
+                    setTotalAmount(formatAmountInput(e.target.value))
+                  }
+                  onFocus={(e) => e.target.select()}
+                  placeholder=" "
+                  autoComplete="off"
+                />
+                <label htmlFor="plan-total">المبلغ الإجمالي</label>
+              </div>
+              {sym && <span className="tx-currency-suffix">{sym}</span>}
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">
+                محفظة المصدر (اختياري)
+              </label>
+              <select
+                value={walletSourceId ?? ''}
+                onChange={(e) =>
+                  setWalletSourceId(
+                    e.target.value === '' ? null : Number(e.target.value),
+                  )
+                }
+              >
+                <option value="">— بدون —</option>
+                {walletOptions(walletTargetId).map((w) => (
+                  <option key={w.id} value={String(w.id)}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">
+                محفظة الهدف (اختياري)
+              </label>
+              <select
+                value={walletTargetId ?? ''}
+                onChange={(e) =>
+                  setWalletTargetId(
+                    e.target.value === '' ? null : Number(e.target.value),
+                  )
+                }
+              >
+                <option value="">— بدون —</option>
+                {walletOptions(walletSourceId).map((w) => (
+                  <option key={w.id} value={String(w.id)}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">
+                الشخص / الجهة (اختياري)
+              </label>
+              <select
+                value={personId ?? ''}
+                onChange={(e) => handlePersonChange(e.target.value)}
+              >
+                <option value="">— بدون —</option>
+                {(people ?? []).map((p) => (
+                  <option key={p.id} value={String(p.id)}>
+                    {p.name}
+                  </option>
+                ))}
+                <option disabled>──────────</option>
+                <option value={ADD_PERSON_VALUE}>
+                  + إضافة شخص جديد
+                </option>
+              </select>
+            </div>
+
+            <FloatingInput
+              id="plan-notes"
+              label="ملاحظات (اختياري)"
+              value={notes}
+              onChange={setNotes}
+            />
+
+            <div className="form-select">
+              <label className="form-select-label">طريقة الجدولة</label>
+              <select value="auto" disabled>
+                <option value="auto">تلقائية</option>
+              </select>
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">الفاصل</label>
+              <select
+                value={scheduleFrequency}
+                onChange={(e) =>
+                  setScheduleFrequency(
+                    e.target.value as ScheduleFrequency,
+                  )
+                }
+              >
+                {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
+                  (k) => (
+                    <option key={k} value={k}>
+                      {FREQUENCY_LABELS[k]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+
+            <div className="form-select">
+              <label className="form-select-label">الموضع</label>
+              <select
+                value={schedulePosition}
+                onChange={(e) =>
+                  setSchedulePosition(
+                    e.target.value as SchedulePosition,
+                  )
+                }
+              >
+                {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
+                  (k) => (
+                    <option key={k} value={k}>
+                      {POSITION_LABELS[k]}
+                    </option>
+                  ),
+                )}
+              </select>
+            </div>
+
+            <FloatingInput
+              id="plan-count"
+              label="عدد الدفعات"
+              value={scheduleCount}
+              onChange={(v) => setScheduleCount(v.replace(/[^\d]/g, ''))}
+            />
+
+            <div className="tx-date-row">
+              <div className="tx-date-input-wrapper">
+                <input
+                  type="date"
+                  value={scheduleStartDate}
+                  onChange={(e) =>
+                    e.target.value && setScheduleStartDate(e.target.value)
+                  }
+                  className="tx-date-input"
+                  onClick={(e) => {
+                    const input = e.currentTarget;
+                    if ('showPicker' in input) {
+                      try {
+                        input.showPicker();
+                      } catch {
+                        // بعض المتصفحات ترفض showPicker قبل تفاعل المستخدم
+                      }
+                    }
+                  }}
+                />
+                <span className="tx-date-input-label">
+                  {formatDateDisplay(scheduleStartDate)}
+                </span>
+              </div>
+            </div>
+
+            {scheduleFrequency === 'weekly' && (
+              <div className="form-select">
+                <label className="form-select-label">
+                  أول يوم من الأسبوع
+                </label>
+                <select
+                  value={scheduleWeekStart}
+                  onChange={(e) =>
+                    setScheduleWeekStart(Number(e.target.value))
+                  }
+                >
+                  {DAY_NAMES_AR.map((label, idx) => (
+                    <option key={idx} value={idx === 6 ? 6 : idx}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {editing && executedCount !== undefined && executedCount > 0 && (
+              <InlineWarning>
+                تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
+                لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
+                «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
+                ({executedCount}) لن تتأثر.
+              </InlineWarning>
+            )}
+
+            {preview && (
+              <div className="plan-preview">
+                <div className="plan-preview-title">
+                  معاينة أول {Math.min(3, preview.dates.length)} من{' '}
+                  {preview.dates.length}
+                </div>
+                {preview.dates.slice(0, 3).map((d, i) => (
+                  <div key={i} className="plan-preview-row">
+                    <span>{d}</span>
+                    <span>
+                      {formatAmount(preview.amounts[i], dp)} {sym}
+                    </span>
+                  </div>
+                ))}
+                <div className="plan-preview-total">
+                  المجموع:{' '}
+                  {formatAmount(
+                    preview.amounts.reduce((a, b) => a + b, 0),
+                    dp,
+                  )}{' '}
+                  {sym}
+                </div>
+              </div>
+            )}
+
+            {regenerateHint && (
+              <InlineWarning>
+                حُفِظت التعديلات. لتطبيقها على الدفعات غير المنفَّذة،
+                استخدم «إعادة الجدولة» من شاشة التفاصيل.
+              </InlineWarning>
+            )}
+          </div>
+        </div>
+
+        {error !== null && (
+          <div className="modal-error-bar">
+            <InlineWarning>{error}</InlineWarning>
+          </div>
+        )}
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="modal-btn primary"
+            onClick={handleSave}
+            disabled={busy}
+          >
+            {busy ? '...' : 'حفظ'}
+          </button>
+          <button
+            type="button"
+            className="modal-btn secondary"
+            onClick={onClose}
+            disabled={busy}
+          >
+            إلغاء
+          </button>
+        </div>
+      </Modal>
+
+      <QuickAddPersonDialog
+        open={quickPersonOpen}
+        onClose={() => setQuickPersonOpen(false)}
+        onCreated={(id) => setPersonId(id)}
+      />
+    </>
+  );
+}

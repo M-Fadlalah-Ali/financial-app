@@ -1,0 +1,75 @@
+/* payment.css — styles specific to PaymentDialog */
+
+.tx-form.payment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.payment-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.payment-person {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.payment-remaining {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.payment-fee-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.payment-fee-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.payment-fee-currency {
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.payment-total-out {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.payment-total-out-label {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.payment-total-out-value {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.payment-warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}

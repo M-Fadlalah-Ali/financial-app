@@ -1,0 +1,139 @@
+import 'fake-indexeddb/auto';
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { db } from '../../src/db';
+
+describe('database schema', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('contains the ten tables defined by version 1 — 03 §3.1–§3.9, §6.17', async () => {
+    const expectedTables = [
+      'currencies',
+      'wallets',
+      'categories',
+      'people',
+      'settings',
+      'financialEvents',
+      'debts',
+      'debtPayments',
+      'financialPlans',
+      'planPayments',
+    ];
+
+    expect(db.verno).toBe(5);
+    expect(db.tables.map((table) => table.name)).toEqual(
+      expect.arrayContaining(expectedTables),
+    );
+    expect(db.tables).toHaveLength(10);
+  });
+
+  it('rejects duplicate primaryMarker values — 03 §3.1, §5, §6.17', async () => {
+    const now = Date.now();
+
+    await db.table('currencies').add({
+      name: 'Currency A',
+      code: 'AAA',
+      symbol: 'A',
+      fractionName: 'unit',
+      decimalPlaces: 2,
+      isArchived: false,
+      isPrimary: true,
+      primaryMarker: 1,
+      sortOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      db.table('currencies').add({
+        name: 'Currency B',
+        code: 'BBB',
+        symbol: 'B',
+        fractionName: 'unit',
+        decimalPlaces: 2,
+        isArchived: false,
+        isPrimary: true,
+        primaryMarker: 1,
+        sortOrder: 1,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('rejects duplicate initialBalanceMarker values for the same wallet — 03 §3.5, §5, §6.17', async () => {
+    const now = Date.now();
+
+    const walletId = await db.table('wallets').add({
+      name: 'Wallet',
+      currencyId: 1,
+      allowNegative: false,
+      isArchived: false,
+      sortOrder: 0,
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await db.table('financialEvents').add({
+      type: 'INITIAL_BALANCE',
+      sourceWalletId: walletId,
+      amount: 10000,
+      initialBalanceMarker: walletId,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      db.table('financialEvents').add({
+        type: 'INITIAL_BALANCE',
+        sourceWalletId: walletId,
+        amount: 20000,
+        initialBalanceMarker: walletId,
+        createdAt: now + 1,
+        updatedAt: now + 1,
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('supports the compound [type+sortOrder] index — 03 §3.3, §5, §6.17', async () => {
+    const now = Date.now();
+
+    await db.table('categories').add({
+      name: 'Income A',
+      icon: 'income',
+      color: '',
+      type: 'INCOME',
+      isArchived: false,
+      sortOrder: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await db.table('categories').add({
+      name: 'Income B',
+      icon: 'income',
+      color: '',
+      type: 'INCOME',
+      isArchived: false,
+      sortOrder: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const category = await db
+      .table('categories')
+      .where('[type+sortOrder]')
+      .equals(['INCOME', 1])
+      .first();
+
+    expect(category).toBeDefined();
+    expect(category.name).toBe('Income B');
+  });
+});
