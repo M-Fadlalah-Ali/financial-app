@@ -146,6 +146,7 @@ $files = Get-ChildItem -Path $root -Recurse -File | Where-Object {
     if ($_.Name -like '*.tsbuildinfo') { $skip = $true }
     if ($_.Name -like '*.log') { $skip = $true }
     if ($_.Name -like '*.keystore' -or $_.Name -like '*.jks') { $skip = $true }
+    if ($_.Name -like '*.apk' -or $_.Name -like '*.aab') { $skip = $true }
     -not $skip
 }
 
