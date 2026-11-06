@@ -56,15 +56,43 @@ function Invoke-GitHub {
         [string]$Path,
         $Body
     )
-    $params = @{ Method = $Method; Uri = "$api$Path"; Headers = $headers }
-    if ($null -ne $Body) {
-        # نُرسل الجسم كبايتات UTF-8 صريحة، لأن PowerShell 5.1 يرسل النصوص
-        # بترميز النظام (Latin-1) وتتلف أسماء الملفات العربية.
-        $json = $Body | ConvertTo-Json -Depth 12 -Compress
-        $params.Body = [System.Text.Encoding]::UTF8.GetBytes($json)
-        $params.ContentType = 'application/json; charset=utf-8'
+
+    # إعادة محاولة عند حدّ المعدل (403/429) أو أخطاء الخادم (5xx)، مع احترام Retry-After.
+    $maxAttempts = 5
+    $attempt = 0
+    while ($true) {
+        $attempt++
+        $params = @{ Method = $Method; Uri = "$api$Path"; Headers = $headers }
+        if ($null -ne $Body) {
+            # نُرسل الجسم كبايتات UTF-8 صريحة، لأن PowerShell 5.1 يرسل النصوص
+            # بترميز النظام (Latin-1) وتتلف أسماء الملفات العربية.
+            $json = $Body | ConvertTo-Json -Depth 12 -Compress
+            $params.Body = [System.Text.Encoding]::UTF8.GetBytes($json)
+            $params.ContentType = 'application/json; charset=utf-8'
+        }
+        try {
+            return Invoke-RestMethod @params
+        } catch {
+            $response = $_.Exception.Response
+            $code = 0
+            if ($response) { $code = [int]$response.StatusCode }
+            $retryable = ($code -eq 429) -or ($code -ge 500 -and $code -le 599) -or `
+                         ($code -eq 403)  # يشمل حدّ المعدل الثانوي؛ خطأ الصلاحيات يتكرّر خمس مرات ثم يقف — مقبول
+            if ($retryable -and $attempt -le $maxAttempts) {
+                $delay = [Math]::Min([int][Math]::Pow(2, $attempt), 60)
+                if ($response) {
+                    try {
+                        $retryAfter = $response.Headers['Retry-After']
+                        if ($retryAfter) { $delay = [Math]::Max($delay, [int]$retryAfter) }
+                    } catch { }
+                }
+                Write-Host "    خطأ $code في $Path — المحاولة $attempt من $maxAttempts بعد $delay ثانية..." -ForegroundColor Yellow
+                Start-Sleep -Seconds $delay
+                continue
+            }
+            throw
+        }
     }
-    Invoke-RestMethod @params
 }
 
 # ------------------------------------------------------------------ المالك ----
@@ -129,7 +157,14 @@ $excludePatterns = @(
     '^android/local\.properties$'
 )
 
-$excludeFileNames = @('vetbuild.log', 'build.log')
+# أسماء ملفات تُستثنى دائماً: أدوات البناء الملغومة (build.log عبر النمط *.log بالأسفل)
+# وملاحظات صاحب المشروع الشخصية وسجلّ الجلسة — لا تُرفع إلى المستودع مطلقاً.
+$excludeFileNames = @(
+    'vetbuild.log',
+    'build.log',
+    'ملاحظاتي.txt',
+    'نتيجة المحادثة مع opencode بعد الانتهاء'
+)
 
 $files = Get-ChildItem -Path $root -Recurse -File | Where-Object {
     $rel = $_.FullName.Substring($root.Length + 1).Replace('\', '/')
