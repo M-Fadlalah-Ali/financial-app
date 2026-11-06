@@ -69,3 +69,40 @@
 - الأثر: البناء السحابي هو الطريق العملي؛ البناء المحلي يعمل لكنه يحتاج ذاكرة
   حرة أكبر (إغلاق المتصفح وغيره) وإلا يستغرق عشرات الدقائق.
 
+
+
+2026-10-17 — البناء السحابي: رُفع المشروع إلى GitHub وبدأ البناء على خوادمه.
+- أُنشئ المستودع الخاص: https://github.com/mfadlalah/financial-app (184 ملفاً، ~1.6 ميجا).
+- الرفع بلا git، عبر GitHub REST API، بسكربت scripts/push-to-github.ps1.
+- مشكلتان حقيقيتان ظهرتا وأُصلحتا:
+  1) GitHub يرفض POST /git/blobs في مستودع بلا أي مرجع ويعيد
+     409 «Git Repository is empty» — فأصبح السكربت يُنشئ إيداعاً أوّلاً عبر
+     Contents API (ملف .gitattributes) ثم يبني الشجرة الحقيقية فوقه.
+  2) السكربت كان يرفع ملف السجل push.log نفسه (وكان مقفلاً) — استُثنيت الآن
+     كل ملفات *.log، وأصبح السجل يُكتب خارج مجلد المشروع.
+- المحاولة الأولى للبناء فشلت في خطوة android-actions/setup-android@v3:
+     «7 of 8 SDK package licenses not accepted» ثم تعطُّل الأداة عند محاولة
+     قبول التراخيص تفاعلياً. الحل: حُذفت الأداة نهائياً، ويعتمد سير العمل الآن على
+     Android SDK المثبَّت مسبقاً في صورة ubuntu-latest، مع:
+       yes | sdkmanager --licenses      (لتجاهل خطأ انقطاع yes)
+       sdkmanager --install platform-tools platforms;android-36 build-tools;36.0.0
+       echo sdk.dir=... > android/local.properties
+
+
+2026-10-17 — نجاح البناء السحابي: أُنتج ملف APK فعلي ✓
+- التشغيل رقم 2 نجح بالكامل (كل الخطوات العشر ناجحة)، والحصيلة app-debug بحجم 3.67 ميجا مضغوطة.
+- نُزّل الملف وفُحص قبل التسليم:
+  * 455 مدخلاً داخل الـAPK، ومنها AndroidManifest.xml و classes.dex و resources.arsc.
+  * أصول الويب موجودة داخل الحزمة: assets/public/index.html + sw.js + manifest.webmanifest + icons.
+  * معرّف الحزمة com.mfdla.financialapp موجود بالترميزين UTF-8 و UTF-16.
+  * اسم التطبيق العربي «التطبيق المالي» موجود داخل الحزمة (UTF-8).
+  * كل أيقونات المشغّل (mipmap لكل الكثافات + anydpi-v26) وشاشات البداية (splash) موجودة.
+  * الحجم النهائي 4.03 ميجا، وبصمة SHA-256:
+    F736EAD8C576689EEF071BB3DEC0B7FB9898C73BFB1FB91A1C11B517B881B710
+- أماكن الملف: apk\app-debug.apk داخل المشروع، و C:\Users\mfdla\Desktop\app-debug.apk.
+- تحديثات مصاحبة:
+  * سكربت الرفع صار يستثني *.apk و *.aab (وكان مجلد apk مُستثنى أصلاً).
+  * README_APK.md: تحديث جدول الحالة + رابط المستودع الحقيقي + تحذير Play Protect
+    + شرح عزلة البيانات وطريقة نقلها بتصدير JSON.
+- الأداة android-actions/setup-android@v3 مُستبعدة نهائياً من سير العمل (كانت سبب فشل التشغيل الأول).
+- إصدار debug بموقّع تجريبي — للاستعمال الشخصي لا للنشر.
