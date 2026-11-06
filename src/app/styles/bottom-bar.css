@@ -1,10 +1,26 @@
+/**
+ * الشريط السفلي مثبّت أسفل الشاشة دائماً (ملاحظة صاحب المشروع ⑧):
+ * كان في تدفق الصفحة فيختفي تحت الطيّ على أجهزة يٌعِدّ WebView
+ * المقيس فيها. تثبيته بإطار الشاشة يضمن ظهوره قبل أي تمرير.
+ * الزر العائم يقف فوق فراغ .bar-spacer — نتركه علاقة طبقات بعد الزر.
+ */
 .bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
   display: flex;
   flex-direction: row;
   justify-content: center;
   align-items: stretch;
   border-top: 1px solid var(--color-border);
   background: var(--color-bg);
+  /* احترام منطقة الإيماءات السفلية في أندرويد والإيفون */
+  padding-bottom: var(
+    --safe-area-inset-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
 }
 
 .bar-item {

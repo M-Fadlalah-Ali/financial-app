@@ -21,6 +21,7 @@ import {
 } from '../utils/amountInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FloatingInput } from './FloatingInput';
+import { AmountField } from './AmountField';
 import { Modal } from './Modal';
 
 interface Props {
@@ -208,12 +209,11 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
             </select>
           </div>
 
-          <FloatingInput
+          <AmountField
             id="wal-initial"
             label="الرصيد البدئي"
             value={initialBalance}
-            onChange={(v) => setInitialBalance(formatAmountInput(v))}
-            type="text"
+            onValueChange={setInitialBalance}
           />
 
           <div className="form-select">

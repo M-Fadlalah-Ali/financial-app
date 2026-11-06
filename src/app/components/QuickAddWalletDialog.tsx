@@ -4,10 +4,10 @@ import { db } from '../../db/database';
 import { toStoredAmount } from '../../domain/mathService';
 import { createWallet } from '../../services/walletService';
 import {
-  formatAmountInput,
   parseAmountInput,
 } from '../utils/amountInput';
 import { FloatingInput } from './FloatingInput';
+import { AmountField } from './AmountField';
 import { Modal } from './Modal';
 
 interface Props {
@@ -113,11 +113,11 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
           </select>
         </div>
 
-        <FloatingInput
+        <AmountField
           id="qa-wallet-initial"
           label="الرصيد البدئي (اختياري)"
           value={initialBalance}
-          onChange={(v) => setInitialBalance(formatAmountInput(v))}
+          onValueChange={setInitialBalance}
         />
 
         <div className="form-select">

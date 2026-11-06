@@ -52,3 +52,21 @@ body {
 button {
   font-family: inherit;
 }
+
+/**
+ * توحيد القوائم المنسدلة (ملاحظة صاحب المشروع ①):
+ * كانت select بلا أي تهيئة فترث خط المتصفح الافتراضي بحجم أكبر
+ * من مقاس 15px المعمول به في حقول النوافذ. نُوحِّد الخط والحجم
+ * والألوان والابعاد، مع اتجاه معاكس لعرض القيم الرقمية/اللاتينية.
+ * ويبقى ارتفاع اللمس 44px على الأقل للأصابع.
+ */
+select {
+  font-family: inherit;
+  font-size: 15px;
+  color: inherit;
+  padding: 10px 12px;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+}

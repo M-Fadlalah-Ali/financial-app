@@ -19,6 +19,7 @@ import {
 } from '../utils/date';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { FloatingInput } from './FloatingInput';
+import { AmountField } from './AmountField';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
 import { QuickAddPersonDialog } from './QuickAddPersonDialog';
@@ -323,21 +324,12 @@ export function DebtDialog({ open, debt, onClose }: Props) {
             )}
 
             <div className="tx-amount-row">
-              <div className="floating-input">
-                <input
-                  id="debt-amount"
-                  type="text"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) =>
-                    setAmount(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="debt-amount">{amountLabel}</label>
-              </div>
+              <AmountField
+                id="debt-amount"
+                label={amountLabel}
+                value={amount}
+                onValueChange={setAmount}
+              />
               {selectedCurrency && (
                 <span className="tx-currency-suffix">
                   {selectedCurrency.symbol ?? selectedCurrency.code}

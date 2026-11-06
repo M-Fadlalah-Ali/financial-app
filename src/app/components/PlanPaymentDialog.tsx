@@ -35,6 +35,7 @@ import {
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
+import { AmountField } from './AmountField';
 import { QuickAddWalletDialog } from './QuickAddWalletDialog';
 import '../styles/transaction.css';
 import '../styles/plans.css';
@@ -476,27 +477,18 @@ export function PlanPaymentDialog({
             )}
 
             <div className="tx-amount-row">
-              <div className="floating-input" style={{ flex: 1 }}>
-                <input
-                  id="pp-amount"
-                  type="text"
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) =>
-                    setAmount(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="pp-amount">
-                  {isTwoWallet
+              <AmountField
+                id="pp-amount"
+                label={
+                  isTwoWallet
                     ? 'المبلغ الصادر'
                     : nature === 'income'
                     ? 'المبلغ المقبوض'
-                    : 'المبلغ المدفوع'}
-                </label>
-              </div>
+                    : 'المبلغ المدفوع'
+                }
+                value={amount}
+                onValueChange={setAmount}
+              />
               {walletSymbol && (
                 <span className="tx-currency-suffix">
                   {walletSymbol}
@@ -514,25 +506,16 @@ export function PlanPaymentDialog({
             {!sameCurrency && (
               <>
                 <div className="tx-amount-row">
-                  <div className="floating-input" style={{ flex: 1 }}>
-                    <input
-                      id="pp-dest-amount"
-                      type="text"
-                      inputMode="decimal"
-                      value={destAmount}
-                      onChange={(e) =>
-                        setDestAmount(formatAmountInput(e.target.value))
-                      }
-                      onFocus={(e) => e.target.select()}
-                      placeholder=" "
-                      autoComplete="off"
-                    />
-                    <label htmlFor="pp-dest-amount">
-                      {isTwoWallet
+                  <AmountField
+                    id="pp-dest-amount"
+                    label={
+                      isTwoWallet
                         ? 'المبلغ المستلم'
-                        : 'المبلغ المستحق للخطة'}
-                    </label>
-                  </div>
+                        : 'المبلغ المستحق للخطة'
+                    }
+                    value={destAmount}
+                    onValueChange={setDestAmount}
+                  />
                   {planSymbol && (
                     <span className="tx-currency-suffix">
                       {planSymbol}
@@ -540,21 +523,12 @@ export function PlanPaymentDialog({
                   )}
                 </div>
 
-                <div className="floating-input">
-                  <input
-                    id="pp-rate"
-                    type="text"
-                    inputMode="decimal"
-                    value={rate}
-                    onChange={(e) =>
-                      setRate(formatAmountInput(e.target.value))
-                    }
-                    onFocus={(e) => e.target.select()}
-                    placeholder=" "
-                    autoComplete="off"
-                  />
-                  <label htmlFor="pp-rate">سعر الصرف</label>
-                </div>
+                <AmountField
+                  id="pp-rate"
+                  label="سعر الصرف"
+                  value={rate}
+                  onValueChange={setRate}
+                />
               </>
             )}
 
@@ -572,23 +546,12 @@ export function PlanPaymentDialog({
                 {feeEnabled && (
                   <div className="payment-fee-fields">
                     <div className="tx-amount-row">
-                      <div className="floating-input" style={{ flex: 1 }}>
-                        <input
-                          id="pp-fee"
-                          type="text"
-                          inputMode="decimal"
-                          value={feeAmount}
-                          onChange={(e) =>
-                            setFeeAmount(
-                              formatAmountInput(e.target.value),
-                            )
-                          }
-                          onFocus={(e) => e.target.select()}
-                          placeholder=" "
-                          autoComplete="off"
-                        />
-                        <label htmlFor="pp-fee">قيمة الرسوم</label>
-                      </div>
+                      <AmountField
+                        id="pp-fee"
+                        label="قيمة الرسوم"
+                        value={feeAmount}
+                        onValueChange={setFeeAmount}
+                      />
                       <select
                         value={feeCurrency}
                         onChange={(e) =>

@@ -26,6 +26,7 @@ import {
 } from '../utils/amountInput';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Modal } from './Modal';
+import { AmountField } from './AmountField';
 import '../styles/transaction.css';
 
 interface Props {
@@ -463,20 +464,12 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
                 {/* Amount */}
                 <div className="tx-amount-row">
-                  <div className="floating-input">
-                    <input
-                      id="edit-amount"
-                      type="text"
-                      inputMode="decimal"
-                      value={amount}
-                      onChange={(e) =>
-                        setAmount(formatAmountInput(e.target.value))
-                      }
-                      placeholder=" "
-                      autoComplete="off"
-                    />
-                    <label htmlFor="edit-amount">المبلغ</label>
-                  </div>
+                  <AmountField
+                    id="edit-amount"
+                    label="المبلغ"
+                    value={amount}
+                    onValueChange={setAmount}
+                  />
                   {sourceCurrency && (
                     <span className="tx-currency-suffix">
                       {sourceCurrency.symbol ?? sourceCurrency.code}
@@ -488,22 +481,12 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 {kind === 'transfer' && !sameCurrency && (
                   <>
                     <div className="tx-amount-row">
-                      <div className="floating-input">
-                        <input
-                          id="edit-dest-amount"
-                          type="text"
-                          inputMode="decimal"
-                          value={destAmount}
-                          onChange={(e) =>
-                            setDestAmount(formatAmountInput(e.target.value))
-                          }
-                          placeholder=" "
-                          autoComplete="off"
-                        />
-                        <label htmlFor="edit-dest-amount">
-                          المبلغ المستلم
-                        </label>
-                      </div>
+                      <AmountField
+                        id="edit-dest-amount"
+                        label="المبلغ المستلم"
+                        value={destAmount}
+                        onValueChange={setDestAmount}
+                      />
                       {destCurrency && (
                         <span className="tx-currency-suffix">
                           {destCurrency.symbol ?? destCurrency.code}
@@ -511,18 +494,13 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                       )}
                     </div>
 
-                    <div className="floating-input">
-                      <input
-                        id="edit-rate"
-                        type="text"
-                        inputMode="decimal"
-                        value={rate}
-                        onChange={(e) => setRate(e.target.value)}
-                        placeholder=" "
-                        autoComplete="off"
-                      />
-                      <label htmlFor="edit-rate">سعر الصرف</label>
-                    </div>
+                    <AmountField
+                      id="edit-rate"
+                      label="سعر الصرف"
+                      value={rate}
+                      onValueChange={setRate}
+                      plain
+                    />
                   </>
                 )}
 
@@ -586,22 +564,12 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                     {feeEnabled && (
                       <>
                         <div className="tx-amount-row">
-                          <div className="floating-input">
-                            <input
-                              id="edit-fee"
-                              type="text"
-                              inputMode="decimal"
-                              value={feeAmount}
-                              onChange={(e) =>
-                                setFeeAmount(
-                                  formatAmountInput(e.target.value),
-                                )
-                              }
-                              placeholder=" "
-                              autoComplete="off"
-                            />
-                            <label htmlFor="edit-fee">قيمة الرسوم</label>
-                          </div>
+                          <AmountField
+                            id="edit-fee"
+                            label="قيمة الرسوم"
+                            value={feeAmount}
+                            onValueChange={setFeeAmount}
+                          />
                           {sourceCurrency && (
                             <span className="tx-currency-suffix">
                               {sourceCurrency.symbol ?? sourceCurrency.code}

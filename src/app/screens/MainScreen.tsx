@@ -221,7 +221,7 @@ export function MainScreen({
                 className="main-events-empty-btn"
                 onClick={onOpenAdd}
               >
-                + سجّل حركة
+                + إضافة حركة
               </button>
             </div>
           )}

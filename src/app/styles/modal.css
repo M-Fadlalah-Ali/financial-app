@@ -115,6 +115,34 @@
   font-size: 15px;
 }
 
+/* AmountField (ب4): حقل مبلغ مع زر مسح داخل نفس نمط floating-input */
+
+.amount-field input {
+  padding-left: 48px;
+}
+
+.amount-field .amount-clear {
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-fg-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.amount-field .amount-clear:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .floating-input input:focus {
   outline: none;
   border-color: var(--color-fg-muted);

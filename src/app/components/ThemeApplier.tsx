@@ -21,7 +21,10 @@ function applySystemBars(effective: 'light' | 'dark'): void {
 
 /**
  * Reads the user-selected theme mode from settings and applies it to
- * the document root. Falls back to 'system' when unset.
+ * the document root. Falls back to 'light' — الافتراض المعتمد في
+ * المواصفة 03 §3.4.1 (مثل getThemeMode في settingsService). سابقاً
+ * كان السقوط إلى 'system' فتفتح الجهاز الداكن بالليلي بينما تُظهر
+ * الإعدادات «النهاري» فيختل الاتساق (ملاحظة صاحب المشروع ⑥).
  *
  * When mode is 'system', listens to OS color-scheme changes and
  * re-applies automatically.
@@ -39,7 +42,7 @@ export function ThemeApplier() {
       ) {
         return row.value;
       }
-      return 'system';
+      return 'light';
     },
     [],
   );

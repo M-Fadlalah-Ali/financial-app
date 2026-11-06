@@ -8,7 +8,6 @@ import { createStandardEvent } from '../../services/eventService';
 import { createTransfer } from '../../services/transferService';
 import { resolveInitialEventType } from '../../services/settingsService';
 import {
-  formatAmountInput,
   parseAmountInput,
 } from '../utils/amountInput';
 import {
@@ -23,6 +22,7 @@ import {
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
+import { AmountField } from './AmountField';
 import '../styles/transaction.css';
 
 interface Props {
@@ -493,19 +493,12 @@ export function TransactionDialog({ open, onClose }: Props) {
           )}
 
           <div className="tx-amount-row">
-            <div className="floating-input">
-              <input
-                id="tx-amount"
-                type="text"
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(formatAmountInput(e.target.value))}
-                onFocus={(e) => e.target.select()}
-                placeholder=" "
-                autoComplete="off"
-              />
-              <label htmlFor="tx-amount">{amountLabel}</label>
-            </div>
+            <AmountField
+              id="tx-amount"
+              label={amountLabel}
+              value={amount}
+              onValueChange={setAmount}
+            />
             {sourceCurrency && (
               <span className="tx-currency-suffix">
                 {sourceCurrency.symbol ?? sourceCurrency.code}
@@ -527,21 +520,12 @@ export function TransactionDialog({ open, onClose }: Props) {
           {tab === 'TRANSFER' && !sameCurrency && (
             <>
               <div className="tx-amount-row">
-                <div className="floating-input">
-                  <input
-                    id="tx-dest-amount"
-                    type="text"
-                    inputMode="decimal"
-                    value={destAmount}
-                    onChange={(e) =>
-                      setDestAmount(formatAmountInput(e.target.value))
-                    }
-                    onFocus={(e) => e.target.select()}
-                    placeholder=" "
-                    autoComplete="off"
-                  />
-                  <label htmlFor="tx-dest-amount">المبلغ المستلم</label>
-                </div>
+                <AmountField
+                  id="tx-dest-amount"
+                  label="المبلغ المستلم"
+                  value={destAmount}
+                  onValueChange={setDestAmount}
+                />
                 {destCurrency && (
                   <span className="tx-currency-suffix">
                     {destCurrency.symbol ?? destCurrency.code}
@@ -549,21 +533,12 @@ export function TransactionDialog({ open, onClose }: Props) {
                 )}
               </div>
 
-              <div className="floating-input">
-                <input
-                  id="tx-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={rate}
-                  onChange={(e) =>
-                    setRate(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="tx-rate">سعر الصرف</label>
-              </div>
+              <AmountField
+                id="tx-rate"
+                label="سعر الصرف"
+                value={rate}
+                onValueChange={setRate}
+              />
             </>
           )}
 
@@ -588,21 +563,12 @@ export function TransactionDialog({ open, onClose }: Props) {
               {feeEnabled && (
                 <>
                   <div className="tx-amount-row">
-                    <div className="floating-input">
-                      <input
-                        id="tx-fee"
-                        type="text"
-                        inputMode="decimal"
-                        value={feeAmount}
-                        onChange={(e) =>
-                          setFeeAmount(formatAmountInput(e.target.value))
-                        }
-                        onFocus={(e) => e.target.select()}
-                        placeholder=" "
-                        autoComplete="off"
-                      />
-                      <label htmlFor="tx-fee">قيمة الرسوم</label>
-                    </div>
+                    <AmountField
+                      id="tx-fee"
+                      label="قيمة الرسوم"
+                      value={feeAmount}
+                      onValueChange={setFeeAmount}
+                    />
                     <select
                       value={feeCurrency}
                       onChange={(e) =>

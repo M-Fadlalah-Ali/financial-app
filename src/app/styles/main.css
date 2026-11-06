@@ -5,7 +5,11 @@
 }
 
 .main-body {
-  padding: 12px 16px 96px;
+  /* تعويض الشريط السفلي الثابت + منطقة الأمان (ب8) */
+  padding: 12px 16px;
+  padding-bottom: calc(
+    100px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+  );
   flex: 1;
 }
 

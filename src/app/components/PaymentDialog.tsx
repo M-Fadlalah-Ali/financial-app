@@ -32,6 +32,7 @@ import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { useConfirm } from '../hooks/useConfirm';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
+import { AmountField } from './AmountField';
 import '../styles/transaction.css';
 import '../styles/payment.css';
 
@@ -463,21 +464,12 @@ export function PaymentDialog({
             </div>
 
             <div className="tx-amount-row">
-              <div className="floating-input" style={{ flex: 1 }}>
-                <input
-                  id="payment-dest"
-                  type="text"
-                  inputMode="decimal"
-                  value={destAmount}
-                  onChange={(e) =>
-                    setDestAmount(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="payment-dest">{amountLabel}</label>
-              </div>
+              <AmountField
+                id="payment-dest"
+                label={amountLabel}
+                value={destAmount}
+                onValueChange={setDestAmount}
+              />
               {debtSymbol && (
                 <span className="tx-currency-suffix">{debtSymbol}</span>
               )}
@@ -491,21 +483,13 @@ export function PaymentDialog({
             )}
 
             {!sameCurrency && (
-              <div className="floating-input">
-                <input
-                  id="payment-rate"
-                  type="text"
-                  inputMode="decimal"
-                  value={rateInput}
-                  onChange={(e) =>
-                    setRateInput(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="payment-rate">سعر الصرف</label>
-              </div>
+              <AmountField
+                id="payment-rate"
+                label="سعر الصرف"
+                value={rateInput}
+                onValueChange={setRateInput}
+                plain
+              />
             )}
 
             <div className="tx-fee-section">
@@ -521,23 +505,12 @@ export function PaymentDialog({
               {feeEnabled && (
                 <div className="payment-fee-fields">
                   <div className="tx-amount-row">
-                    <div className="floating-input" style={{ flex: 1 }}>
-                      <input
-                        id="payment-fee"
-                        type="text"
-                        inputMode="decimal"
-                        value={feeAmount}
-                        onChange={(e) =>
-                          setFeeAmount(
-                            formatAmountInput(e.target.value),
-                          )
-                        }
-                        onFocus={(e) => e.target.select()}
-                        placeholder=" "
-                        autoComplete="off"
-                      />
-                      <label htmlFor="payment-fee">قيمة الرسوم</label>
-                    </div>
+                    <AmountField
+                      id="payment-fee"
+                      label="قيمة الرسوم"
+                      value={feeAmount}
+                      onValueChange={setFeeAmount}
+                    />
                     <select
                       value={feeCurrency}
                       onChange={(e) =>

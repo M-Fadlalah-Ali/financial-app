@@ -29,6 +29,7 @@ import {
 import { formatAmount } from '../utils/format';
 import { formatDateDisplay } from '../utils/date';
 import { FloatingInput } from './FloatingInput';
+import { AmountField } from './AmountField';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
 import { QuickAddPersonDialog } from './QuickAddPersonDialog';
@@ -428,21 +429,12 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             </div>
 
             <div className="tx-amount-row">
-              <div className="floating-input">
-                <input
-                  id="plan-total"
-                  type="text"
-                  inputMode="decimal"
-                  value={totalAmount}
-                  onChange={(e) =>
-                    setTotalAmount(formatAmountInput(e.target.value))
-                  }
-                  onFocus={(e) => e.target.select()}
-                  placeholder=" "
-                  autoComplete="off"
-                />
-                <label htmlFor="plan-total">المبلغ الإجمالي</label>
-              </div>
+              <AmountField
+                id="plan-total"
+                label="المبلغ الإجمالي"
+                value={totalAmount}
+                onValueChange={setTotalAmount}
+              />
               {sym && <span className="tx-currency-suffix">{sym}</span>}
             </div>
 
