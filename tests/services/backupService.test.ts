@@ -8,6 +8,7 @@ import {
   BACKUP_APP_VERSION,
   BACKUP_SCHEMA_VERSION,
   backupToJson,
+  compareBackupVersion,
   exportBackup,
   getBackupCounts,
   importBackup,
@@ -419,5 +420,52 @@ describe('importBackup — A14', () => {
     expect(eventsAfter).toBe(eventsBefore);
 
     void f;
+  });
+});
+
+/* ---------- أ1: نسخة الأمان قبل الاستبدال + مقارنة الإصدارات ---------- */
+
+describe('exportBackup(isPreRestore) — أ1', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('يعمل بنفس شكل الملف مع isPreRestore: true (تصدير، ثم مسح، ثم استيراد)', async () => {
+    await seed();
+    const safety = await exportBackup(true);
+    expect(safety.appVersion).toBe(BACKUP_APP_VERSION);
+    expect(safety.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+
+    // السياق العملي: مسح ثم استعادة من نُسخة الأمان نفسها.
+    await Promise.all(db.tables.map((table) => table.clear()));
+    await importBackup(safety);
+
+    const walletsAfter = await db.table('wallets').count();
+    expect(walletsAfter).toBeGreaterThan(0);
+  });
+});
+
+describe('compareBackupVersion — أ1', () => {
+  it('يعتبر الإصدار الأحدث رفضاً (newer)', () => {
+    expect(compareBackupVersion('2.8.0', '2.7.5')).toBe('newer');
+    expect(compareBackupVersion('3.0.0', '2.7.5')).toBe('newer');
+  });
+
+  it('يعتبر الإصدار الأقدم تحذيراً (older)', () => {
+    expect(compareBackupVersion('2.6.9', '2.7.5')).toBe('older');
+    expect(compareBackupVersion('2.7', '2.7.5')).toBe('older');
+  });
+
+  it('يعتبر الإصدار المطابق حالاً (same)', () => {
+    expect(compareBackupVersion('2.7.5', '2.7.5')).toBe('same');
+  });
+
+  it('يتحمّل الأجزاء غير الرقمية بقراءتها صفراً', () => {
+    expect(compareBackupVersion('2.7.x', '2.7.5')).toBe('older');
+    expect(compareBackupVersion('2.7.5-beta', '2.7.5')).toBe('same');
   });
 });

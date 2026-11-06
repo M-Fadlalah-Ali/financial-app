@@ -1,4 +1,5 @@
 import { Modal } from './Modal';
+import { InlineWarning } from './InlineWarning';
 import {
   getBackupCounts,
   type BackupFile,
@@ -7,6 +8,8 @@ import {
 interface Props {
   open: boolean;
   backup: BackupFile | null;
+  /** صحيح عندما يكون إصدار الملف أقدم من إصدار التطبيق (تحذير النص 62). */
+  versionWarning?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -27,6 +30,7 @@ const LABELS: Record<string, string> = {
 export function BackupImportDialog({
   open,
   backup,
+  versionWarning = false,
   onConfirm,
   onCancel,
 }: Props) {
@@ -40,6 +44,28 @@ export function BackupImportDialog({
           سيتم استبدال كل البيانات الحالية بمحتوى هذه النسخة
           الاحتياطية. لا يمكن التراجع.
         </p>
+
+        <div className="backup-counts">
+          <div className="backup-counts-row">
+            <span className="backup-counts-label">إصدار الملف</span>
+            <span className="backup-counts-value">
+              {backup.appVersion}
+            </span>
+          </div>
+          <div className="backup-counts-row">
+            <span className="backup-counts-label">تاريخ التصدير</span>
+            <span className="backup-counts-value">
+              {backup.exportedAt.slice(0, 10)}
+            </span>
+          </div>
+        </div>
+
+        {versionWarning && (
+          <InlineWarning>
+            هذه النسخة من إصدار أقدم. سيُحاوَل ترقيتها تلقائياً.
+            قد تفقد بعض الحقول التي لم تكن موجودة.
+          </InlineWarning>
+        )}
 
         <div className="settings-section-title">محتوى النسخة</div>
 
@@ -57,10 +83,10 @@ export function BackupImportDialog({
       <div className="modal-footer">
         <button
           type="button"
-          className="modal-btn danger"
+          className={versionWarning ? 'modal-btn primary' : 'modal-btn danger'}
           onClick={onConfirm}
         >
-          استيراد
+          {versionWarning ? 'متابعة' : 'استيراد'}
         </button>
         <button
           type="button"

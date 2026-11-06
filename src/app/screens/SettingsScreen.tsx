@@ -42,6 +42,9 @@ import {
   exportBackup,
   importBackup,
   parseBackupJson,
+  compareBackupVersion,
+  MAX_BACKUP_FILE_BYTES,
+  BACKUP_APP_VERSION,
   type BackupFile,
 } from '../../services/backupService';
 import { BackupImportDialog } from '../components/BackupImportDialog';
@@ -189,6 +192,7 @@ function GeneralTab() {
 
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null);
+  const [pendingBackupOld, setPendingBackupOld] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { alert, alertElement } = useAlert();
 
@@ -254,21 +258,26 @@ function GeneralTab() {
     await setThemeMode(v);
   };
 
+  /** يحوّل النسخة إلى ملف وينزّلها. مشتركة بين التصدير اليدوي ونسخة الأمان. */
+  const downloadBackupJson = (backup: BackupFile, filename: string) => {
+    const json = backupToJson(backup);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   const handleExport = async () => {
     setBusy('export');
     try {
       const backup = await exportBackup();
-      const json = backupToJson(backup);
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
       const today = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `financial-backup-${today}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBackupJson(backup, `financial-backup-${today}.json`);
     } catch (e) {
       await alert({
         message:
@@ -292,9 +301,26 @@ function GeneralTab() {
     if (!file) return;
 
     try {
+      // حد الحجم المعتمد في المواصفة 03 §7.6: أقصى 100 ميجابايت.
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        throw new Error('حجم الملف يتجاوز 100 ميجابايت.');
+      }
       const text = await file.text();
       const backup = parseBackupJson(text);
+      const relation = compareBackupVersion(
+        backup.appVersion,
+        BACKUP_APP_VERSION,
+      );
+      // إصدار أحدث: رفض قطعي (النص 63).
+      if (relation === 'newer') {
+        await alert({
+          message: `هذه النسخة من إصدار أحدث (v${backup.appVersion}). يُرجى تحديث التطبيق أولاً.`,
+        });
+        return;
+      }
       setPendingBackup(backup);
+      // إصدار أقدم: تحذير النص 62 داخل نافذة التأكيد، بقرار «متابعة/إلغاء».
+      setPendingBackupOld(relation === 'older');
     } catch (err) {
       await alert({
         message:
@@ -309,8 +335,26 @@ function GeneralTab() {
     if (!pendingBackup) return;
     setBusy('import');
     try {
+      // نسخة الأمان التلقائية قبل الاستبدال (المواصفة 02 §4.6.6 و03 §6.12):
+      // تصدير الحالة الحالية كاملة باسم financial-backup-pre-restore-….json
+      // وتنزيلها، مع إعلام المستخدم (النص 64) قبل المسح.
+      const safety = await exportBackup(true);
+      const stamp = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const preRestoreName =
+        `financial-backup-pre-restore-` +
+        `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-` +
+        `${pad(stamp.getDate())}-${pad(stamp.getHours())}-` +
+        `${pad(stamp.getMinutes())}.json`;
+      downloadBackupJson(safety, preRestoreName);
+      await alert({
+        message:
+          'تم حفظ نسخة أمان تلقائية من بياناتك الحالية قبل الاستعادة.',
+      });
+
       await importBackup(pendingBackup);
       setPendingBackup(null);
+      setPendingBackupOld(false);
       await alert({
         message:
           'تم استيراد البيانات بنجاح. سيُعاد تحميل التطبيق.',
@@ -327,6 +371,7 @@ function GeneralTab() {
 
   const handleImportCancel = () => {
     setPendingBackup(null);
+    setPendingBackupOld(false);
   };
 
   return (
@@ -464,6 +509,7 @@ function GeneralTab() {
       <BackupImportDialog
         open={pendingBackup !== null}
         backup={pendingBackup}
+        versionWarning={pendingBackupOld}
         onConfirm={handleImportConfirm}
         onCancel={handleImportCancel}
       />

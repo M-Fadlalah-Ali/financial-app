@@ -16,8 +16,12 @@ import { runInTransaction } from '../db/transaction';
 
 /* ---------- Constants ---------- */
 
-export const BACKUP_APP_VERSION = '2.7.1';
+/** إصدار التطبيق الجاري، يُحقن من package.json عبر vite.config.ts. */
+export const BACKUP_APP_VERSION = __APP_VERSION__;
 export const BACKUP_SCHEMA_VERSION = 1;
+
+/** الحد الأقصى لحجم ملف النسخة الاحتياطية المستورَد (المواصفة 03 §7.6). */
+export const MAX_BACKUP_FILE_BYTES = 100 * 1024 * 1024;
 
 /* ---------- Types ---------- */
 
@@ -48,8 +52,17 @@ export interface BackupFile {
 /**
  * Exports all application data to a serializable object.
  * The result can be stringified to JSON and stored as a file.
+ *
+ * `isPreRestore` marks the export as an automatic safety copy created
+ * right before a full restore (المواصفة 03 §6.12/§7.6). It does not
+ * change the file shape today; the caller picks the download name
+ * (`financial-backup-pre-restore-…….json`). The flag is kept explicit
+ * so a future pre-restore field lands in one place.
  */
-export async function exportBackup(): Promise<BackupFile> {
+export async function exportBackup(
+  isPreRestore = false,
+): Promise<BackupFile> {
+  void isPreRestore; // محجوز اليوم للسياق؛ يُستخدم عند أول حقل خاص بنسخة الأمان.
   const [
     currencies,
     wallets,
@@ -176,6 +189,39 @@ export function validateBackup(input: unknown): BackupFile {
       planPayments: data.planPayments as PlanPayment[],
     },
   };
+}
+
+/* ---------- Version comparison ---------- */
+
+export type BackupVersionRelation = 'older' | 'same' | 'newer';
+
+/**
+ * يقارن إصدار ملف النسخة الاحتياطية (appVersion) بإصدار التطبيق الجاري
+ * على نمط semver مبسّط (أجزاء رقمية تفصلها النقط). أي جزء غير رقمي
+ * يُقرأ صفراً حتى لا تتوقف المقارنة على صيغة غير متوقعة.
+ * القاعدة من 02 §4.6.6: إصدار أحدث = رفض (63)، أقدم = تحذير (62).
+ */
+export function compareBackupVersion(
+  fileVersion: string,
+  currentVersion: string,
+): BackupVersionRelation {
+  const parts = (v: string): number[] =>
+    v.split('.').map((p) => {
+      const n = parseInt(p, 10);
+      return Number.isNaN(n) ? 0 : n;
+    });
+
+  const a = parts(fileVersion);
+  const b = parts(currentVersion);
+  const len = Math.max(a.length, b.length);
+
+  for (let i = 0; i < len; i++) {
+    const av = a[i] ?? 0;
+    const bv = b[i] ?? 0;
+    if (av > bv) return 'newer';
+    if (av < bv) return 'older';
+  }
+  return 'same';
 }
 
 /* ---------- Import ---------- */

@@ -12,6 +12,7 @@ import {
 } from '../db/errors';
 import { runInTransaction } from '../db/transaction';
 import { validateHistoricalBalance } from '../domain/balanceService';
+import { reconcilePlanLinksForDeletedEvents } from './planService';
 import {
   getCategoryRequired,
   recordLastEventType,
@@ -455,44 +456,9 @@ export async function deleteEvent(eventId: number): Promise<void> {
       );
     }
 
-    const linkedPayments = await db
-      .table('planPayments')
-      .where('financialEventId')
-      .equals(eventId)
-      .toArray();
-
-    if (linkedPayments.length > 0) {
-      for (const p of linkedPayments) {
-        const plan = await db
-          .table('financialPlans')
-          .get(p.planId);
-        if (plan?.isArchived) {
-          throw new ArchivedEntityError(
-            'Plan is archived; unarchive it first.',
-          );
-        }
-      }
-
-      const now = Date.now();
-      for (const p of linkedPayments) {
-        await db.table('planPayments').update(p.id, {
-          financialEventId: undefined,
-          updatedAt: now,
-        });
-      }
-
-      for (const p of linkedPayments) {
-        const plan = await db
-          .table('financialPlans')
-          .get(p.planId);
-        if (plan && plan.status === 'completed') {
-          await db.table('financialPlans').update(p.planId, {
-            status: 'active',
-            updatedAt: now,
-          });
-        }
-      }
-    }
+    // أ2: فصل دفعات الخطط المرتبطة قبل الشطب — نفس المنطق المعتمد
+    // في transferService: رفض خطة مؤرشفة، تفريغ الربط، وإعادة فتح.
+    await reconcilePlanLinksForDeletedEvents([eventId]);
 
     await validateWalletAfter(existing.sourceWalletId, [eventId], []);
 

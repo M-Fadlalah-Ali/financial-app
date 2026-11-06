@@ -979,28 +979,56 @@ export async function deleteExecutedPayment(
   });
 }
 
-/* ---------- Unlink event (from event log) ---------- */
+/* ---------- Unlink deleted events from plans ---------- */
 
-export async function unlinkEventFromPlan(
-  eventId: number,
+/**
+ * فصل الحركات المحذوفة عن دفعات الخطط (المواصفة 01 §9.9 و§12.2 و03 §3.9).
+ * القواعد:
+ *   - إن كانت أي دفعة مرتبطة (بأحد المعرّفات المعطاة) تبعاً لخطة مؤرشفة:
+ *     رفضٌ بل ArchivedEntityError — يجب إلغاء الأرشفة أولاً.
+ *   - وإلا: تُفرَّغ إشارة الحركة من الدفعات المرتبطة (financialEventId
+ *     يعود undefined)، ثم تُفحص كل خطة مصابة لإعادة فتحها إن كانت
+ *     «مكيملة» لم تصبح منفَّذاً كاملاً بعد (maybeReopenPlan).
+ *
+ * تُستدعى داخل معاملة rw قائمة (من حذف حركة، ومن حذف التحويل).
+ */
+export async function reconcilePlanLinksForDeletedEvents(
+  eventIds: number[],
 ): Promise<void> {
-  return runInTransaction(async () => {
+  const unique = [...new Set(eventIds)].filter((id) => Number.isFinite(id));
+  if (unique.length === 0) return;
+
+  const byPlan = new Map<number, PlanPayment[]>();
+  for (const eventId of unique) {
     const payments = await db
       .table('planPayments')
       .where('financialEventId')
       .equals(eventId)
       .toArray();
-    if (payments.length === 0) return;
+    for (const p of payments) {
+      const list = byPlan.get(p.planId) ?? [];
+      list.push(p);
+      byPlan.set(p.planId, list);
+    }
+  }
+  if (byPlan.size === 0) return;
 
-    const now = Date.now();
+  const now = Date.now();
+  for (const [planId, payments] of byPlan) {
+    const plan = await db.table('financialPlans').get(planId);
+    if (plan?.isArchived) {
+      throw new ArchivedEntityError(
+        'الخطة مؤرشفة؛ ألغِ الأرشفة أولاً.',
+      );
+    }
     for (const p of payments) {
       await db.table('planPayments').update(p.id, {
         financialEventId: undefined,
         updatedAt: now,
       });
-      await maybeReopenPlan(p.planId, now);
     }
-  });
+    await maybeReopenPlan(planId, now);
+  }
 }
 
 /* ---------- Defer / undefer ---------- */

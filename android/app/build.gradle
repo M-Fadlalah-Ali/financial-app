@@ -1,5 +1,27 @@
 apply plugin: 'com.android.application'
 
+// أ3: مصدر واحد للإصدار هو package.json في جذر المشروع.
+// versionName = إصدار الحزمة، وversionCode رقمي مشتق منه آلياً:
+//   major*10000 + minor*100 + patch  (مثال: 2.7.5 → 20705)
+// حتى يقبل أندرويد تثبيت التحديث فوق النسخة السابقة بدل رفضه
+// (كان versionCode ثابتاً على 1 — علة مثبتة في تقرير المراجعة).
+import groovy.json.JsonSlurper
+
+def packageJsonFile = new File(rootProject.projectDir, "../package.json")
+def appVersionName = "1.0"
+def appVersionCode = 1
+if (packageJsonFile.exists()) {
+    try {
+        def packageJson = new JsonSlurper().parse(packageJsonFile)
+        appVersionName = packageJson.version as String
+        def parts = appVersionName.tokenize('.').collect { it.toInteger() }
+        appVersionCode = (parts[0] * 10000) + (parts.size() > 1 ? parts[1] * 100 : 0) +
+            (parts.size() > 2 ? parts[2] : 0)
+    } catch (Exception ignored) {
+        // تعذر قراءة الإصدار؟ نبقى على الافتراضي القديم بدل إفشال البناء.
+    }
+}
+
 android {
     namespace = "com.mfdla.financialapp"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +29,8 @@ android {
         applicationId "com.mfdla.financialapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

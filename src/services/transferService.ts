@@ -7,6 +7,7 @@ import {
 import { runInTransaction } from '../db/transaction';
 import { validateHistoricalBalance } from '../domain/balanceService';
 import { resolveTransfer } from '../domain/transferMath';
+import { reconcilePlanLinksForDeletedEvents } from './planService';
 
 /* ---------- Input types ---------- */
 
@@ -248,6 +249,24 @@ export async function updateTransfer(
       throw new ValidationError(`Transfer ${transferId} not found.`);
     }
 
+    // أ2: تحويل مرتبط بدفعة خطة مؤرشفة لا يُعدَّل —
+    // تعديله بينما الخطة مقفلة يفسد ح rspa منفَّذها (المواصفة 03 §3.9).
+    const linkedPayments = await db
+      .table('planPayments')
+      .where('financialEventId')
+      .equals(transferId)
+      .toArray();
+    if (linkedPayments.length > 0) {
+      for (const p of linkedPayments) {
+        const plan = await db.table('financialPlans').get(p.planId);
+        if (plan?.isArchived) {
+          throw new ArchivedEntityError(
+            'الخطة مؤرشفة؛ ألغِ الأرشفة أولاً.',
+          );
+        }
+      }
+    }
+
     const sourceWallet = await loadWallet(input.sourceWalletId);
     const destWallet = await loadWallet(input.destinationWalletId);
 
@@ -352,6 +371,11 @@ export async function deleteTransfer(transferId: number): Promise<void> {
     }
 
     const fee = await loadFeeForTransfer(transferId);
+
+    // فصل الدفعة المرتبطة بالخطة قبل شطب الحركة (أ2): رفض خطة مؤرشفة،
+    // تفريغ الربط، وإعادة فتح الخطة التي اكتملت اكتمالاً زائفاً.
+    // الدالة لا تفعل شيئاً إن لم توجد دفعات مرتبطة.
+    await reconcilePlanLinksForDeletedEvents([transferId]);
 
     const excludeIds = new Set<number>([transferId]);
     if (fee) excludeIds.add(fee.id);
