@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MainScreen } from './app/screens/MainScreen';
 import { SettingsScreen } from './app/screens/SettingsScreen';
 import { DebtsScreen } from './app/screens/DebtsScreen';
@@ -19,6 +19,8 @@ import { TransactionDialog } from './app/components/TransactionDialog';
 import { DebtDialog } from './app/components/DebtDialog';
 import { PlanDialog } from './app/components/PlanDialog';
 import { ThemeApplier } from './app/components/ThemeApplier';
+import { OnboardingScreen } from './app/screens/OnboardingScreen';
+import { isOnboardingDone } from './services/onboardingService';
 import type { BottomBarTab } from './app/components/BottomBar';
 import { exitApp, useBackFallback } from './app/native/backButton';
 import './app/styles/native.css';
@@ -63,6 +65,20 @@ export function App() {
   const [debtDialogOpen, setDebtDialogOpen] = useState(false);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [exitHint, setExitHint] = useState(false);
+  // ب5: shashwa الدخول الأولى — null = جارٍ الفحص، false = يلزم الإعداد.
+  const [onboardingDone, setOnboardingDone] = useState<boolean | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let alive = true;
+    void isOnboardingDone().then((done) => {
+      if (alive) setOnboardingDone(done);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -132,7 +148,10 @@ export function App() {
   };
 
   let content;
-  switch (screen.kind) {
+  if (onboardingDone === false) {
+    content = <OnboardingScreen onDone={() => setOnboardingDone(true)} />;
+  } else
+    switch (screen.kind) {
     case 'main':
       content = (
         <MainScreen

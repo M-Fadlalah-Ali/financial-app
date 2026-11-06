@@ -1,0 +1,151 @@
+/* شاشة الدخول الأولى (ب5) */
+
+.onboarding {
+  min-height: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 48px 16px 48px;
+}
+
+.onboarding-inner {
+  width: 100%;
+  max-width: 420px;
+}
+
+.onboarding-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.onboarding-desc {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
+/* زر فتح منتقي العملة — نفس عمومية حقول النافذة */
+
+.onb-picker-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: right;
+  cursor: pointer;
+}
+
+/* اختيار الوضع (نهاري/ليلي/النظام) */
+
+.onb-theme {
+  margin-bottom: 24px;
+}
+
+.onb-theme-group {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.onb-theme-opt {
+  flex: 1;
+  min-height: 44px;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.onb-theme-opt.active {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-color: var(--color-fg);
+}
+
+/* زر «ابدأ» */
+
+.onb-start {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 6px;
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.onb-start:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* منتقي العملة */
+
+.onb-search {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+
+.onb-currency-list {
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.onb-currency-group-title {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  padding: 8px 4px 4px;
+}
+
+.onb-currency-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  min-height: 44px;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  text-align: right;
+}
+
+.onb-currency-row:hover {
+  background: var(--color-button-bg);
+}
+
+.onb-currency-code {
+  color: var(--color-fg-muted);
+  font-size: 13px;
+}
+
+.onb-currency-empty {
+  padding: 16px 4px;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
