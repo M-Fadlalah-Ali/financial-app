@@ -13,12 +13,12 @@ describe('computeExchangeRateScale — 03 §6.3', () => {
     expect(computeExchangeRateScale(100)).toBe(10);
   });
 
-  it('uses log10 + 1 for large amounts', () => {
+  it('uses ⌈log10⌉ + 1 for large amounts (ج4 — 03 §6.3)', () => {
     // amountStored = 1_300_000_000 (130,000 LYD × 10^4)
-    // log10 ≈ 9.11 → floor 9 → 9 + 1 = 10, min(10, 10) = 10.
-    expect(computeExchangeRateScale(1_300_000_000)).toBe(10);
+    // log10 ≈ 9.11 → ⌈9.11⌉ = 10 → 10 + 1 = 11 (المثال المرجعي).
+    expect(computeExchangeRateScale(1_300_000_000)).toBe(11);
 
-    // amountStored = 10^11 → log10 = 11 → 12.
+    // amountStored = 10^11 → log10 = 11 → ⌈11⌉ + 1 = 12.
     expect(computeExchangeRateScale(100_000_000_000)).toBe(12);
   });
 
@@ -261,5 +261,37 @@ describe('resolveTransfer — different currencies, fee enabled — 01 §6.4', (
     });
     expect(r.feeEnabled).toBe(false);
     expect(r.warnings).toContain('FEE_ROUNDED_TO_ZERO');
+  });
+
+  it('example 2 (ج5 — 01 §6.4): fee in destination without an explicit rate derives the rate', () => {
+    // 10 USD صادر، 130,000 ليرة مستلمة، 5,000 ليرة رسوم بعملة
+    // الهدف، بلا سعر مُدخل.
+    // المعادلة الموحدة: rate = (dest + feeDest) / amount
+    //                 = (1_300_000_000 + 50_000_000) / 100_000 = 13_500
+    const r = resolveTransfer({
+      sameCurrency: false,
+      feeEnabled: true,
+      amountStored: 100_000,
+      destinationAmountStored: 1_300_000_000,
+      feeStored: 50_000_000,
+      feeCurrency: 'destination',
+    });
+    const rate = r.rateValue / 10 ** r.rateScale;
+    expect(rate).toBeCloseTo(13500, 0);
+    // feeInSource = 50_000_000 / 13_500 ≈ 3703.7 → 3704 (≈ 0.37 USD).
+    expect(r.feeInSourceStored).toBe(3704);
+    expect(r.feeEnabled).toBe(true);
+  });
+
+  it('ج5: fee in destination without rate and without destination amount is still rejected', () => {
+    expect(() =>
+      resolveTransfer({
+        sameCurrency: false,
+        feeEnabled: true,
+        amountStored: 100_000,
+        feeStored: 50_000_000,
+        feeCurrency: 'destination',
+      }),
+    ).toThrow(ValidationError);
   });
 });

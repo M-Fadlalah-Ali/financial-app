@@ -25,6 +25,7 @@ import {
   generateScheduleDates,
 } from '../domain/scheduleService';
 import { resolveTransfer } from '../domain/transferMath';
+import { validateFeeCategory } from './feeValidation';
 
 /* ---------- Input types ---------- */
 
@@ -704,6 +705,18 @@ export async function executePlanPayment(
       }
       const sourceWallet = await loadWallet(plan.walletSourceId);
       const destWallet = await loadWallet(plan.walletTargetId);
+
+      // ج1 (المواصفة 01 §510): عند التنفيذ بمحفظتين، إن اختلفت
+      // عملة الخطة عن عملتي المحفظتين معاً يُرفض التنفيذ.
+      if (
+        sourceWallet.currencyId !== planCurrencyId &&
+        destWallet.currencyId !== planCurrencyId
+      ) {
+        throw new ValidationError(
+          'عملة الخطة تختلف عن عملتي المحفظتين؛ يُرفض التنفيذ بمحفظتين.',
+        );
+      }
+
       const sameCurrency =
         sourceWallet.currencyId === destWallet.currencyId;
 
@@ -720,6 +733,10 @@ export async function executePlanPayment(
 
       const willHaveFee =
         resolved.feeEnabled && resolved.feeInSourceStored > 0;
+
+      // ج2 (المواصفة 01 §356 و§11.2): تصنيف الرسوم إلزامي وموجود
+      // وغير مؤرشف ومن نوع مصروف/مشترك عند وجود رسوم.
+      await validateFeeCategory(input.feeCategoryId, willHaveFee);
 
       const simulated: FinancialEvent = {
         id: Number.MAX_SAFE_INTEGER,
@@ -1051,6 +1068,11 @@ export async function deferPayment(paymentId: number): Promise<void> {
         'لا يمكن تأجيل دفعة في خطة مؤرشفة.',
       );
     }
+    // ج6 (01 §594-596): الخطة المجمّدة تقفل التفاعل مع دفعاتها
+    // غير المنفَّذة إلى أن يُلغى التجميد.
+    if (plan.status === 'frozen') {
+      throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
+    }
 
     const all = await listPaymentsForPlan(payment.planId);
     const candidates = all.filter(
@@ -1100,6 +1122,10 @@ export async function undeferPayment(
         'لا يمكن تعديل دفعة في خطة مؤرشفة.',
       );
     }
+    // ج6 (01 §594-596): لا تفاعل مع دفعات خطة مجمّدة.
+    if (plan.status === 'frozen') {
+      throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
+    }
 
     await db.table('planPayments').update(paymentId, {
       expectedDate: newDate,
@@ -1120,6 +1146,10 @@ export async function regenerateAutoPayments(
       throw new ArchivedEntityError(
         'لا يمكن إعادة جدولة خطة مؤرشفة.',
       );
+    }
+    // ج6 (01 §596): إعادة الجدولة تفاعل محظور مع خطة مجمّدة.
+    if (plan.status === 'frozen') {
+      throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
     }
     if (plan.scheduleMethod !== 'auto') {
       throw new ValidationError('الخطة ليست مجدولة تلقائياً.');
@@ -1226,6 +1256,10 @@ export async function updatePlanPayment(
       throw new ArchivedEntityError(
         'لا يمكن تعديل دفعة في خطة مؤرشفة.',
       );
+    }
+    // ج6 (01 §596): تعديل دفعة غير منفَّذة محظور مع خطة مجمّدة.
+    if (plan.status === 'frozen') {
+      throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
     }
     if (payment.financialEventId !== undefined) {
       throw new ValidationError(

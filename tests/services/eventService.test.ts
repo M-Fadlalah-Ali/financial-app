@@ -23,6 +23,11 @@ import {
 } from '../../src/services/eventService';
 import { setCategoryRequired } from '../../src/services/settingsService';
 import { createWallet } from '../../src/services/walletService';
+import {
+  createPlan,
+  executePlanPayment,
+  listPlanPayments,
+} from '../../src/services/planService';
 
 /* ---------- Fixture ---------- */
 
@@ -599,5 +604,85 @@ describe('initial balance — 01 §3.1', () => {
       .equals(f.walletA)
       .first();
     expect(initial).toBeUndefined();
+  });
+});
+
+/* ---------- ج7: wallet change on plan-linked executed events ---------- */
+
+describe('updateStandardEvent — ج7 (01 §559, §927)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('rejects moving a plan-linked executed event to another wallet', async () => {
+    const f = await setupFixture();
+    const planId = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'manual',
+    });
+    await db.table('planPayments').add({
+      planId,
+      financialEventId: undefined,
+      expectedDate: DATE,
+      expectedAmount: 100_000,
+      isDeferred: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    const payments = await listPlanPayments(planId);
+    const eventId = await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: DATE,
+      direction: 'pay',
+      accountingNature: 'expense',
+      categoryId: f.expenseCategoryId,
+    });
+
+    await expect(
+      updateStandardEvent(eventId, { walletId: f.walletB }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('still allows non-wallet edits of a plan-linked executed event', async () => {
+    const f = await setupFixture();
+    const planId = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'manual',
+    });
+    await db.table('planPayments').add({
+      planId,
+      financialEventId: undefined,
+      expectedDate: DATE,
+      expectedAmount: 100_000,
+      isDeferred: false,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    });
+    const payments = await listPlanPayments(planId);
+    const eventId = await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: DATE,
+      direction: 'pay',
+      accountingNature: 'expense',
+      categoryId: f.expenseCategoryId,
+    });
+
+    await updateStandardEvent(eventId, { notes: 'معدَّلة' });
+    const e = await getEvent(eventId);
+    expect(e?.notes).toBe('معدَّلة');
   });
 });

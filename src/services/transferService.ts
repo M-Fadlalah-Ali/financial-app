@@ -8,6 +8,7 @@ import { runInTransaction } from '../db/transaction';
 import { validateHistoricalBalance } from '../domain/balanceService';
 import { resolveTransfer } from '../domain/transferMath';
 import { reconcilePlanLinksForDeletedEvents } from './planService';
+import { validateFeeCategory } from './feeValidation';
 
 /* ---------- Input types ---------- */
 
@@ -74,30 +75,6 @@ async function loadFeeForTransfer(
     .equals(transferId)
     .toArray();
   return candidates.find((e) => e.type === 'TRANSFER_FEE');
-}
-
-async function validateFeeCategory(
-  categoryId: number | undefined,
-  required: boolean,
-): Promise<void> {
-  if (!required) return;
-  if (categoryId === undefined) {
-    throw new ValidationError(
-      'Fee category is required when fee > 0.',
-    );
-  }
-  const cat = await db.table('categories').get(categoryId);
-  if (!cat) {
-    throw new ValidationError(`Category ${categoryId} not found.`);
-  }
-  if (cat.type === 'INCOME') {
-    throw new ValidationError(
-      'Fee category must be EXPENSE or BOTH.',
-    );
-  }
-  if (cat.isArchived) {
-    throw new ArchivedEntityError('Fee category is archived.');
-  }
 }
 
 async function validateHypotheticalEvent(
@@ -295,11 +272,13 @@ export async function updateTransfer(
 
     const oldFee = await loadFeeForTransfer(transferId);
 
+    // ج3: احتفاظ تصنيف الرسوم عند تعديل التحويل — يُبقى تصنيف الرسوم
+    // القديم كلما استمر وجود رسوم ولم يُمرَّر تصنيف جديد، مهما تغيّر
+    // مقدار الرسوم (سابقاً كان يُسقط التعويض عند اختلاف المبلغ
+    // فيُلزِم المستخدم بإعادة الاختيار بلا سبب).
     let finalFeeCategoryId = input.feeCategoryId;
     if (willHaveFee && finalFeeCategoryId === undefined) {
-      if (oldFee && oldFee.amount === resolved.feeInSourceStored) {
-        finalFeeCategoryId = oldFee.categoryId;
-      }
+      finalFeeCategoryId = oldFee?.categoryId;
     }
     await validateFeeCategory(finalFeeCategoryId, willHaveFee);
 

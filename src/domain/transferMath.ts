@@ -58,7 +58,10 @@ export interface TransferResolution {
 
 /**
  * Compute exchange rate scale when the user does not supply a rate.
- * Reference: 03 §6.3
+ * Reference: 03 §6.3 — الصيغة المعتمدة:
+ *   rate_scale = ⌈log10(amount_stored)⌉ + 1، بحدٍّ أدنى 10.
+ * (ج4: كانت تستخدم floor، فتُسقط خانة إسناد كاملة — قياس المثال
+ * المرجعي amount_stored = 1,300,000,000 يفترض 11 لا 10؛ backlog 9.3.)
  */
 export function computeExchangeRateScale(amountStored: number): number {
   if (amountStored <= 0) {
@@ -66,8 +69,8 @@ export function computeExchangeRateScale(amountStored: number): number {
       'amountStored must be positive to compute rate scale.',
     );
   }
-  const log10 = Math.floor(Math.log10(amountStored));
-  return Math.max(10, log10 + 1);
+  const log10 = Math.log10(amountStored);
+  return Math.max(10, Math.ceil(log10) + 1);
 }
 
 /**
@@ -311,23 +314,44 @@ export function resolveTransfer(
   }
 
   // Normalize fee to source currency when fee entered in destination.
+  // ج5 (المواصفة 01 §6.4 مثال 2): بدون سعر مُدخل، إذا توفراالصادر
+  // والمستلم مع الرسوم بعملة الهدف، يُشتق السعر من المعادلة
+  // الموحدة: rate = 10^s × (المستلم + الرسوم) ÷ الصادر
+  // بدل رفض الحالة كما كان من قبل (عيبة المراجعة 7).
+  let activeRateValue = rateValue;
+  let activeRateScale = rateScale;
   let feeInSource = feeStored;
   if (feeGiven && feeCurrency === 'destination') {
-    if (!rateGiven) {
-      throw new ValidationError(
-        'Fee in destination currency requires an exchange rate.',
+    if (activeRateValue === undefined || activeRateScale === undefined) {
+      if (!amountGiven || !destGiven) {
+        throw new ValidationError(
+          'Fee in destination currency requires amount and destination to derive the rate, or an explicit exchange rate.',
+        );
+      }
+      const derivedScale = computeExchangeRateScale(amountStored!);
+      const rateNum =
+        BigInt(destinationAmountStored!) + BigInt(feeStored!);
+      const rateDen = BigInt(amountStored!);
+      const derived = divideRoundHalfUp(
+        rateNum * 10n ** BigInt(derivedScale),
+        rateDen,
       );
+      if (derived <= 0n) {
+        throw new ValidationError('Exchange rate out of range.');
+      }
+      activeRateValue = Number(derived);
+      activeRateScale = derivedScale;
     }
     // feeInSource = feeInDest * 10^scale / value
-    const num = BigInt(feeStored!) * (10n ** BigInt(rateScale!));
-    const den = BigInt(rateValue!);
+    const num =
+      BigInt(feeStored!) * 10n ** BigInt(activeRateScale);
+    const den = BigInt(activeRateValue);
     feeInSource = Number(divideRoundHalfUp(num, den));
   }
 
   const rs =
-    rateScale ??
-    computeExchangeRateScale(amountStored ?? 1);
-  const rv = rateValue ?? 0;
+    activeRateScale ?? computeExchangeRateScale(amountStored ?? 1);
+  const rv = activeRateValue ?? 0;
 
   // Compute the missing field.
   if (!amountGiven) {

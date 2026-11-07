@@ -1049,3 +1049,379 @@ describe('cancelSettlement / cancelClosure — 01 §9.9 (2.7.2)', () => {
     await expect(cancelClosure(id)).rejects.toThrow(ValidationError);
   });
 });
+
+/* ---------- Two-wallet execution: ج1/ج2 — 01 §510, §356 ---------- */
+
+interface TwoCurrencyFixture {
+  usdId: number;
+  eurId: number;
+  tryId: number;
+  walletUsd: number;
+  walletTry: number;
+  walletEur: number;
+  categoryId: number;
+  incomeCategoryId: number;
+}
+
+async function setupTwoCurrencyFixture(): Promise<TwoCurrencyFixture> {
+  const usdId = await createCurrency({
+    name: 'USD-x',
+    code: 'USD-x',
+    decimalPlaces: 2,
+  });
+  const eurId = await createCurrency({
+    name: 'EUR-x',
+    code: 'EUR-x',
+    decimalPlaces: 2,
+  });
+  const tryId = await createCurrency({
+    name: 'TRY-x',
+    code: 'TRY-x',
+    decimalPlaces: 2,
+  });
+  const walletUsd = await createWallet({
+    name: 'W-USD',
+    currencyId: usdId,
+    initialBalance: 1000,
+  });
+  const walletTry = await createWallet({
+    name: 'W-TRY',
+    currencyId: tryId,
+    initialBalance: 1000,
+  });
+  const walletEur = await createWallet({
+    name: 'W-EUR',
+    currencyId: eurId,
+    initialBalance: 1000,
+  });
+  const categoryId = await createCategory({
+    name: 'Plans-j',
+    type: 'EXPENSE',
+  });
+  const incomeCategoryId = await createCategory({
+    name: 'Fee income-j',
+    type: 'INCOME',
+  });
+  return {
+    usdId,
+    eurId,
+    tryId,
+    walletUsd,
+    walletTry,
+    walletEur,
+    categoryId,
+    incomeCategoryId,
+  };
+}
+
+async function addManualPayment(planId: number): Promise<number> {
+  await db.table('planPayments').add({
+    planId,
+    financialEventId: undefined,
+    expectedDate: '2026-10-07',
+    expectedAmount: 100_000,
+    isDeferred: false,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  });
+  const payments = await listPlanPayments(planId);
+  return payments[payments.length - 1].id;
+}
+
+describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('ج1: rejects when the plan currency differs from both wallets', async () => {
+    const f = await setupTwoCurrencyFixture();
+    // خطة بعملة EUR مع محفظتي USD و TRY — يُرفض التنفيذ.
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.eurId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    await expect(
+      executePlanPayment({
+        planPaymentId: paymentId,
+        walletId: f.walletUsd,
+        date: '2026-10-07',
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('ج1: allows execution when the plan currency matches one of the two wallets', async () => {
+    const f = await setupTwoCurrencyFixture();
+    // خطة بعملة USD مع محفظتي USD و TRY — قاعدة §510 تسمح.
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    const eventId = await executePlanPayment({
+      planPaymentId: paymentId,
+      walletId: f.walletUsd,
+      date: '2026-10-07',
+      amountStored: 100_000,
+      rateValue: 13000,
+      rateScale: 0,
+    });
+    const event = await db.table('financialEvents').get(eventId);
+    expect(event?.type).toBe('TRANSFER');
+    expect(event?.amount).toBe(100_000);
+    expect(event?.destinationAmount).toBe(1_300_000_000);
+    const payments = await listPlanPayments(id);
+    expect(payments[0].financialEventId).toBe(eventId);
+  });
+
+  it('ج2: rejects an INCOME fee category when fees apply', async () => {
+    const f = await setupTwoCurrencyFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    await expect(
+      executePlanPayment({
+        planPaymentId: paymentId,
+        walletId: f.walletUsd,
+        date: '2026-10-07',
+        amountStored: 100_000,
+        destinationAmountStored: 1_300_000_000,
+        feeEnabled: true,
+        feeStored: 5000,
+        feeCurrency: 'source',
+        feeCategoryId: f.incomeCategoryId,
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('ج2: rejects a missing fee category when fees apply', async () => {
+    const f = await setupTwoCurrencyFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    await expect(
+      executePlanPayment({
+        planPaymentId: paymentId,
+        walletId: f.walletUsd,
+        date: '2026-10-07',
+        amountStored: 100_000,
+        destinationAmountStored: 1_300_000_000,
+        feeEnabled: true,
+        feeStored: 5000,
+        feeCurrency: 'source',
+      }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('ج2: accepts an EXPENSE fee category and stores the fee event', async () => {
+    const f = await setupTwoCurrencyFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    const eventId = await executePlanPayment({
+      planPaymentId: paymentId,
+      walletId: f.walletUsd,
+      date: '2026-10-07',
+      amountStored: 100_000,
+      destinationAmountStored: 1_300_000_000,
+      feeEnabled: true,
+      feeStored: 5000,
+      feeCurrency: 'source',
+      feeCategoryId: f.categoryId,
+    });
+    const group = await db
+      .table('financialEvents')
+      .where('eventGroupId')
+      .equals(eventId)
+      .toArray();
+    const fee = group.find((e) => e.type === 'TRANSFER_FEE');
+    expect(fee).toBeDefined();
+    expect(fee?.categoryId).toBe(f.categoryId);
+  });
+
+  it('ج2: rejects an archived fee category when fees apply', async () => {
+    const f = await setupTwoCurrencyFixture();
+    await db
+      .table('categories')
+      .update(f.categoryId, { isArchived: true });
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 100_000,
+      walletSourceId: f.walletUsd,
+      walletTargetId: f.walletTry,
+      scheduleMethod: 'manual',
+    });
+    const paymentId = await addManualPayment(id);
+    await expect(
+      executePlanPayment({
+        planPaymentId: paymentId,
+        walletId: f.walletUsd,
+        date: '2026-10-07',
+        amountStored: 100_000,
+        destinationAmountStored: 1_300_000_000,
+        feeEnabled: true,
+        feeStored: 5000,
+        feeCurrency: 'source',
+        feeCategoryId: f.categoryId,
+      }),
+    ).rejects.toThrow(ArchivedEntityError);
+  });
+});
+
+/* ---------- Frozen plan guards — ج6 (01 §594-596) ---------- */
+
+describe('frozen plan guards — ج6 (01 §594-596)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('rejects deferPayment on a frozen plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    await freezePlan(id);
+    const payments = await listPlanPayments(id);
+    await expect(deferPayment(payments[0].id)).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('rejects undeferPayment on a frozen plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await deferPayment(payments[0].id);
+    await freezePlan(id);
+    await expect(
+      undeferPayment(payments[0].id, '2026-10-07'),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('rejects updatePlanPayment on a frozen plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    await freezePlan(id);
+    const payments = await listPlanPayments(id);
+    await expect(
+      updatePlanPayment(payments[0].id, { expectedAmount: 150_000 }),
+    ).rejects.toThrow(ValidationError);
+  });
+
+  it('rejects regenerateAutoPayments on a frozen plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    await freezePlan(id);
+    await expect(regenerateAutoPayments(id)).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('unfreezing re-enables payment interaction', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await freezePlan(id);
+    await expect(
+      updatePlanPayment(payments[0].id, { expectedAmount: 150_000 }),
+    ).rejects.toThrow(ValidationError);
+    await unfreezePlan(id, 'keep-dates');
+    await updatePlanPayment(payments[0].id, { expectedAmount: 150_000 });
+    const updated = await db.table('planPayments').get(payments[0].id);
+    expect(updated?.expectedAmount).toBe(150_000);
+  });
+});

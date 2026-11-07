@@ -304,6 +304,34 @@ describe('transferService', () => {
       expect(fee?.amount).toBe(5_000);
     });
 
+    it('ج3: retains the old fee category when the fee amount changes and no category is passed', async () => {
+      const f = await setupFixture();
+      const id = await createTransfer({
+        sourceWalletId: f.walletUsdA,
+        destinationWalletId: f.walletUsdB,
+        date: DATE,
+        amountStored: 100_000,
+        destinationAmountStored: 95_000,
+        feeEnabled: true,
+        feeCategoryId: f.feeCategoryId,
+      });
+
+      // تغيّر مقدار الرسوم (5000 → 2000) دون تمرير تصنيف جديد —
+      // كان يُرفض قديماً بـ«category required» رغم وجود تصنيف سابق.
+      await updateTransfer(id, {
+        sourceWalletId: f.walletUsdA,
+        destinationWalletId: f.walletUsdB,
+        date: DATE,
+        amountStored: 100_000,
+        destinationAmountStored: 98_000,
+        feeEnabled: true,
+      });
+
+      const fee = await getTransferFee(id);
+      expect(fee?.amount).toBe(2_000);
+      expect(fee?.categoryId).toBe(f.feeCategoryId);
+    });
+
     it('removes a fee when it becomes zero', async () => {
       const f = await setupFixture();
       const id = await createTransfer({

@@ -309,6 +309,26 @@ export async function updateStandardEvent(
 
     await rejectIfManagedElsewhere(existing);
 
+    // ج7 (01 §559): حركة مرتبطة بدفعة خطة منفَّذة (وجود
+    // financialEventId في الدفعة يعني أنها نُفِّذت) لا تُنقَل بين
+    // المحافظ من سجل الحركات — نقلها يفسد أثر الدفعة المنفَّذة؛
+    // التعديل يكون من شاشة الخطة.
+    if (
+      patch.walletId !== undefined &&
+      patch.walletId !== existing.sourceWalletId
+    ) {
+      const linkedPayment = await db
+        .table('planPayments')
+        .where('financialEventId')
+        .equals(eventId)
+        .first();
+      if (linkedPayment) {
+        throw new ValidationError(
+          'Cannot move an event linked to a plan payment. Edit it from the plan screen.',
+        );
+      }
+    }
+
     const newType: StandardEventType = (patch.type ??
       existing.type) as StandardEventType;
 
