@@ -476,10 +476,7 @@ export function PaymentDialog({
             </div>
 
             {exceedsBalance && (
-              <InlineWarning>
-                المبلغ يتجاوز رصيد المحفظة الحالي (
-                {formatAmount(walletBalance, walletDp)} {walletSymbol}).
-              </InlineWarning>
+              <InlineWarning>المبلغ يتجاوز الرصيد المتاح.</InlineWarning>
             )}
 
             {!sameCurrency && (

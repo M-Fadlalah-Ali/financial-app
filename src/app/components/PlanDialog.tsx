@@ -608,12 +608,17 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             )}
 
             {editing && executedCount !== undefined && executedCount > 0 && (
-              <InlineWarning>
-                تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
-                لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
-                «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
-                ({executedCount}) لن تتأثر.
-              </InlineWarning>
+              <>
+                <InlineWarning>
+                  {`هذه الخطة لها دفعات منفَّذة. بعض الحقول قد تكون مقفلة.`}
+                </InlineWarning>
+                <InlineWarning>
+                  تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
+                  لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
+                  «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
+                  ({executedCount}) لن تتأثر.
+                </InlineWarning>
+              </>
             )}
 
             {preview && (

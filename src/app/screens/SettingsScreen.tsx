@@ -244,6 +244,26 @@ function GeneralTab() {
   };
 
   const handleFeeCategory = async (v: number | null) => {
+    const oldFeeCatId = feeCategoryId;
+    const newFeeCatId = v ?? undefined;
+
+    // النص 27: قبل تغيير الافتراضي، ننذر من تعديل التغييرات التاريخية.
+    if (oldFeeCatId !== undefined && newFeeCatId !== undefined) {
+      const feeEvents = await db
+        .table('financialEvents')
+        .where('type')
+        .equals('TRANSFER_FEE')
+        .toArray();
+      const historicalCount = feeEvents.filter(
+        (e) => e.categoryId === oldFeeCatId,
+      ).length;
+      if (historicalCount > 0) {
+        await alert({
+          message: `يوجد ${historicalCount} من حركات رسوم التحويل القديمة مصنَّفة تحت تصنيفات أخرى. هذه الحركات لن تتغير. هل تريد المتابعة؟`,
+          confirmLabel: 'متابعة',
+        });
+      }
+    }
     setLocalFeeCategoryId(v);
     await setDefaultTransferFeeCategoryId(v ?? undefined);
   };
@@ -779,6 +799,19 @@ function CategoriesTab() {
   const [editing, setEditing] = useState<Category | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
   const [error, setError] = useState<string | null>(null);
+  const [defaultFeeCategoryId, setDefaultFeeCategoryId] = useState<
+    number | null
+  >(null);
+
+  useEffect(() => {
+    let mounted = true;
+    getDefaultTransferFeeCategoryId().then((id) => {
+      if (mounted) setDefaultFeeCategoryId(id ?? null);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   if (categories === undefined) return null;
 
@@ -812,6 +845,13 @@ function CategoriesTab() {
   const handleArchiveToggle = async (c: Category) => {
     setError(null);
     try {
+      // النص 25: تصنيف الرسوم الافتراضي لا يُرشف قبل تحديد بديل.
+      if (!c.isArchived && c.id === defaultFeeCategoryId) {
+        setError(
+          'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
+        );
+        return;
+      }
       if (c.isArchived) await unarchiveCategory(c.id);
       else await archiveCategory(c.id);
     } catch (e) {
@@ -898,6 +938,9 @@ function CategoriesTab() {
       <CategoryDialog
         open={dialogOpen}
         category={editing}
+        isDefaultFeeCategory={
+          editing ? editing.id === defaultFeeCategoryId : false
+        }
         onClose={closeDialog}
       />
     </>
@@ -939,7 +982,7 @@ function PeopleTab() {
     <>
       <div className="settings-section-title">الأشخاص</div>
       {sorted.length === 0 ? (
-        <div className="settings-empty">لا يوجد أشخاص بعد.</div>
+        <div className="settings-empty">لا يوجد أشخاص في هذا التبويب.</div>
       ) : (
         <div className="settings-list">
           {sorted.map((p) => (

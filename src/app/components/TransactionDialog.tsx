@@ -11,7 +11,6 @@ import {
   parseAmountInput,
 } from '../utils/amountInput';
 import {
-  formatAmount,
   formatWalletOption,
 } from '../utils/format';
 import {
@@ -507,18 +506,14 @@ export function TransactionDialog({ open, onClose }: Props) {
           </div>
 
           {exceedsBalance && sourceCurrency && (
-            <InlineWarning>
-              المبلغ يتجاوز رصيد المحفظة الحالي (
-              {formatAmount(
-                sourceBalance,
-                sourceCurrency.decimalPlaces,
-              )}{' '}
-              {sourceCurrency.symbol ?? sourceCurrency.code}).
-            </InlineWarning>
+            <InlineWarning>المبلغ يتجاوز الرصيد المتاح.</InlineWarning>
           )}
 
           {tab === 'TRANSFER' && !sameCurrency && (
             <>
+              <div className="tx-transfer-hint">
+                {`املأ ما تعرفه. سيُحسب الباقي.`}
+              </div>
               <div className="tx-amount-row">
                 <AmountField
                   id="tx-dest-amount"

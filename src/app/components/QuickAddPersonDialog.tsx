@@ -13,12 +13,14 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setName('');
     setError(null);
     setBusy(false);
+    setSuccess(null);
   }, [open]);
 
   const handleSave = async () => {
@@ -29,7 +31,9 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
       if (trimmed === '') throw new Error('الاسم مطلوب.');
       const id = await createPerson({ name: trimmed });
       onCreated(id);
-      onClose();
+      setSuccess(
+        'تمت الإضافة. يمكنك تعديل التفاصيل لاحقاً من الإعدادات.',
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
     } finally {
@@ -40,6 +44,7 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
   return (
     <Modal open={open} onClose={onClose} title="إضافة شخص">
       <div className="modal-body">
+        {success !== null && <div className="tx-success">{success}</div>}
         {error !== null && <div className="form-error">{error}</div>}
 
         <FloatingInput

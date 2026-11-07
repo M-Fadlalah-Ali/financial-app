@@ -29,6 +29,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -39,6 +40,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
     setNotes('');
     setError(null);
     setBusy(false);
+    setSuccess(null);
   }, [open]);
 
   // Default currency.
@@ -71,7 +73,9 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
         notes: notes.trim() || undefined,
       });
       onCreated(id);
-      onClose();
+      setSuccess(
+        'تمت الإضافة. يمكنك تعديل التفاصيل لاحقاً من الإعدادات.',
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
     } finally {
@@ -82,6 +86,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
   return (
     <Modal open={open} onClose={onClose} title="إضافة محفظة">
       <div className="modal-body">
+        {success !== null && <div className="tx-success">{success}</div>}
         {error !== null && <div className="form-error">{error}</div>}
 
         <FloatingInput

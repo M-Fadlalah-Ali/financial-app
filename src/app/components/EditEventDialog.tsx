@@ -68,7 +68,7 @@ const TYPE_LABEL_AR: Record<EventType, string> = {
 function readOnlyMessage(type: EventType): string {
   switch (type) {
     case 'INITIAL_BALANCE':
-      return 'الرصيد البدئي يُعدَّل من شاشة إدارة المحفظة (الإعدادات ← محافظ).';
+      return 'هذا الرصيد البدئي للعرض فقط. للتعديل، انتقل إلى إدارة المحفظة من الإعدادات.';
     case 'DEBT_CREATION':
     case 'DEBT_PAYMENT':
     case 'DEBT_RECEIPT':

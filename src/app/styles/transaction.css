@@ -123,6 +123,12 @@
   margin-bottom: 0;
 }
 
+.tx-transfer-hint {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  margin-bottom: 8px;
+}
+
 .tx-currency-suffix {
   font-size: 14px;
   color: var(--color-fg-muted);

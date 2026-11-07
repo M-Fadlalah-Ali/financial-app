@@ -14,12 +14,24 @@ import { Modal } from './Modal';
 interface Props {
   open: boolean;
   category: Category | null;
+  isDefaultFeeCategory?: boolean;
   onClose: () => void;
 }
 
-type ConfirmKind = 'archive' | 'unarchive' | 'delete' | null;
+type ConfirmKind =
+  | 'archive'
+  | 'unarchive'
+  | 'delete'
+  | null
+  | 'fee-rename'
+  | 'fee-delete';
 
-export function CategoryDialog({ open, category, onClose }: Props) {
+export function CategoryDialog({
+  open,
+  category,
+  isDefaultFeeCategory,
+  onClose,
+}: Props) {
   const editing = category !== null;
 
   const [name, setName] = useState('');
@@ -62,9 +74,25 @@ export function CategoryDialog({ open, category, onClose }: Props) {
           color: color.trim() || undefined,
         };
         if (type !== category.type) {
+          // النص 24: لا يُسمح بتغيير نوع تصنيف الرسوم الافتراضي إلى إيراد.
+          if (type === 'INCOME' && isDefaultFeeCategory) {
+            setError(
+              'لا يمكن تغيير نوع التصنيف الافتراضي للرسوم إلى إيراد. غيِّر التصنيف الافتراضي من الإعدادات أولاً.',
+            );
+            return;
+          }
           patch.type = type;
         }
-        await updateCategory(category.id, patch);
+        if (name.trim() !== category.name) {
+          // النص 23: عند تعديل اسم تصنيف الرسوم الافتراضي نلزم المستخدم بالتحذير.
+          if (isDefaultFeeCategory) {
+            setConfirmKind('fee-rename');
+            return;
+          }
+        }
+        if (name.trim() !== category.name) {
+          await updateCategory(category.id, patch);
+        }
       } else {
         await createCategory({
           name: name.trim(),
@@ -87,10 +115,30 @@ export function CategoryDialog({ open, category, onClose }: Props) {
     setError(null);
     try {
       if (confirmKind === 'archive') {
+        // النص 25: تصنيف رسوم افتراضي لا يُحذف/يُحذف من الواجهة.
+        if (isDefaultFeeCategory) {
+          setError(
+            'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
+          );
+          setConfirmKind(null);
+          return;
+        }
         await archiveCategory(category.id);
       } else if (confirmKind === 'unarchive') {
         await unarchiveCategory(category.id);
       } else if (confirmKind === 'delete') {
+        if (isDefaultFeeCategory) {
+          setConfirmKind('fee-delete');
+          return;
+        }
+        await deleteCategory(category.id);
+      } else if (confirmKind === 'fee-rename') {
+        await updateCategory(category.id, {
+          name: name.trim(),
+          icon: icon.trim() || undefined,
+          color: color.trim() || undefined,
+        });
+      } else if (confirmKind === 'fee-delete') {
         await deleteCategory(category.id);
       }
       setConfirmKind(null);
@@ -171,9 +219,18 @@ export function CategoryDialog({ open, category, onClose }: Props) {
                 type="button"
                 className="modal-btn"
                 style={{ flex: 1 }}
-                onClick={() =>
-                  setConfirmKind(category.isArchived ? 'unarchive' : 'archive')
-                }
+                onClick={() => {
+                  // النص 25: تصنيف الرسوم الافتراضي لا يُرشف قبل تحديد بديل.
+                  if (isDefaultFeeCategory) {
+                    setError(
+                      'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
+                    );
+                    return;
+                  }
+                  setConfirmKind(
+                    category.isArchived ? 'unarchive' : 'archive',
+                  );
+                }}
                 disabled={busy}
               >
                 {category.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'}
@@ -182,7 +239,11 @@ export function CategoryDialog({ open, category, onClose }: Props) {
                 type="button"
                 className="modal-btn danger"
                 style={{ flex: 1 }}
-                onClick={() => setConfirmKind('delete')}
+                onClick={() =>
+                  setConfirmKind(
+                    isDefaultFeeCategory ? 'fee-delete' : 'delete',
+                  )
+                }
                 disabled={busy}
               >
                 حذف
@@ -218,6 +279,10 @@ export function CategoryDialog({ open, category, onClose }: Props) {
             ? 'سيُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.'
             : confirmKind === 'unarchive'
             ? 'سيعود هذا العنصر إلى العرض الافتراضي.'
+            : confirmKind === 'fee-rename'
+            ? 'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. إذا غيَّرت اسمه، سيظهر تحت الاسم الجديد في التقارير. هل تريد المتابعة؟'
+            : confirmKind === 'fee-delete'
+            ? 'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. إن حذفته، يجب عليك تحديد بديل من الإعدادات.'
             : 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.'
         }
         confirmLabel={
@@ -225,9 +290,13 @@ export function CategoryDialog({ open, category, onClose }: Props) {
             ? 'أرشفة'
             : confirmKind === 'unarchive'
             ? 'إلغاء الأرشفة'
+            : confirmKind === 'fee-rename'
+            ? 'متابعة'
+            : confirmKind === 'fee-delete'
+            ? 'حذف'
             : 'حذف'
         }
-        danger={confirmKind === 'delete'}
+        danger={confirmKind === 'delete' || confirmKind === 'fee-delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}
       />

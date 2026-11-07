@@ -1,11 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
-import type {
-  FinancialPlan,
-  PlanPayment,
-  ScheduleFrequency,
-} from '../../db/types';
+import type { FinancialPlan, PlanPayment } from '../../db/types';
 import {
   deferPayment,
   undeferPayment,
@@ -24,23 +20,6 @@ interface Props {
 }
 
 type Action = 'idle' | 'deferring' | 'confirming-unexecute-delete';
-
-function frequencyWord(freq: ScheduleFrequency | undefined): string {
-  switch (freq) {
-    case 'daily':
-      return 'يوم';
-    case 'weekly':
-      return 'أسبوع';
-    case 'semi_monthly':
-      return 'نصف شهر';
-    case 'monthly':
-      return 'شهر';
-    case 'quarterly':
-      return 'ربع سنة';
-    default:
-      return 'يوم';
-  }
-}
 
 export function PlanPaymentActionsDialog({
   open,
@@ -173,8 +152,7 @@ export function PlanPaymentActionsDialog({
           <>
             {!payment.isDeferred && (
               <InlineWarning>
-                التأجيل ينقل الدفعة إلى ما بعد آخر دفعة، بمقدار{' '}
-                {frequencyWord(plan.scheduleFrequency)}.
+                {`التأجيل ينقل الدفعة إلى ما بعد آخر دفعة في الجدول، بمقدار إيقاع الخطة.`}
               </InlineWarning>
             )}
             {payment.isDeferred && (

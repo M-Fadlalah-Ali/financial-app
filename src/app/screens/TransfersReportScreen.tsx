@@ -283,8 +283,7 @@ export function TransfersReportScreen({ onBack }: Props) {
 
                   {row.feeAmount > 0 && (
                     <div className="tr-row-fee">
-                      رسوم التحويل: {formatAmount(row.feeAmount, srcDp)}{' '}
-                      {srcSym}
+                      {`رسوم التحويل جزء من المبلغ الصادر، ولا تُخصم مرة ثانية من الرصيد.`}
                     </div>
                   )}
                 </div>
