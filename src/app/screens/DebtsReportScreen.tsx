@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type {
   Currency,
-  DebtStatus,
   DebtType,
   Person,
 } from '../../db/types';
@@ -14,8 +13,6 @@ import {
 } from '../../services/reportService';
 import {
   computeDateRange,
-  quickRangeFullLabel,
-  QUICK_DATE_RANGE_ORDER,
   type QuickDateRange,
 } from '../utils/dateRange';
 import { formatAmount } from '../utils/format';

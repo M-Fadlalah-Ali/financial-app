@@ -1,12 +1,19 @@
 # Node
 node_modules/
 npm-debug.log*
+*.log
 
 # مخرجات البناء
 dist/
 dist-ssr/
 *.local
 *.tsbuildinfo
+
+# تقارير الاختبارات (د6)
+coverage/
+
+# مخرجات داخلية محلية (د6): ملفات APK المنسوخة يدوياً للأرشفة
+apk/
 
 # أندرويد (Capacitor)
 android/.gradle/

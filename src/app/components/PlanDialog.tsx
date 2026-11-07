@@ -3,7 +3,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type {
   Currency,
-  FinancialPlan,
   PlanType,
   ScheduleFrequency,
   SchedulePosition,

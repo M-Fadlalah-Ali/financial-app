@@ -251,16 +251,23 @@ export function App() {
           اضغط «رجوع» مرة أخرى للخروج
         </div>
       )}
-      <TransactionDialog open={txOpen} onClose={() => setTxOpen(false)} />
-      <DebtDialog
-        open={debtDialogOpen}
-        debt={null}
-        onClose={() => setDebtDialogOpen(false)}
-      />
-      <PlanDialog
-        open={planDialogOpen}
-        onClose={() => setPlanDialogOpen(false)}
-      />
+      {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
+      {txOpen && (
+        <TransactionDialog open onClose={() => setTxOpen(false)} />
+      )}
+      {debtDialogOpen && (
+        <DebtDialog
+          open
+          debt={null}
+          onClose={() => setDebtDialogOpen(false)}
+        />
+      )}
+      {planDialogOpen && (
+        <PlanDialog
+          open
+          onClose={() => setPlanDialogOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -116,8 +116,6 @@ function divideRoundHalfUp(num: bigint, den: bigint): bigint {
 
 /* ---------- Main resolver ---------- */
 
-const RATE_COMPUTE_SCALE_FALLBACK = 10;
-
 export function resolveTransfer(
   input: TransferResolutionInput,
 ): TransferResolution {

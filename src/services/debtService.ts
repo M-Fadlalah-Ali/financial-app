@@ -163,22 +163,6 @@ async function loadPaymentsForDebt(debtId: number): Promise<DebtPayment[]> {
   return db.table('debtPayments').where('debtId').equals(debtId).toArray();
 }
 
-async function loadPaymentEvent(
-  paymentId: number,
-): Promise<FinancialEvent> {
-  const row = await db.table('debtPayments').get(paymentId);
-  if (!row) throw new ValidationError(`Payment ${paymentId} not found.`);
-  const event = await db
-    .table('financialEvents')
-    .get(row.financialEventId);
-  if (!event) {
-    throw new ValidationError(
-      `Payment event ${row.financialEventId} not found.`,
-    );
-  }
-  return event;
-}
-
 async function sumPaidDestinations(
   debtId: number,
   excludePaymentId?: number,

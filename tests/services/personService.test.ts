@@ -91,7 +91,7 @@ describe('personService', () => {
     });
 
     it('rejects deletion when the person has debts', async () => {
-      const walletId = await seedWallet();
+      await seedWallet();
       const personId = await createPerson({ name: 'Ali' });
 
       await db.table('debts').add({
