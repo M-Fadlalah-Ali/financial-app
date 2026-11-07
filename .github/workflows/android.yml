@@ -33,6 +33,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          # د4: تخزين مؤقت لجرادل — يقصّر البناء المتكرر كثيراً.
+          cache: gradle
 
       # لا نستخدم android-actions/setup-android@v3 لأنه يفشل على المُشغِّلات
       # الحديثة عند محاولة قبول التراخيص تفاعلياً. صورة ubuntu-latest تأتي
@@ -51,8 +53,14 @@ jobs:
           echo "أداة sdkmanager: $TOOLS/sdkmanager"
           echo "$TOOLS" >> "$GITHUB_PATH"
 
-          # قبول تراخيص SDK (الأمر التفاعلي ينتهي بخطأ عند انقطاع yes، لذا نتجاهله)
-          yes | "$TOOLS/sdkmanager" --licenses > /dev/null 2>&1 || true
+          # قبول تراخيص SDK (د4: نُعلِم الفشل الحقيقي بدل تجاهله،
+          # مع استثناء 141 = إغلاق yes الطبيعي عبر SIGPIPE).
+          licensesStatus=0
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null 2>&1 || licensesStatus=$?
+          if [ "$licensesStatus" -ne 0 ] && [ "$licensesStatus" -ne 141 ]; then
+            echo "فشل قبول تراخيص SDK (رمز $licensesStatus)"
+            exit 1
+          fi
 
           "$TOOLS/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
@@ -61,11 +69,26 @@ jobs:
       - name: تثبيت اعتماديات npm
         run: npm ci
 
+      # د2: ضمان الجودة قبل أي بناء — ESLint ثم الفحص النوعي ثم الاختبارات.
+      - name: ESLint
+        run: npm run lint
+
+      - name: الفحص النوعي
+        run: npm run typecheck
+
+      - name: الاختبارات
+        run: npm test
+
       - name: بناء نسخة الويب
         run: npm run build
 
       - name: مزامنة Capacitor
         run: npx cap sync android
+
+      # د4: استخلاص رقم الإصدار لتسمية artifact.
+      - name: استخلاص الإصدار
+        id: version
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: بناء APK
         working-directory: android
@@ -74,9 +97,11 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      # د4: اسم يحمل رقم الإصدار ورقم التشغيل، وصلاحية 14 يوماً.
       - name: رفع APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: app-debug-${{ steps.version.outputs.v }}-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
