@@ -21,6 +21,8 @@ import {
   closePlan,
   deletePlan,
   freezePlan,
+  getPlan,
+  payPlanRemaining,
   regenerateAutoPayments,
   unarchivePlan,
   unfreezePlan,
@@ -410,6 +412,49 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   const showSettlementButton =
     !isArchived && plan.status === 'active' && hasDeviation;
 
+  const pendingPayments = payments.filter(
+    (p) => p.financialEventId === undefined,
+  );
+  const pendingCount = pendingPayments.length;
+  const pendingSum = pendingPayments.reduce(
+    (acc, p) => acc + p.expectedAmount,
+    0,
+  );
+
+  // ب7: زر «سداد المتبقي وإتمام الخطة» — يظهر بعد تنفيذ بعض الدفعات
+  // مع وجود دفعات متبقية، وما لم يتجاوز المنفَّذ الإجمالي (حالتها التسوية).
+  const showPayRemaining =
+    !isArchived &&
+    plan.status === 'active' &&
+    executedCount > 0 &&
+    pendingCount > 0 &&
+    executedAmount <= plan.totalAmount;
+
+  const handlePayRemaining = async () => {
+    const ok = await confirm({
+      message: `سيُسدَّد المتبقي كاملاً: ${pendingCount} ${
+        pendingCount === 1 ? 'دفعة' : 'دفعات'
+      } بإجمالي ${formatAmount(pendingSum, dp)} ${sym} من محفظة الخطة، وتُعلَّم الخطة مكتملةً. هل تريد المتابعة؟`,
+      confirmLabel: 'سداد المتبقي',
+    });
+    if (!ok) return;
+    try {
+      await payPlanRemaining(planId);
+      const updated = await getPlan(planId);
+      await alert({
+        message:
+          updated?.status === 'completed'
+            ? 'تم سداد المتبقي، وأصبحت الخطة مكتملة.'
+            : 'تم سداد المتبقي.',
+      });
+    } catch (e) {
+      await alert({
+        message:
+          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+      });
+    }
+  };
+
   const hasSettlement =
     plan.status === 'completed' && plan.settlementAmount !== undefined;
   const hasClosure =
@@ -623,6 +668,18 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 onClick={handleClose}
               >
                 إغلاق
+              </button>
+            </div>
+          )}
+
+          {showPayRemaining && (
+            <div className="debt-actions">
+              <button
+                type="button"
+                className="modal-btn"
+                onClick={handlePayRemaining}
+              >
+                سداد المتبقي وإتمام الخطة
               </button>
             </div>
           )}

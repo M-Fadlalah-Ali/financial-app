@@ -23,6 +23,7 @@ import {
   getPlan,
   listPlanPayments,
   regenerateAutoPayments,
+  payPlanRemaining,
   settlePlan,
   undeferPayment,
   unfreezePlan,
@@ -1425,3 +1426,261 @@ describe('frozen plan guards — ج6 (01 §594-596)', () => {
     expect(updated?.expectedAmount).toBe(150_000);
   });
 });
+/* ---------- Pay remaining & complete (ب7 «سداد المتبقي وإتمام الخطة») ---------- */
+
+describe('payPlanRemaining — ب7 «سداد المتبقي وإتمام الخطة»', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('executes all pending payments and completes the plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+      categoryId: f.categoryId,
+    });
+
+    const result = await payPlanRemaining(id);
+    expect(result.executedCount).toBe(2);
+
+    const updated = await listPlanPayments(id);
+    expect(
+      updated.every((p) => p.financialEventId !== undefined),
+    ).toBe(true);
+    const plan = await getPlan(id);
+    expect(plan?.status).toBe('completed');
+
+    const events = await db.table('financialEvents').toArray();
+    const expenseEvents = events.filter((ev) => ev.type === 'EXPENSE');
+    expect(expenseEvents).toHaveLength(3);
+    // دفعتا السداد من حزمة «سداد المتبقي» بتاريخ اليوم؛ التنفيذ اليدوي السابق بتاريخه.
+    const todayEvents = expenseEvents.filter(
+      (ev) => ev.date === todayLocalISOForTest(),
+    );
+    expect(todayEvents).toHaveLength(2);
+    for (const ev of todayEvents) {
+      expect(ev.amount).toBe(100_000);
+    }
+  });
+
+  it('rejects when no payments have been executed yet', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    await expect(payPlanRemaining(id)).rejects.toThrow(
+      'سداد المتبقي متاح بعد تنفيذ بعض الدفعات.',
+    );
+  });
+
+  it('rejects a frozen plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+    });
+    await freezePlan(id);
+    await expect(payPlanRemaining(id)).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('rejects an archived plan', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+    });
+    await archivePlan(id);
+    await expect(payPlanRemaining(id)).rejects.toThrow(
+      ArchivedEntityError,
+    );
+  });
+
+  it('rejects a second run after completion', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+    });
+    await payPlanRemaining(id);
+    await expect(payPlanRemaining(id)).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('rejects a wallet whose currency differs from the plan currency', async () => {
+    const f = await setupFixture();
+    const eurId = await createCurrency({
+      name: 'EUR',
+      code: 'EUR',
+      decimalPlaces: 2,
+    });
+    const walletEur = await createWallet({
+      name: 'EUR-W',
+      currencyId: eurId,
+      initialBalance: 10_000_000,
+    });
+    const id = await createPlan({
+      name: 'P',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+    });
+
+    // استبدال محفظة الخطة بمحفظة EUR عبر تحديث مباشر لاختبار شرط العملة.
+    await db.table('financialPlans').update(id, {
+      walletSourceId: walletEur,
+    });
+    await expect(payPlanRemaining(id)).rejects.toThrow(
+      'سداد المتبقي يتطلب محفظة بعملة الخطة.',
+    );
+  });
+
+  it('two-wallet plan pays remaining as transfers from the source wallet', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'Two',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
+      walletTargetId: f.walletB,
+      scheduleMethod: 'auto',
+      scheduleFrequency: 'monthly',
+      schedulePosition: 'first',
+      scheduleCount: 3,
+      scheduleStartDate: '2026-11-01',
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      amountStored: 100_000,
+      destinationAmountStored: 100_000,
+    });
+
+    const result = await payPlanRemaining(id);
+    expect(result.executedCount).toBe(2);
+
+    const updated = await listPlanPayments(id);
+    expect(
+      updated.every((p) => p.financialEventId !== undefined),
+    ).toBe(true);
+    const plan = await getPlan(id);
+    expect(plan?.status).toBe('completed');
+
+    const events = await db.table('financialEvents').toArray();
+    const transfers = events.filter(
+      (ev) => ev.type !== 'INITIAL_BALANCE',
+    );
+    expect(transfers).toHaveLength(3);
+    for (const ev of transfers) {
+      expect(ev.type).toBe('TRANSFER');
+      expect(ev.sourceWalletId).toBe(f.walletA);
+      expect(ev.destinationWalletId).toBe(f.walletB);
+      expect(ev.amount).toBe(100_000);
+    }
+  });
+});
+
+function todayLocalISOForTest(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}

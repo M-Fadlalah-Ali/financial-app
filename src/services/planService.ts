@@ -932,6 +932,98 @@ export async function executePlanPayment(
   });
 }
 
+/* ---------- Pay remaining & complete (ب7 — «سداد المتبقي وإتمام الخطة») ---------- */
+
+/**
+ * سداد المتبقي وإتمام الخطة: تنفيذ كل الدفعات المتبقية (غير المنفَّذة)
+ * بمبالغها المتوقعة من محفظة الخطة في معاملة ذرية واحدة، فيصبح الاكتمال
+ * تلقائياً عبر maybeCompletePlan. شرط الاستخدام (قرار صاحب المشروع):
+ * تنفيذ بعض الدفعات أولاً («بعد تنفيذ مجموعة من الدفعات لا يوجد خيار
+ * المتبقي لانتهاء الخطة»)، وخطة نشطة غير مؤرشفة، وعملة موحدة مع عملة الخطة.
+ */
+export async function payPlanRemaining(
+  planId: number,
+): Promise<{ executedCount: number }> {
+  const date = todayLocalISO();
+
+  return runInTransaction(async () => {
+    const plan = await loadPlan(planId);
+    if (plan.isArchived) {
+      throw new ArchivedEntityError('الخطة مؤرشفة.');
+    }
+    if (plan.status !== 'active') {
+      throw new ValidationError(
+        'الخطة غير نشطة، لا يمكن سداد المتبقي.',
+      );
+    }
+
+    const payments = await listPaymentsForPlan(planId);
+    const hasExecuted = payments.some(
+      (p) => p.financialEventId !== undefined,
+    );
+    if (!hasExecuted) {
+      throw new ValidationError(
+        'سداد المتبقي متاح بعد تنفيذ بعض الدفعات.',
+      );
+    }
+
+    const pending = payments
+      .filter((p) => p.financialEventId === undefined)
+      .sort((a, b) => {
+        const d = a.expectedDate.localeCompare(b.expectedDate);
+        if (d !== 0) return d;
+        return a.id - b.id;
+      });
+    if (pending.length === 0) {
+      throw new ValidationError('لا توجد دفعات متبقية.');
+    }
+
+    // عملة موحدة: عملة الخطة بمحفظة الخطة، ولمحفظتي الخطة (إن وُجدتا).
+    const walletId = plan.walletSourceId ?? plan.walletTargetId;
+    if (walletId === undefined) {
+      throw new ValidationError('لا توجد محفظة مرتبطة بالخطة.');
+    }
+    const wallet = await loadWallet(walletId);
+    if (wallet.currencyId !== plan.currencyId) {
+      throw new ValidationError(
+        'سداد المتبقي يتطلب محفظة بعملة الخطة.',
+      );
+    }
+
+    const twoWallets =
+      plan.walletSourceId !== undefined &&
+      plan.walletTargetId !== undefined;
+    if (twoWallets) {
+      const src = await loadWallet(plan.walletSourceId!);
+      const dst = await loadWallet(plan.walletTargetId!);
+      if (
+        src.currencyId !== plan.currencyId ||
+        dst.currencyId !== plan.currencyId
+      ) {
+        throw new ValidationError(
+          'سداد المتبقي متاح فقط للخطط ذات العملة الموحدة.',
+        );
+      }
+    }
+
+    for (const payment of pending) {
+      await executePlanPayment({
+        planPaymentId: payment.id,
+        walletId,
+        date,
+        amountStored: payment.expectedAmount,
+        destinationAmountStored: payment.expectedAmount,
+        direction: plan.direction ?? 'pay',
+        accountingNature: twoWallets
+          ? 'transfer'
+          : plan.accountingNature ?? 'expense',
+      });
+    }
+
+    return { executedCount: pending.length };
+  });
+}
+
 /* ---------- Delete executed payment (from plan screen) ---------- */
 
 export async function deleteExecutedPayment(
