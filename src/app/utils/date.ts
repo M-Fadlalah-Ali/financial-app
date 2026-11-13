@@ -8,15 +8,21 @@
 // specified in 02 §4.2.4 are omitted, following the project owner's
 // explicit decision. To be reflected in the next 02 update.
 
-const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-];
+import type { AppLanguage } from '../../services/settingsService';
+import { getCurrentLanguage, toDisplayDigits } from '../i18n';
+
+const DAY_NAMES: Record<AppLanguage, string[]> = {
+  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+  en: [
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+  ],
+};
 
 export function todayISO(): string {
   const d = new Date();
@@ -40,12 +46,28 @@ export function addDays(iso: string, days: number): string {
  * Reference: 02 §4.2.4.
  * Display format: DAY_NAME: DD-MM-YYYY
  * Example: الثلاثاء: 06-10-2026
+ * اسم اليوم يتبع لغة الواجهة، وأرقام العرض تتبع سياسة الأرقام (i18n).
  */
 export function formatDateDisplay(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  const dayName = DAY_NAMES_AR[dt.getUTCDay()];
-  const dd = String(d).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  return `${dayName}: ${dd}-${mm}-${y}`;
+  const dayName = DAY_NAMES[getCurrentLanguage()][dt.getUTCDay()];
+  const dd = toDisplayDigits(String(d).padStart(2, '0'));
+  const mm = toDisplayDigits(String(m).padStart(2, '0'));
+  const yy = toDisplayDigits(String(y));
+  return `${dayName}: ${dd}-${mm}-${yy}`;
+}
+
+/**
+ * تنسيق مختصر لسجل الحركات والتقارير.
+ * Display format: DAY_NAME DD-MM
+ * Example: الثلاثاء 06-10
+ */
+export function formatDateShort(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const dayName = DAY_NAMES[getCurrentLanguage()][dt.getUTCDay()];
+  const dd = toDisplayDigits(String(d).padStart(2, '0'));
+  const mm = toDisplayDigits(String(m).padStart(2, '0'));
+  return `${dayName} ${dd}-${mm}`;
 }

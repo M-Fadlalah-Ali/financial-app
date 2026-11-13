@@ -14,6 +14,7 @@ export const SETTINGS_KEYS = {
   PRIMARY_CURRENCY_ID: 'primary_currency_id',
   FIRST_DAY_OF_WEEK: 'first_day_of_week',
   THEME_MODE: 'theme_mode',
+  LANGUAGE: 'app_language',
 } as const;
 
 export type SettingKey =
@@ -235,4 +236,23 @@ export async function setThemeMode(
   mode: ThemeMode,
 ): Promise<void> {
   await writeRaw(SETTINGS_KEYS.THEME_MODE, mode);
+}
+
+/* ---- app_language — التوطين (المرحلة 4) ---- */
+
+/** العربية افتراضياً؛ الإنجليزية خيار معلن منذ المرحلة 4. */
+export type AppLanguage = 'ar' | 'en';
+
+const FALLBACK_APP_LANGUAGE: AppLanguage = 'ar';
+
+export async function getLanguage(): Promise<AppLanguage> {
+  const raw = await readRaw(SETTINGS_KEYS.LANGUAGE);
+  if (raw === 'ar' || raw === 'en') {
+    return raw;
+  }
+  return FALLBACK_APP_LANGUAGE;
+}
+
+export async function setLanguage(lang: AppLanguage): Promise<void> {
+  await writeRaw(SETTINGS_KEYS.LANGUAGE, lang);
 }

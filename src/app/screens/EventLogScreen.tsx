@@ -11,6 +11,7 @@ import type {
 import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
+import { formatDateShort } from '../utils/date';
 import {
   computeDateRange,
   quickRangeFullLabel,
@@ -36,25 +37,6 @@ const TYPE_LABELS: Record<EventType, string> = {
   ADJUSTMENT: 'تسوية',
   INITIAL_BALANCE: 'رصيد بدئي',
 };
-
-const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-];
-
-function formatDateShort(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const dayName = DAY_NAMES_AR[dt.getUTCDay()];
-  const dd = String(d).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  return `${dayName} ${dd}-${mm}`;
-}
 
 export function EventLogScreen({ onBack }: Props) {
   const [dateKind, setDateKind] = useState<QuickDateRange>('month');

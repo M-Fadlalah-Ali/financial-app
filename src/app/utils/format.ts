@@ -1,5 +1,6 @@
 import type { Currency } from '../../db/types';
 import { roundStoredToDisplay } from '../../domain/mathService';
+import { toDisplayDigits } from '../i18n';
 
 export function formatAmount(
   stored: number,
@@ -9,9 +10,11 @@ export function formatAmount(
   const fixed = display.toFixed(decimalPlaces);
   const [intPart, decPart] = fixed.split('.');
   const withSeparators = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return decPart !== undefined
+  const raw = decPart !== undefined
     ? `${withSeparators}.${decPart}`
     : withSeparators;
+  // سياسة الأرقام: العرض يتبع لغة الواجهة (٠-٩ مع العربية).
+  return toDisplayDigits(raw);
 }
 
 export function formatAmountWithSymbol(

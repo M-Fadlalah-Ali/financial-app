@@ -10,6 +10,7 @@ import {
   getDefaultEventTypeSetting,
   getDefaultTransferFeeCategoryId,
   getFirstDayOfWeek,
+  getLanguage,
   getLastEventType,
   getPrimaryCurrencyId,
   getThemeMode,
@@ -19,6 +20,7 @@ import {
   setDefaultEventType,
   setDefaultTransferFeeCategoryId,
   setFirstDayOfWeek,
+  setLanguage,
   setPrimaryCurrencyId,
   setThemeMode,
 } from '../../src/services/settingsService';
@@ -195,6 +197,32 @@ describe('settingsService', () => {
         updatedAt: Date.now(),
       });
       expect(await getThemeMode()).toBe('light');
+    });
+  });
+
+  describe('app_language — التوطين (المرحلة 4)', () => {
+    it('returns ar when nothing is set', async () => {
+      expect(await getLanguage()).toBe('ar');
+    });
+
+    it('stores and reads en', async () => {
+      await setLanguage('en');
+      expect(await getLanguage()).toBe('en');
+    });
+
+    it('stores and reads ar', async () => {
+      await setLanguage('en');
+      await setLanguage('ar');
+      expect(await getLanguage()).toBe('ar');
+    });
+
+    it('falls back to ar for an unknown stored value', async () => {
+      await db.table('settings').put({
+        key: SETTINGS_KEYS.LANGUAGE,
+        value: 'fr',
+        updatedAt: Date.now(),
+      });
+      expect(await getLanguage()).toBe('ar');
     });
   });
 });

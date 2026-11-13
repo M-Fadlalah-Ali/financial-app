@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import '../styles/bottom-bar.css';
 
 export type BottomBarTab =
@@ -11,22 +12,23 @@ interface Props {
 }
 
 export function BottomBar({ onNavigate }: Props) {
+  const t = useT();
   const handle = (tab: BottomBarTab) => () => onNavigate?.(tab);
 
   return (
     <nav className="bottom-bar">
       <button type="button" className="bar-item" onClick={handle('settings')}>
-        الإعدادات
+        {t('bottombar.settings')}
       </button>
       <button type="button" className="bar-item" onClick={handle('debts')}>
-        الديون
+        {t('bottombar.debts')}
       </button>
       <div className="bar-spacer" aria-hidden="true" />
       <button type="button" className="bar-item" onClick={handle('plans')}>
-        الخطط
+        {t('bottombar.plans')}
       </button>
       <button type="button" className="bar-item" onClick={handle('reports')}>
-        التقارير
+        {t('bottombar.reports')}
       </button>
     </nav>
   );

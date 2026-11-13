@@ -13,12 +13,15 @@ import {
   getDefaultEventTypeSetting,
   getDefaultTransferFeeCategoryId,
   getFirstDayOfWeek,
+  getLanguage,
   getThemeMode,
   setCategoryRequired,
   setDefaultEventType,
   setDefaultTransferFeeCategoryId,
   setFirstDayOfWeek,
+  setLanguage,
   setThemeMode,
+  type AppLanguage,
   type DefaultEventType,
   type ThemeMode,
 } from '../../services/settingsService';
@@ -53,6 +56,7 @@ import { CurrencyDialog } from '../components/CurrencyDialog';
 import { InlineWarning } from '../components/InlineWarning';
 import { PersonDialog } from '../components/PersonDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { useT } from '../i18n';
 import { SortableItem } from '../components/SortableItem';
 import { SortableList } from '../components/SortableList';
 import { WalletDialog } from '../components/WalletDialog';
@@ -74,10 +78,11 @@ interface Props {
 
 export function SettingsScreen({ onBack }: Props) {
   const [tab, setTab] = useState<Tab>('general');
+  const t = useT();
 
   return (
     <div className="settings-screen">
-      <ScreenHeader title="الإعدادات" onBack={onBack} />
+      <ScreenHeader title={t('settings.title')} onBack={onBack} />
 
       <div className="settings-tabs">
         <button
@@ -182,6 +187,7 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
 ];
 
 function GeneralTab() {
+  const t = useT();
   const [loaded, setLoaded] = useState(false);
   const [defaultEventType, setLocalDefaultEventType] =
     useState<DefaultEventType>('EXPENSE');
@@ -189,6 +195,7 @@ function GeneralTab() {
   const [feeCategoryId, setLocalFeeCategoryId] = useState<number | null>(null);
   const [firstDayOfWeek, setLocalFirstDayOfWeek] = useState<number | null>(null);
   const [themeMode, setLocalThemeMode] = useState<ThemeMode>('light');
+  const [language, setLocalLanguage] = useState<AppLanguage>('ar');
 
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null);
@@ -217,13 +224,15 @@ function GeneralTab() {
       getDefaultTransferFeeCategoryId(),
       getFirstDayOfWeek(),
       getThemeMode(),
-    ]).then(([ev, req, fee, day, theme]) => {
+      getLanguage(),
+    ]).then(([ev, req, fee, day, theme, lang]) => {
       if (!mounted) return;
       setLocalDefaultEventType(ev);
       setLocalCategoryRequired(req);
       setLocalFeeCategoryId(fee ?? null);
       setLocalFirstDayOfWeek(day ?? null);
       setLocalThemeMode(theme);
+      setLocalLanguage(lang);
       setLoaded(true);
     });
     return () => {
@@ -276,6 +285,11 @@ function GeneralTab() {
   const handleTheme = async (v: ThemeMode) => {
     setLocalThemeMode(v);
     await setThemeMode(v);
+  };
+
+  const handleLanguage = async (v: AppLanguage) => {
+    setLocalLanguage(v);
+    await setLanguage(v);
   };
 
   /** يحوّل النسخة إلى ملف وينزّلها. مشتركة بين التصدير اليدوي ونسخة الأمان. */
@@ -396,7 +410,9 @@ function GeneralTab() {
 
   return (
     <>
-      <div className="settings-section-title">الإعدادات العامة</div>
+      <div className="settings-section-title">
+        {t('settings.section.general')}
+      </div>
 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-event-type">
@@ -488,6 +504,23 @@ function GeneralTab() {
               {o.label}
             </option>
           ))}
+        </select>
+      </div>
+
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="gen-language">
+          {t('settings.language.label')}
+        </label>
+        <div className="settings-field-hint">
+          {t('settings.language.hint')}
+        </div>
+        <select
+          id="gen-language"
+          value={language}
+          onChange={(e) => handleLanguage(e.target.value as AppLanguage)}
+        >
+          <option value="ar">{t('settings.language.ar')}</option>
+          <option value="en">{t('settings.language.en')}</option>
         </select>
       </div>
 

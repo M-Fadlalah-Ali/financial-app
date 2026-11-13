@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { MainScreen } from './app/screens/MainScreen';
 import { SettingsScreen } from './app/screens/SettingsScreen';
 import { DebtsScreen } from './app/screens/DebtsScreen';
@@ -19,6 +25,8 @@ import { TransactionDialog } from './app/components/TransactionDialog';
 import { DebtDialog } from './app/components/DebtDialog';
 import { PlanDialog } from './app/components/PlanDialog';
 import { ThemeApplier } from './app/components/ThemeApplier';
+import { LanguageApplier } from './app/components/LanguageApplier';
+import { useLanguage, useT } from './app/i18n';
 import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { isOnboardingDone } from './services/onboardingService';
 import type { BottomBarTab } from './app/components/BottomBar';
@@ -65,6 +73,10 @@ export function App() {
   const [debtDialogOpen, setDebtDialogOpen] = useState(false);
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
   const [exitHint, setExitHint] = useState(false);
+  // التوطين: اللغة تحدد اتجاه الشجرة وأرقام العرض، وتغييرها يعيد تركيب
+  // الشجرة (key) فتُصاغ كل الأسطح بالسياسة الجديدة.
+  const language = useLanguage();
+  const t = useT();
   // ب5: shashwa الدخول الأولى — null = جارٍ الفحص، false = يلزم الإعداد.
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(
     null,
@@ -245,29 +257,32 @@ export function App() {
   return (
     <>
       <ThemeApplier />
-      {content}
-      {exitHint && (
-        <div className="exit-hint" role="status">
-          اضغط «رجوع» مرة أخرى للخروج
-        </div>
-      )}
-      {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
-      {txOpen && (
-        <TransactionDialog open onClose={() => setTxOpen(false)} />
-      )}
-      {debtDialogOpen && (
-        <DebtDialog
-          open
-          debt={null}
-          onClose={() => setDebtDialogOpen(false)}
-        />
-      )}
-      {planDialogOpen && (
-        <PlanDialog
-          open
-          onClose={() => setPlanDialogOpen(false)}
-        />
-      )}
+      <LanguageApplier />
+      <Fragment key={language}>
+        {content}
+        {exitHint && (
+          <div className="exit-hint" role="status">
+            {t('exit.hint')}
+          </div>
+        )}
+        {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
+        {txOpen && (
+          <TransactionDialog open onClose={() => setTxOpen(false)} />
+        )}
+        {debtDialogOpen && (
+          <DebtDialog
+            open
+            debt={null}
+            onClose={() => setDebtDialogOpen(false)}
+          />
+        )}
+        {planDialogOpen && (
+          <PlanDialog
+            open
+            onClose={() => setPlanDialogOpen(false)}
+          />
+        )}
+      </Fragment>
     </>
   );
 }

@@ -18,7 +18,7 @@ import {
   type QuickDateRange,
 } from '../utils/dateRange';
 import { formatAmount } from '../utils/format';
-import { formatDateDisplay } from '../utils/date';
+import { formatDateDisplay, formatDateShort } from '../utils/date';
 import '../styles/filters.css';
 import '../styles/reports.css';
 import '../styles/transaction.css';
@@ -28,25 +28,6 @@ interface Props {
 }
 
 type Mode = 'summary' | 'detail';
-
-const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
-];
-
-function formatDateShort(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const dayName = DAY_NAMES_AR[dt.getUTCDay()];
-  const dd = String(d).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  return `${dayName} ${dd}-${mm}`;
-}
 
 function signedAmount(
   eventType: string,
