@@ -14,7 +14,9 @@ import {
 import {
   dirOf,
   setCurrentLanguage,
+  STRINGS,
   t,
+  tParams,
   toDisplayDigits,
 } from '../../src/app/i18n';
 import { setLanguage } from '../../src/services/settingsService';
@@ -94,11 +96,30 @@ describe('كتالوج النصوص والاتجاه — المرحلة 4', () =
   it('t returns the English text for known keys', () => {
     setCurrentLanguage('en');
     expect(t('bottombar.plans')).toBe('Plans');
-    expect(t('exit.hint')).toBe('Press back again to exit');
+    expect(t('common.exitHint')).toBe('Press back again to exit');
   });
 
   it('t returns the key itself when unknown', () => {
     expect(t('nonexistent.key')).toBe('nonexistent.key');
+  });
+
+  it('every catalog entry defines both ar and en', () => {
+    for (const [key, entry] of Object.entries(STRINGS)) {
+      expect(key.length > 0).toBe(true);
+      expect(entry.ar.trim().length > 0).toBe(true);
+      expect(entry.en.trim().length > 0).toBe(true);
+    }
+  });
+
+  it('interpolates {n} and {v} placeholders via tParams', () => {
+    setCurrentLanguage('ar');
+    expect(
+      tParams('currency.decimals', { n: 2 }),
+    ).toBe('٢ خانات');
+    setCurrentLanguage('en');
+    expect(
+      tParams('settings.backup.newerVersion', { v: '2.7.5' }),
+    ).toBe('This backup is from a newer version (v2.7.5). Please update the app first.');
   });
 
   it('dirOf maps ar to rtl and en to ltr', () => {

@@ -66,10 +66,10 @@ import '../styles/settings.css';
 type Tab = 'general' | 'wallets' | 'currencies' | 'categories' | 'people';
 type StatusFilter = 'active' | 'archived' | 'all';
 
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  active: 'نشط',
-  archived: 'مؤرشف',
-  all: 'الكل',
+const STATUS_KEYS: Record<StatusFilter, string> = {
+  active: 'status.active',
+  archived: 'status.archived',
+  all: 'status.all',
 };
 
 interface Props {
@@ -90,35 +90,35 @@ export function SettingsScreen({ onBack }: Props) {
           className={`settings-tab${tab === 'general' ? ' active' : ''}`}
           onClick={() => setTab('general')}
         >
-          عمومي
+          {t('settings.tab.general')}
         </button>
         <button
           type="button"
           className={`settings-tab${tab === 'wallets' ? ' active' : ''}`}
           onClick={() => setTab('wallets')}
         >
-          محافظ
+          {t('settings.tab.wallets')}
         </button>
         <button
           type="button"
           className={`settings-tab${tab === 'currencies' ? ' active' : ''}`}
           onClick={() => setTab('currencies')}
         >
-          عملات
+          {t('settings.tab.currencies')}
         </button>
         <button
           type="button"
           className={`settings-tab${tab === 'categories' ? ' active' : ''}`}
           onClick={() => setTab('categories')}
         >
-          تصنيفات
+          {t('settings.tab.categories')}
         </button>
         <button
           type="button"
           className={`settings-tab${tab === 'people' ? ' active' : ''}`}
           onClick={() => setTab('people')}
         >
-          أشخاص
+          {t('settings.tab.people')}
         </button>
       </div>
 
@@ -142,9 +142,10 @@ function StatusFilterRow({
   value: StatusFilter;
   onChange: (v: StatusFilter) => void;
 }) {
+  const t = useT();
   return (
     <div className="settings-status-row">
-      {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
+      {(Object.keys(STATUS_KEYS) as StatusFilter[]).map((k) => (
         <button
           key={k}
           type="button"
@@ -153,7 +154,7 @@ function StatusFilterRow({
           }`}
           onClick={() => onChange(k)}
         >
-          {STATUS_LABELS[k]}
+          {t(STATUS_KEYS[k])}
         </button>
       ))}
     </div>
@@ -162,28 +163,31 @@ function StatusFilterRow({
 
 /* ---------- General ---------- */
 
-const DAY_OPTIONS: { value: number; label: string }[] = [
-  { value: 6, label: 'السبت' },
-  { value: 0, label: 'الأحد' },
-  { value: 1, label: 'الاثنين' },
-  { value: 2, label: 'الثلاثاء' },
-  { value: 3, label: 'الأربعاء' },
-  { value: 4, label: 'الخميس' },
-  { value: 5, label: 'الجمعة' },
+const DAY_OPTIONS: { value: number; labelKey: string }[] = [
+  { value: 6, labelKey: 'day.saturday' },
+  { value: 0, labelKey: 'day.sunday' },
+  { value: 1, labelKey: 'day.monday' },
+  { value: 2, labelKey: 'day.tuesday' },
+  { value: 3, labelKey: 'day.wednesday' },
+  { value: 4, labelKey: 'day.thursday' },
+  { value: 5, labelKey: 'day.friday' },
 ];
 
-const EVENT_TYPE_OPTIONS: { value: DefaultEventType; label: string }[] = [
-  { value: 'EXPENSE', label: 'مصروف' },
-  { value: 'INCOME', label: 'إيراد' },
-  { value: 'TRANSFER', label: 'تحويل' },
-  { value: 'RETURN', label: 'مرتجع' },
-  { value: 'LAST_USED', label: 'آخر نوع مستخدم' },
+const EVENT_TYPE_OPTIONS: {
+  value: DefaultEventType;
+  labelKey: string;
+}[] = [
+  { value: 'EXPENSE', labelKey: 'eventtype.expense' },
+  { value: 'INCOME', labelKey: 'eventtype.income' },
+  { value: 'TRANSFER', labelKey: 'eventtype.transfer' },
+  { value: 'RETURN', labelKey: 'eventtype.return' },
+  { value: 'LAST_USED', labelKey: 'eventtype.lastUsed' },
 ];
 
-const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: 'light', label: 'نهاري' },
-  { value: 'dark', label: 'ليلي' },
-  { value: 'system', label: 'النظام' },
+const THEME_OPTIONS: { value: ThemeMode; labelKey: string }[] = [
+  { value: 'light', labelKey: 'theme.light' },
+  { value: 'dark', labelKey: 'theme.dark' },
+  { value: 'system', labelKey: 'theme.system' },
 ];
 
 function GeneralTab() {
@@ -268,8 +272,10 @@ function GeneralTab() {
       ).length;
       if (historicalCount > 0) {
         await alert({
-          message: `يوجد ${historicalCount} من حركات رسوم التحويل القديمة مصنَّفة تحت تصنيفات أخرى. هذه الحركات لن تتغير. هل تريد المتابعة؟`,
-          confirmLabel: 'متابعة',
+          message: t('settings.general.feeCategory.legacyWarning', {
+            n: historicalCount,
+          }),
+          confirmLabel: t('common.continue'),
         });
       }
     }
@@ -315,7 +321,7 @@ function GeneralTab() {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? e.message : t('common.unexpectedError'),
       });
     } finally {
       setBusy(null);
@@ -337,7 +343,7 @@ function GeneralTab() {
     try {
       // حد الحجم المعتمد في المواصفة 03 §7.6: أقصى 100 ميجابايت.
       if (file.size > MAX_BACKUP_FILE_BYTES) {
-        throw new Error('حجم الملف يتجاوز 100 ميجابايت.');
+        throw new Error(t('settings.backup.fileTooLarge'));
       }
       const text = await file.text();
       const backup = parseBackupJson(text);
@@ -348,7 +354,9 @@ function GeneralTab() {
       // إصدار أحدث: رفض قطعي (النص 63).
       if (relation === 'newer') {
         await alert({
-          message: `هذه النسخة من إصدار أحدث (v${backup.appVersion}). يُرجى تحديث التطبيق أولاً.`,
+          message: t('settings.backup.newerVersion', {
+            v: backup.appVersion,
+          }),
         });
         return;
       }
@@ -360,7 +368,7 @@ function GeneralTab() {
         message:
           err instanceof Error
             ? err.message
-            : 'ملف النسخة الاحتياطية غير صالح.',
+            : t('settings.backup.invalidFile'),
       });
     }
   };
@@ -382,22 +390,20 @@ function GeneralTab() {
         `${pad(stamp.getMinutes())}.json`;
       downloadBackupJson(safety, preRestoreName);
       await alert({
-        message:
-          'تم حفظ نسخة أمان تلقائية من بياناتك الحالية قبل الاستعادة.',
+        message: t('settings.backup.preRestoreSaved'),
       });
 
       await importBackup(pendingBackup);
       setPendingBackup(null);
       setPendingBackupOld(false);
       await alert({
-        message:
-          'تم استيراد البيانات بنجاح. سيُعاد تحميل التطبيق.',
+        message: t('settings.backup.importSuccess'),
       });
       window.location.reload();
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? e.message : t('common.unexpectedError'),
       });
       setBusy(null);
     }
@@ -416,10 +422,10 @@ function GeneralTab() {
 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-event-type">
-          نوع الحركة الافتراضي
+          {t('settings.general.defaultEventType')}
         </label>
         <div className="settings-field-hint">
-          يُفتح عليه تبويب نافذة تسجيل الحركة.
+          {t('settings.general.defaultEventType.hint')}
         </div>
         <select
           id="gen-event-type"
@@ -430,7 +436,7 @@ function GeneralTab() {
         >
           {EVENT_TYPE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.labelKey)}
             </option>
           ))}
         </select>
@@ -438,9 +444,11 @@ function GeneralTab() {
 
       <label className="settings-field-toggle">
         <div>
-          <div className="settings-field-label">التصنيف إلزامي</div>
+          <div className="settings-field-label">
+            {t('settings.general.categoryRequired')}
+          </div>
           <div className="settings-field-hint">
-            سيُطلَب التصنيف في الإيرادات والمصروفات والمرتجعات.
+            {t('settings.general.categoryRequired.hint')}
           </div>
         </div>
         <input
@@ -452,7 +460,7 @@ function GeneralTab() {
 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-fee-cat">
-          التصنيف الافتراضي لرسوم التحويل
+          {t('settings.general.feeCategory')}
         </label>
         <select
           id="gen-fee-cat"
@@ -463,7 +471,7 @@ function GeneralTab() {
             )
           }
         >
-          <option value="">— بدون —</option>
+          <option value="">{t('common.none')}</option>
           {(expenseCategories ?? []).map((c) => (
             <option key={c.id} value={String(c.id)}>
               {c.name}
@@ -474,17 +482,17 @@ function GeneralTab() {
 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-day">
-          اليوم الأول من الأسبوع
+          {t('settings.general.firstDayOfWeek')}
         </label>
         <select
           id="gen-day"
           value={firstDayOfWeek ?? ''}
           onChange={(e) => handleFirstDay(Number(e.target.value))}
         >
-          <option value="">— اختر —</option>
+          <option value="">{t('common.choose')}</option>
           {DAY_OPTIONS.map((o) => (
             <option key={o.value} value={String(o.value)}>
-              {o.label}
+              {t(o.labelKey)}
             </option>
           ))}
         </select>
@@ -492,7 +500,7 @@ function GeneralTab() {
 
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-theme">
-          الوضع الليلي
+          {t('settings.general.theme')}
         </label>
         <select
           id="gen-theme"
@@ -501,7 +509,7 @@ function GeneralTab() {
         >
           {THEME_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.labelKey)}
             </option>
           ))}
         </select>
@@ -524,13 +532,13 @@ function GeneralTab() {
         </select>
       </div>
 
-      <div className="settings-section-title">النسخ الاحتياطي</div>
+      <div className="settings-section-title">
+        {t('settings.section.backup')}
+      </div>
 
       <div className="settings-field">
         <div className="settings-field-hint">
-          صدِّر بياناتك كملف نسخة احتياطية، أو استورد نسخة
-          موجودة. الاستيراد يستبدل كل البيانات الحالية.
-          الملف يُحفَظ بلا تشفير، فاحتفظ به في مكان آمن.
+          {t('settings.backup.hint')}
         </div>
         <div className="settings-backup-actions">
           <button
@@ -539,7 +547,7 @@ function GeneralTab() {
             onClick={handleExport}
             disabled={busy !== null}
           >
-            {busy === 'export' ? '...' : 'تصدير نسخة'}
+            {busy === 'export' ? '...' : t('settings.backup.export')}
           </button>
           <button
             type="button"
@@ -547,7 +555,7 @@ function GeneralTab() {
             onClick={handleImportClick}
             disabled={busy !== null}
           >
-            {busy === 'import' ? '...' : 'استيراد نسخة'}
+            {busy === 'import' ? '...' : t('settings.backup.import')}
           </button>
         </div>
         <input
@@ -575,6 +583,7 @@ function GeneralTab() {
 /* ---------- Wallets ---------- */
 
 function WalletsTab() {
+  const t = useT();
   const wallets = useLiveQuery(
     () => db.table('wallets').toArray() as Promise<Wallet[]>,
     [],
@@ -622,7 +631,7 @@ function WalletsTab() {
     try {
       await reorderWallets(orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
@@ -632,20 +641,24 @@ function WalletsTab() {
       if (w.isArchived) await unarchiveWallet(w.id);
       else await archiveWallet(w.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
   return (
     <>
-      <div className="settings-section-title">المحافظ</div>
+      <div className="settings-section-title">
+        {t('settings.section.wallets')}
+      </div>
 
       <StatusFilterRow value={statusFilter} onChange={setStatusFilter} />
 
       {error !== null && <InlineWarning>{error}</InlineWarning>}
 
       {filtered.length === 0 ? (
-        <div className="settings-empty">لا توجد محافظ في هذا التبويب.</div>
+        <div className="settings-empty">
+          {t('settings.empty.wallets')}
+        </div>
       ) : (
         <SortableList ids={ids} onReorder={handleReorder}>
           <div className="settings-list">
@@ -661,9 +674,12 @@ function WalletsTab() {
                   <div className="settings-row-main">
                     <div className="settings-row-title">{w.name}</div>
                     <div className="settings-row-subtitle">
-                      {w.isArchived ? 'مؤرشفة' : 'نشطة'} ·{' '}
+                      {w.isArchived
+                        ? t('common.archivedF')
+                        : t('common.activeF')}{' '}
+                      ·{' '}
                       {currency?.name ?? '—'}
-                      {w.allowNegative ? ' · تسمح بالسالب' : ''}
+                      {w.allowNegative ? ` ${t('wallet.allowNegative')}` : ''}
                     </div>
                   </div>
                   <button
@@ -675,7 +691,9 @@ function WalletsTab() {
                       void handleArchiveToggle(w);
                     }}
                   >
-                    {w.isArchived ? 'استرجاع' : 'أرشفة'}
+                    {w.isArchived
+                      ? t('common.restore')
+                      : t('common.archive')}
                   </button>
                 </SortableItem>
               );
@@ -689,7 +707,7 @@ function WalletsTab() {
         className="settings-floating-add"
         onClick={openAdd}
       >
-        + إضافة محفظة
+        {t('wallet.add')}
       </button>
 
       <WalletDialog
@@ -704,6 +722,7 @@ function WalletsTab() {
 /* ---------- Currencies ---------- */
 
 function CurrenciesTab() {
+  const t = useT();
   const currencies = useLiveQuery(
     () => db.table('currencies').toArray() as Promise<Currency[]>,
     [],
@@ -745,7 +764,7 @@ function CurrenciesTab() {
     try {
       await reorderCurrencies(orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
@@ -755,20 +774,24 @@ function CurrenciesTab() {
       if (c.isArchived) await unarchiveCurrency(c.id);
       else await archiveCurrency(c.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
   return (
     <>
-      <div className="settings-section-title">العملات</div>
+      <div className="settings-section-title">
+        {t('settings.section.currencies')}
+      </div>
 
       <StatusFilterRow value={statusFilter} onChange={setStatusFilter} />
 
       {error !== null && <InlineWarning>{error}</InlineWarning>}
 
       {filtered.length === 0 ? (
-        <div className="settings-empty">لا توجد عملات في هذا التبويب.</div>
+        <div className="settings-empty">
+          {t('settings.empty.currencies')}
+        </div>
       ) : (
         <SortableList ids={ids} onReorder={handleReorder}>
           <div className="settings-list">
@@ -782,9 +805,9 @@ function CurrenciesTab() {
                 <div className="settings-row-main">
                   <div className="settings-row-title">{c.name}</div>
                   <div className="settings-row-subtitle">
-                    {c.code} · {c.decimalPlaces} خانات
-                    {c.isPrimary ? ' · رئيسية' : ''}
-                    {c.isArchived ? ' · مؤرشفة' : ''}
+                    {c.code} · {t('currency.decimals', { n: c.decimalPlaces })}
+                    {c.isPrimary ? ` ${t('currency.primary')}` : ''}
+                    {c.isArchived ? ` ${t('common.archivedF')}` : ''}
                   </div>
                 </div>
                 <button
@@ -796,7 +819,9 @@ function CurrenciesTab() {
                     void handleArchiveToggle(c);
                   }}
                 >
-                  {c.isArchived ? 'استرجاع' : 'أرشفة'}
+                  {c.isArchived
+                    ? t('common.restore')
+                    : t('common.archive')}
                 </button>
               </SortableItem>
             ))}
@@ -809,7 +834,7 @@ function CurrenciesTab() {
         className="settings-floating-add"
         onClick={openAdd}
       >
-        + إضافة عملة
+        {t('currency.add')}
       </button>
 
       <CurrencyDialog
@@ -824,6 +849,7 @@ function CurrenciesTab() {
 /* ---------- Categories ---------- */
 
 function CategoriesTab() {
+  const t = useT();
   const categories = useLiveQuery(
     () => db.table('categories').toArray() as Promise<Category[]>,
     [],
@@ -871,7 +897,7 @@ function CategoriesTab() {
     try {
       await reorderCategoriesByType(type, orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
@@ -880,15 +906,13 @@ function CategoriesTab() {
     try {
       // النص 25: تصنيف الرسوم الافتراضي لا يُرشف قبل تحديد بديل.
       if (!c.isArchived && c.id === defaultFeeCategoryId) {
-        setError(
-          'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
-        );
+        setError(t('settings.categories.feeDefaultWarning'));
         return;
       }
       if (c.isArchived) await unarchiveCategory(c.id);
       else await archiveCategory(c.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
     }
   };
 
@@ -908,7 +932,9 @@ function CategoriesTab() {
       <div className="settings-category-section">
         <div className="settings-section-title">{title}</div>
         {list.length === 0 ? (
-          <div className="settings-empty">لا توجد عناصر في هذا القسم.</div>
+          <div className="settings-empty">
+            {t('settings.empty.categories')}
+          </div>
         ) : (
           <SortableList
             ids={sectionIds}
@@ -925,7 +951,9 @@ function CategoriesTab() {
                   <div className="settings-row-main">
                     <div className="settings-row-title">{c.name}</div>
                     {c.isArchived && (
-                      <div className="settings-row-subtitle">مؤرشف</div>
+                      <div className="settings-row-subtitle">
+                        {t('common.archivedM')}
+                      </div>
                     )}
                   </div>
                   <button
@@ -937,7 +965,9 @@ function CategoriesTab() {
                       void handleArchiveToggle(c);
                     }}
                   >
-                    {c.isArchived ? 'استرجاع' : 'أرشفة'}
+                    {c.isArchived
+                      ? t('common.restore')
+                      : t('common.archive')}
                   </button>
                 </SortableItem>
               ))}
@@ -950,22 +980,24 @@ function CategoriesTab() {
 
   return (
     <>
-      <div className="settings-section-title">التصنيفات</div>
+      <div className="settings-section-title">
+        {t('settings.section.categories')}
+      </div>
 
       <StatusFilterRow value={statusFilter} onChange={setStatusFilter} />
 
       {error !== null && <InlineWarning>{error}</InlineWarning>}
 
-      {renderSection('مصروف', 'EXPENSE')}
-      {renderSection('إيراد', 'INCOME')}
-      {renderSection('مشترك', 'BOTH')}
+      {renderSection(t('category.expense'), 'EXPENSE')}
+      {renderSection(t('category.income'), 'INCOME')}
+      {renderSection(t('category.both'), 'BOTH')}
 
       <button
         type="button"
         className="settings-floating-add"
         onClick={openAdd}
       >
-        + إضافة تصنيف
+        {t('category.add')}
       </button>
 
       <CategoryDialog
@@ -983,6 +1015,7 @@ function CategoriesTab() {
 /* ---------- People ---------- */
 
 function PeopleTab() {
+  const t = useT();
   const people = useLiveQuery(
     () => db.table('people').toArray() as Promise<Person[]>,
     [],
@@ -1013,9 +1046,11 @@ function PeopleTab() {
 
   return (
     <>
-      <div className="settings-section-title">الأشخاص</div>
+      <div className="settings-section-title">
+        {t('settings.section.people')}
+      </div>
       {sorted.length === 0 ? (
-        <div className="settings-empty">لا يوجد أشخاص في هذا التبويب.</div>
+        <div className="settings-empty">{t('settings.empty.people')}</div>
       ) : (
         <div className="settings-list">
           {sorted.map((p) => (
@@ -1033,7 +1068,9 @@ function PeopleTab() {
               <div className="settings-row-main">
                 <div className="settings-row-title">{p.name}</div>
                 {p.isArchived && (
-                  <div className="settings-row-subtitle">مؤرشف</div>
+                  <div className="settings-row-subtitle">
+                    {t('common.archivedM')}
+                  </div>
                 )}
               </div>
             </div>
@@ -1045,7 +1082,7 @@ function PeopleTab() {
         className="settings-floating-add"
         onClick={openAdd}
       >
-        + إضافة شخص
+        {t('person.add')}
       </button>
 
       <PersonDialog

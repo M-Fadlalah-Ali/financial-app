@@ -1,3 +1,4 @@
+import { useT } from '../i18n';
 import '../styles/screen-header.css';
 
 interface Props {
@@ -6,6 +7,7 @@ interface Props {
 }
 
 export function ScreenHeader({ title, onBack }: Props) {
+  const t = useT();
   return (
     <div className="screen-header">
       {onBack !== undefined && (
@@ -13,7 +15,7 @@ export function ScreenHeader({ title, onBack }: Props) {
           type="button"
           className="screen-header-back"
           onClick={onBack}
-          aria-label="رجوع"
+          aria-label={t('common.back')}
         >
           <svg
             viewBox="0 0 24 24"

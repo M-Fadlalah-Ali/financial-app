@@ -262,7 +262,7 @@ export function App() {
         {content}
         {exitHint && (
           <div className="exit-hint" role="status">
-            {t('exit.hint')}
+            {t('common.exitHint')}
           </div>
         )}
         {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
