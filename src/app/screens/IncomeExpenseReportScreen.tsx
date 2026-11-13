@@ -239,7 +239,15 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
             <div className="report-detail-row-notes">{event.notes}</div>
           )}
         </div>
-        <div className="report-detail-row-amount">
+        <div
+          className={
+            event.type === 'INCOME'
+              ? 'report-detail-row-amount amount-income'
+              : event.type === 'EXPENSE'
+                ? 'report-detail-row-amount amount-expense'
+                : 'report-detail-row-amount'
+          }
+        >
           {sign}
           {formatAmount(value, rowDp)} {rowSym}
         </div>
@@ -464,7 +472,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               <span className="report-table-row-name">
                                 {row.categoryName}
                               </span>
-                              <span className="report-table-row-amount">
+                              <span className="report-table-row-amount amount-income">
                                 {formatAmount(row.amount, dp)} {sym}
                               </span>
                             </div>
@@ -473,7 +481,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <span className="report-table-row-name">
                               إجمالي الإيرادات
                             </span>
-                            <span className="report-table-row-amount">
+                            <span className="report-table-row-amount amount-income">
                               {formatAmount(report.totalIncome, dp)} {sym}
                             </span>
                           </div>
@@ -496,7 +504,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                                 <span className="report-table-row-name">
                                   صافي الإيرادات
                                 </span>
-                                <span className="report-table-row-amount">
+                                <span className="report-table-row-amount amount-income">
                                   {formatAmount(report.netIncome, dp)}{' '}
                                   {sym}
                                 </span>
@@ -522,7 +530,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               <span className="report-table-row-name">
                                 {row.categoryName}
                               </span>
-                              <span className="report-table-row-amount">
+                              <span className="report-table-row-amount amount-expense">
                                 {formatAmount(row.amount, dp)} {sym}
                               </span>
                               <span className="report-table-row-pct">
@@ -534,7 +542,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <span className="report-table-row-name">
                               إجمالي المصروفات
                             </span>
-                            <span className="report-table-row-amount">
+                            <span className="report-table-row-amount amount-expense">
                               {formatAmount(report.totalExpense, dp)}{' '}
                               {sym}
                             </span>
@@ -560,7 +568,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                                 <span className="report-table-row-name">
                                   صافي المصروفات
                                 </span>
-                                <span className="report-table-row-amount">
+                                <span className="report-table-row-amount amount-expense">
                                   {formatAmount(report.netExpense, dp)}{' '}
                                   {sym}
                                 </span>
@@ -619,7 +627,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <span className="report-table-row-name">
                               إجمالي الإيرادات
                             </span>
-                            <span className="report-table-row-amount">
+                            <span className="report-table-row-amount amount-income">
                               {formatAmount(report.totalIncome, dp)} {sym}
                             </span>
                           </div>
@@ -642,7 +650,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                                 <span className="report-table-row-name">
                                   صافي الإيرادات
                                 </span>
-                                <span className="report-table-row-amount">
+                                <span className="report-table-row-amount amount-income">
                                   {formatAmount(report.netIncome, dp)}{' '}
                                   {sym}
                                 </span>
@@ -671,7 +679,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <span className="report-table-row-name">
                               إجمالي المصروفات
                             </span>
-                            <span className="report-table-row-amount">
+                            <span className="report-table-row-amount amount-expense">
                               {formatAmount(report.totalExpense, dp)}{' '}
                               {sym}
                             </span>
@@ -695,7 +703,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                                 <span className="report-table-row-name">
                                   صافي المصروفات
                                 </span>
-                                <span className="report-table-row-amount">
+                                <span className="report-table-row-amount amount-expense">
                                   {formatAmount(report.netExpense, dp)}{' '}
                                   {sym}
                                 </span>

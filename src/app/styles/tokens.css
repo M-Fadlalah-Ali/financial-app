@@ -1,0 +1,79 @@
+/**
+ * ── Design tokens — الهوية البصرية (07_design_tokens_2.7.5.md) ──
+ *
+ * · الخط: الخط المعتمد هو Sahel (Regular, Medium, SemiBold).
+ *   الافتراضي: 'Sahel' ثم مساند النظام.
+ * · الوضعان: النهاري (افتراضي) وليلي، ويتبع إعداد الجهاز.
+ * · سلّم رمادي متدرج للخلفيات والنصوص، والأعداد (المبالغ) في الخلفية البصرية
+ *   فقط مع الاستثناءات الموحّدة (إنذار بخلفية معكوسة، إطار بطاقات بلون النص).
+ * · الألوان الدلالية للأنواع (إيراد / مصروف / تحويل) بدرجات منخفضة التشبّع.
+ */
+
+:root {
+  --font-family: 'Sahel', 'Segoe UI', Tahoma, Arial, sans-serif;
+
+  /* ── الألوان البنيوية ── */
+  --color-bg: #ffffff;
+  --color-fg: #111111;
+  --color-fg-muted: #666666;
+  --color-border: #e0e0e0;
+  --color-button-bg: #f0f0f0;
+  --color-card: #ffffff;
+
+  /* ── الألوان الدلالية — الأنواع ── */
+  --color-income: #1f7a34;
+  --color-expense: #b23a2f;
+  --color-transfer: #2c6aa0;
+
+  /* ── الأحرف والوزن ── */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* ── الأبعاد والمسافات ── */
+  --radius-card: 8px;
+  --radius-control: 6px;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --font-family: 'Sahel', 'Segoe UI', Tahoma, Arial, sans-serif;
+
+  /* ── الألوان البنيوية — الوضع الليلي ── */
+  --color-bg: #1a1a1a;
+  --color-fg: #f5f5f5;
+  --color-fg-muted: #a0a0a0;
+  --color-border: #333333;
+  --color-button-bg: #2a2a2a;
+  --color-card: #1a1a1a;
+
+  /* ── الألوان الدلالية — الأنواع — درجات مناسبة للوضع الليلي ── */
+  --color-income: #3fa56b;
+  --color-expense: #e0705f;
+  --color-transfer: #6fa0d0;
+
+  /* ── الأحرف والوزن ── */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+
+  /* ── الأبعاد والمسافات ── */
+  --radius-card: 8px;
+  --radius-control: 6px;
+
+  color-scheme: dark;
+}
+
+/* تباين الأرقام (المبالغ) حسب نوع الحركة */
+.amount-income {
+  color: var(--color-income);
+}
+
+.amount-expense {
+  color: var(--color-expense);
+}
+
+.amount-transfer {
+  color: var(--color-transfer);
+}

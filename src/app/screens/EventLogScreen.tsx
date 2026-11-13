@@ -388,6 +388,14 @@ function EventRow({
 
   const dateDisplay = event.date ? formatDateShort(event.date) : '';
 
+    const amountCls = isTransfer
+      ? 'amount-transfer'
+      : event.type === 'INCOME'
+        ? 'amount-income'
+        : event.type === 'EXPENSE'
+          ? 'amount-expense'
+          : '';
+
   return (
     <div
       className="event-row"
@@ -412,7 +420,7 @@ function EventRow({
         </div>
       </div>
 
-      <div className="event-amount">
+      <div className={`event-amount${amountCls ? ` ${amountCls}` : ''}`}>
         {isCrossCurrency && sourceCurrency && destCurrency ? (
           <>
             <span>

@@ -1,20 +1,8 @@
-:root {
-  --color-bg: #ffffff;
-  --color-fg: #111111;
-  --color-fg-muted: #666666;
-  --color-border: #e0e0e0;
-  --color-button-bg: #f0f0f0;
-  color-scheme: light;
-}
-
-[data-theme='dark'] {
-  --color-bg: #1a1a1a;
-  --color-fg: #f5f5f5;
-  --color-fg-muted: #a0a0a0;
-  --color-border: #333333;
-  --color-button-bg: #2a2a2a;
-  color-scheme: dark;
-}
+/*
+ * سلّم الألوان والخطوط والمسافات موحَّد في src/app/styles/tokens.css
+ * (المرجع: 07_design_tokens_2.7.5.md — الهوية البصرية). لا تُعرَّف هنا
+ * لتجنب تكرار القيم وتباينها.
+ */
 
 * {
   box-sizing: border-box;
@@ -43,7 +31,9 @@ body,
 body {
   background: var(--color-bg);
   color: var(--color-fg);
-  font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+  /* الخط المعتمد — من سلّم التطبيق (tokens.css): Sahel ثم دعم النظام */
+  font-family: var(--font-family);
+  font-size: 15px;
   direction: rtl;
   /* منع سحب الصفحة لتحديثها ومنع اهتزاز التمرير داخل WebView */
   overscroll-behavior: none;
@@ -67,6 +57,6 @@ select {
   padding: 10px 12px;
   min-height: 44px;
   border: 1px solid var(--color-border);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
 }

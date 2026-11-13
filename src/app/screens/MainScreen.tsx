@@ -74,6 +74,27 @@ function signedAmount(
   }
 }
 
+function semanticAmountClass(
+  type: EventType,
+  event: FinancialEvent,
+): string {
+  switch (type) {
+    case 'INCOME':
+      return 'amount-income';
+    case 'TRANSFER':
+    case 'TRANSFER_FEE':
+      return 'amount-transfer';
+    case 'EXPENSE':
+      return 'amount-expense';
+    case 'ADJUSTMENT': {
+      const direction = event.adjustmentDirection;
+      return direction === 'INCREASE' ? 'amount-income' : 'amount-expense';
+    }
+    default:
+      return '';
+  }
+}
+
 export function MainScreen({
   onNavigate,
   onOpenEventLog,
@@ -246,6 +267,11 @@ export function MainScreen({
                   event,
                 );
 
+                const amountCls = semanticAmountClass(
+                  event.type,
+                  event,
+                );
+
                 const typeLabel = (() => {
                   if (event.type === 'ADJUSTMENT') {
                     return event.adjustmentDirection === 'INCREASE'
@@ -282,7 +308,13 @@ export function MainScreen({
                         </div>
                       )}
                     </div>
-                    <div className="main-event-amount">
+                    <div
+                      className={
+                        amountCls
+                          ? `main-event-amount ${amountCls}`
+                          : 'main-event-amount'
+                      }
+                    >
                       {sign}
                       {formatAmount(value, dp)} {sym}
                     </div>

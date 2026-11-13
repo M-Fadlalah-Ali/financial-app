@@ -249,7 +249,7 @@ export function TransfersReportScreen({ onBack }: Props) {
                 <div key={t.id} className="tr-row">
                   <div className="tr-row-header">
                     <span className="tr-row-date">{dateStr}</span>
-                    <div className="tr-row-amounts">
+                    <div className="tr-row-amounts amount-transfer">
                       <span className="tr-row-source">
                         −{formatAmount(t.amount, srcDp)} {srcSym}
                       </span>

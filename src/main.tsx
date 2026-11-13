@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { Capacitor } from '@capacitor/core';
 import { App } from './App';
+import './app/styles/tokens.css';
 import './app/styles/global.css';
 
 // Service Worker في المتصفح فقط.

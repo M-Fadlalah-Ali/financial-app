@@ -361,6 +361,17 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   : undefined;
               const subtitle = cat?.name ?? ev.notes ?? ev.adjustmentNote ?? '';
 
+              let wmAmountClass = 'wm-row-amount';
+              if (!isInitial) {
+                if (ev.type === 'INCOME') {
+                  wmAmountClass += ' amount-income';
+                } else if (ev.type === 'EXPENSE') {
+                  wmAmountClass += ' amount-expense';
+                } else if (ev.type === 'TRANSFER') {
+                  wmAmountClass += ' amount-transfer';
+                }
+              }
+
               return (
                 <div key={ev.id} className="wm-row">
                   <div className="wm-row-main">
@@ -376,7 +387,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   </div>
 
                   <div className="wm-row-values">
-                    <span className="wm-row-amount">
+                    <span className={wmAmountClass}>
                       {effect >= 0 ? '+' : '−'}
                       {formatAmount(Math.abs(effect), dp)} {sym}
                     </span>
