@@ -69,6 +69,47 @@ export const STRINGS: Record<string, Entry> = {
     en: 'Press back again to exit',
   },
 
+  /* قفل التطبيق (مغلق ع1 — 02_ui_spec_2.8.0 §4) */
+  'lock.title': { ar: 'التطبيق المالي', en: 'Financial App' },
+  'lock.subtitle': {
+    ar: 'أدخل رقمك السري لفتح التطبيق',
+    en: 'Enter your PIN to unlock',
+  },
+  'lock.wrongPin': { ar: 'الرقم غير صحيح', en: 'Wrong PIN' },
+  'lock.attempts': {
+    ar: 'محاولة خاطئة رقم {n}',
+    en: 'Wrong attempt #{n}',
+  },
+  'lock.biometric': { ar: 'الدخول بالبصمة', en: 'Unlock with biometrics' },
+  'lock.settingsToggle': {
+    ar: 'قفل التطبيق برقم سري',
+    en: 'Lock app with PIN',
+  },
+  'lock.settingsDesc': {
+    ar: 'يُطلب الرقم عند كل تشغيل للتطبيق',
+    en: 'PIN required on every app start',
+  },
+  'lock.setupTitle': { ar: 'تعيين الرقم السري', en: 'Set your PIN' },
+  'lock.setupSubtitle': {
+    ar: 'رقم من 4 إلى 8 خانات، أرقام فقط',
+    en: '4–8 digits, numbers only',
+  },
+  'lock.pinMismatch': {
+    ar: 'الرقمان غير متطابقين — أعد الإدخال',
+    en: "PINs don't match — try again",
+  },
+  'lock.cryptoUnavailable': {
+    ar: 'بيئة التشفير غير متاحة — لا يمكن تعيين القفل هنا',
+    en: 'Crypto unavailable — cannot set up lock here',
+  },
+  'settings.appLock.on': { ar: 'مفعّل', en: 'Enabled' },
+  'settings.appLock.off': { ar: 'معطّل', en: 'Disabled' },
+  'lock.setup.save': { ar: 'حفظ وتفعيل', en: 'Save and enable' },
+  'lock.setup.invalid': {
+    ar: 'رقم غير صالح: 4 إلى 8 خانات، أرقام فقط',
+    en: 'Invalid PIN: 4–8 digits, numbers only',
+  },
+
   /* الشريط السفلي */
   'bottombar.settings': { ar: 'الإعدادات', en: 'Settings' },
   'bottombar.debts': { ar: 'الديون', en: 'Debts' },

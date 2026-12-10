@@ -50,10 +50,18 @@ import {
   BACKUP_APP_VERSION,
   type BackupFile,
 } from '../../services/backupService';
+import {
+  disableAppLock,
+  isAppLockEnabled,
+  isCryptoAvailable,
+  setupAppLock,
+  isValidPinFormat,
+} from '../../services/appLockService';
 import { BackupImportDialog } from '../components/BackupImportDialog';
 import { CategoryDialog } from '../components/CategoryDialog';
 import { CurrencyDialog } from '../components/CurrencyDialog';
 import { InlineWarning } from '../components/InlineWarning';
+import { Modal } from '../components/Modal';
 import { PersonDialog } from '../components/PersonDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { useT } from '../i18n';
@@ -61,6 +69,7 @@ import { SortableItem } from '../components/SortableItem';
 import { SortableList } from '../components/SortableList';
 import { WalletDialog } from '../components/WalletDialog';
 import { useAlert } from '../hooks/useAlert';
+import { useBackHandler } from '../native/backButton';
 import '../styles/settings.css';
 
 type Tab = 'general' | 'wallets' | 'currencies' | 'categories' | 'people';
@@ -200,6 +209,11 @@ function GeneralTab() {
   const [firstDayOfWeek, setLocalFirstDayOfWeek] = useState<number | null>(null);
   const [themeMode, setLocalThemeMode] = useState<ThemeMode>('light');
   const [language, setLocalLanguage] = useState<AppLanguage>('ar');
+  // قفل التطبيق (مغلق ع1): الحالة المحلية تُقرأ عند التركيب.
+  const [appLockEnabled, setLocalAppLockEnabled] = useState(false);
+  const [appLockBusy, setAppLockBusy] = useState(false);
+  // حوار تعيين الرقم السري (§3.1: إدخال + تأكيد)
+  const [lockSetupOpen, setLockSetupOpen] = useState(false);
 
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null);
@@ -229,7 +243,8 @@ function GeneralTab() {
       getFirstDayOfWeek(),
       getThemeMode(),
       getLanguage(),
-    ]).then(([ev, req, fee, day, theme, lang]) => {
+      isAppLockEnabled(),
+    ]).then(([ev, req, fee, day, theme, lang, lock]) => {
       if (!mounted) return;
       setLocalDefaultEventType(ev);
       setLocalCategoryRequired(req);
@@ -237,6 +252,7 @@ function GeneralTab() {
       setLocalFirstDayOfWeek(day ?? null);
       setLocalThemeMode(theme);
       setLocalLanguage(lang);
+      setLocalAppLockEnabled(lock);
       setLoaded(true);
     });
     return () => {
@@ -296,6 +312,31 @@ function GeneralTab() {
   const handleLanguage = async (v: AppLanguage) => {
     setLocalLanguage(v);
     await setLanguage(v);
+  };
+
+  /* ---- قفل التطبيق (مغلق ع1 — 02_ui_spec_2.8.0 §3.1) ---- */
+
+  const openLockSetup = () => setLockSetupOpen(true);
+
+  const handleAppLockToggle = async (enable: boolean) => {
+    if (appLockBusy) return;
+    if (!enable) {
+      // الإطفاء لا يطلب الرقم الحالي (§3.1: الجلسة مفتوحة أصلاً).
+      setAppLockBusy(true);
+      try {
+        await disableAppLock();
+        setLocalAppLockEnabled(false);
+      } finally {
+        setAppLockBusy(false);
+      }
+      return;
+    }
+    // التشغيل: بيئة التشفير شرط (§3.2)؛ ثم حوار التعيين.
+    if (!isCryptoAvailable()) {
+      await alert({ message: t('lock.cryptoUnavailable') });
+      return;
+    }
+    openLockSetup();
   };
 
   /** يحوّل النسخة إلى ملف وينزّلها. مشتركة بين التصدير اليدوي ونسخة الأمان. */
@@ -532,6 +573,27 @@ function GeneralTab() {
         </select>
       </div>
 
+      <div className="settings-field">
+        <label
+          className="settings-field-label"
+          htmlFor="gen-app-lock"
+        >
+          {t('lock.settingsToggle')}
+        </label>
+        <div className="settings-field-hint">
+          {t('lock.settingsDesc')}
+        </div>
+        <select
+          id="gen-app-lock"
+          value={appLockEnabled ? '1' : '0'}
+          disabled={appLockBusy}
+          onChange={(e) => void handleAppLockToggle(e.target.value === '1')}
+        >
+          <option value="0">{t('settings.appLock.off')}</option>
+          <option value="1">{t('settings.appLock.on')}</option>
+        </select>
+      </div>
+
       <div className="settings-section-title">
         {t('settings.section.backup')}
       </div>
@@ -575,8 +637,132 @@ function GeneralTab() {
         onCancel={handleImportCancel}
       />
 
+      <AppLockSetupDialog
+        open={lockSetupOpen}
+        onClose={() => setLockSetupOpen(false)}
+        onSaved={() => {
+          setLocalAppLockEnabled(true);
+          setLockSetupOpen(false);
+        }}
+      />
+
       {alertElement}
     </>
+  );
+}
+
+/* ---------- قفل التطبيق: حوار التعيين (مغلق ع1 — §3.1) ---------- */
+
+interface AppLockSetupDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+function AppLockSetupDialog({
+  open,
+  onClose,
+  onSaved,
+}: AppLockSetupDialogProps) {
+  const t = useT();
+  const [pin, setPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setPin('');
+      setConfirmPin('');
+      setError(null);
+      setBusy(false);
+    }
+  }, [open]);
+
+  useBackHandler(onClose, open);
+
+  const normalizeDigits = (raw: string) =>
+    raw
+      .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[^0-9]/g, '')
+      .slice(0, 8);
+
+  const handleSave = async () => {
+    if (busy) return;
+    if (!isValidPinFormat(pin)) {
+      setError(t('lock.setup.invalid'));
+      return;
+    }
+    if (pin !== confirmPin) {
+      setError(t('lock.pinMismatch'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await setupAppLock(pin);
+      onSaved();
+    } catch {
+      setError(t('lock.cryptoUnavailable'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <Modal open={open} onClose={onClose}>
+      <div className="lock-setup">
+        <h2 className="lock-setup-title">{t('lock.setupTitle')}</h2>
+        <p className="lock-setup-subtitle">{t('lock.setupSubtitle')}</p>
+
+        <div className="lock-setup-fields">
+          <input
+            type="password"
+            inputMode="numeric"
+            className="lock-setup-input"
+            placeholder={t('lock.setupSubtitle')}
+            value={pin}
+            onChange={(e) => setPin(normalizeDigits(e.target.value))}
+            autoFocus
+            aria-label={t('lock.setupTitle')}
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            className="lock-setup-input"
+            placeholder={t('lock.confirmation')}
+            value={confirmPin}
+            onChange={(e) => setConfirmPin(normalizeDigits(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSave();
+            }}
+            aria-label={t('lock.confirmation')}
+          />
+        </div>
+
+        {error && (
+          <div className="lock-setup-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="lock-setup-actions">
+          <button type="button" className="lock-setup-btn" onClick={onClose}>
+            {t('common.back')}
+          </button>
+          <button
+            type="button"
+            className="lock-setup-btn primary"
+            onClick={() => void handleSave()}
+            disabled={busy}
+          >
+            {t('lock.setup.save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

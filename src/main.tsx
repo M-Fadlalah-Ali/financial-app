@@ -14,6 +14,15 @@ if (!Capacitor.isNativePlatform()) {
   });
 }
 
+// التخزين الدائم (مغلق ع8): في المتصفح قد تُخلِي البيئة بيانات IndexedDB تحت
+// ضغط التخزين، وهو إخلاء صامت يمسّ ذخيرة المستخدم. نطلب التصنيف «دائم» مرة
+// واحدة عند الإقلاع؛ القبول والرفض كلاهما صامتان — التطبيق يعمل بعدها كالمعتاد.
+if (!Capacitor.isNativePlatform() && typeof navigator !== 'undefined' && navigator.storage?.persist) {
+  void navigator.storage.persist().catch(() => {
+    /* رفض المتصفح أو عدم توفره — لا شيء يُفعل؛ التشغيل يستمر بلا تغيير */
+  });
+}
+
 const root = document.getElementById('root');
 if (!root) throw new Error('Root element not found');
 

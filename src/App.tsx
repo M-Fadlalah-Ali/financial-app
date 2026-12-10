@@ -28,7 +28,9 @@ import { ThemeApplier } from './app/components/ThemeApplier';
 import { LanguageApplier } from './app/components/LanguageApplier';
 import { useLanguage, useT } from './app/i18n';
 import { OnboardingScreen } from './app/screens/OnboardingScreen';
+import { LockScreen } from './app/screens/LockScreen';
 import { isOnboardingDone } from './services/onboardingService';
+import { isAppLockEnabled } from './services/appLockService';
 import type { BottomBarTab } from './app/components/BottomBar';
 import { exitApp, useBackFallback } from './app/native/backButton';
 import './app/styles/native.css';
@@ -81,6 +83,20 @@ export function App() {
   const [onboardingDone, setOnboardingDone] = useState<boolean | null>(
     null,
   );
+  // قفل التطبيق (مغلق ع1 — 02_ui_spec_2.8.0 §3.4): null = جارٍ الفحص،
+  // true = القفل مفعّل وتُعرض بوابة القفل قبل أي محتوى.
+  const [lockRequired, setLockRequired] = useState<boolean | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void isAppLockEnabled().then((enabled) => {
+      if (alive) setLockRequired(enabled);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -258,31 +274,42 @@ export function App() {
     <>
       <ThemeApplier />
       <LanguageApplier />
-      <Fragment key={language}>
-        {content}
-        {exitHint && (
-          <div className="exit-hint" role="status">
-            {t('common.exitHint')}
-          </div>
-        )}
-        {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
-        {txOpen && (
-          <TransactionDialog open onClose={() => setTxOpen(false)} />
-        )}
-        {debtDialogOpen && (
-          <DebtDialog
-            open
-            debt={null}
-            onClose={() => setDebtDialogOpen(false)}
-          />
-        )}
-        {planDialogOpen && (
-          <PlanDialog
-            open
-            onClose={() => setPlanDialogOpen(false)}
-          />
-        )}
-      </Fragment>
+      {/* بوابة القفل (مغلق ع1): قبل أي محتوى — لا شاشات ولا حوارات.
+          الإعداد الأول لا يمرّ من هنا (لا بيانات تُقفل قبل وجودها). */}
+      {lockRequired === true && !unlocked && (
+        <LockScreen onUnlock={() => setUnlocked(true)} />
+      )}
+      {(lockRequired === false || unlocked) && (
+        <Fragment key={language}>
+          {onboardingDone === null
+            ? null
+            : onboardingDone === false
+              ? <OnboardingScreen onDone={() => setOnboardingDone(true)} />
+              : content}
+          {exitHint && (
+            <div className="exit-hint" role="status">
+              {t('common.exitHint')}
+            </div>
+          )}
+          {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
+          {txOpen && (
+            <TransactionDialog open onClose={() => setTxOpen(false)} />
+          )}
+          {debtDialogOpen && (
+            <DebtDialog
+              open
+              debt={null}
+              onClose={() => setDebtDialogOpen(false)}
+            />
+          )}
+          {planDialogOpen && (
+            <PlanDialog
+              open
+              onClose={() => setPlanDialogOpen(false)}
+            />
+          )}
+        </Fragment>
+      )}
     </>
   );
 }

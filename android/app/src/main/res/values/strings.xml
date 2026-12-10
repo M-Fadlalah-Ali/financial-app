@@ -4,4 +4,6 @@
     <string name="title_activity_main">التطبيق المالي</string>
     <string name="package_name">com.mfdla.financialapp</string>
     <string name="custom_url_scheme">com.mfdla.financialapp</string>
+    <!-- قفل التطبيق (مغلق ع1): زر البديل الرقمي في حوار البصمة -->
+    <string name="lock_use_pin">استخدام الرقم السري</string>
 </resources>

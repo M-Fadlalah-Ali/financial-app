@@ -29,6 +29,8 @@ android/app/src/main/res/xml/config.xml
 android/key.properties
 *.keystore
 *.jks
+# ع5: خصائص التوقيع المعبأة (القالب آمن، النسخة المعبأة لا تُرفع أبداً)
+android/keystore.properties
 
 # محرّرات
 .vscode/*

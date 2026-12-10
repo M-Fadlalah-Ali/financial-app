@@ -15,6 +15,8 @@ export const SETTINGS_KEYS = {
   FIRST_DAY_OF_WEEK: 'first_day_of_week',
   THEME_MODE: 'theme_mode',
   LANGUAGE: 'app_language',
+  APP_LOCK_ENABLED: 'app_lock_enabled',
+  APP_LOCK_HASH: 'app_lock_hash',
 } as const;
 
 export type SettingKey =
