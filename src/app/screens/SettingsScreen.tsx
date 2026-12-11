@@ -51,6 +51,16 @@ import {
   type BackupFile,
 } from '../../services/backupService';
 import {
+  decryptBackupEnvelope,
+  encryptBackupJson,
+  envelopeToJson,
+  isBackupPasswordValid,
+  isEncryptedBackupEnvelope,
+  type EncryptedBackupEnvelope,
+} from '../../services/backupCrypto';
+import { sha256Hex, verifyBackupIntegrity } from '../../services/backupIntegrity';
+import { recordBackupNow } from '../../services/backupReminderService';
+import {
   disableAppLock,
   isAppLockEnabled,
   isCryptoAvailable,
@@ -214,6 +224,13 @@ function GeneralTab() {
   const [appLockBusy, setAppLockBusy] = useState(false);
   // حوار تعيين الرقم السري (§3.1: إدخال + تأكيد)
   const [lockSetupOpen, setLockSetupOpen] = useState(false);
+  // التشفير والبصمة (ع2، ع10 — 03 §2-§3)
+  const [encryptDialogOpen, setEncryptDialogOpen] = useState(false);
+  const [importPasswordOpen, setImportPasswordOpen] = useState(false);
+  const [pendingEnvelope, setPendingEnvelope] =
+    useState<EncryptedBackupEnvelope | null>(null);
+  const [fingerprintOpen, setFingerprintOpen] = useState(false);
+  const [lastFingerprint, setLastFingerprint] = useState<string | null>(null);
 
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null);
@@ -353,12 +370,35 @@ function GeneralTab() {
     URL.revokeObjectURL(url);
   };
 
+  const downloadText = (text: string, filename: string) => {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  /** إظهار بصمة الملف بعد التنزيل (ع10 — 03 §3.3) وتسجيل وقت آخر نسخة. */
+  const finishExport = async (fileText: string, filename: string) => {
+    downloadText(fileText, filename);
+    await recordBackupNow();
+    setLastFingerprint(await sha256Hex(fileText));
+    setFingerprintOpen(true);
+  };
+
   const handleExport = async () => {
     setBusy('export');
     try {
       const backup = await exportBackup();
       const today = new Date().toISOString().slice(0, 10);
-      downloadBackupJson(backup, `financial-backup-${today}.json`);
+      await finishExport(
+        backupToJson(backup),
+        `financial-backup-${today}.json`,
+      );
     } catch (e) {
       await alert({
         message:
@@ -367,6 +407,57 @@ function GeneralTab() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const handleExportEncrypted = async (password: string) => {
+    setBusy('export');
+    try {
+      const backup = await exportBackup();
+      const plainJson = backupToJson(backup);
+      const envelope = await encryptBackupJson(plainJson, password);
+      const today = new Date().toISOString().slice(0, 10);
+      await finishExport(
+        envelopeToJson(envelope),
+        `financial-backup-encrypted-${today}.json`,
+      );
+      setEncryptDialogOpen(false);
+    } catch (e) {
+      await alert({
+        message:
+          e instanceof Error ? e.message : t('common.unexpectedError'),
+      });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** قبول نسخة مفكوكة/عادية: فحص البصمة ثم فحص الإصدار ثم العرض للتأكيد. */
+  const admitBackupForImport = async (backup: BackupFile) => {
+    try {
+      await verifyBackupIntegrity(backup);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (msg.toLowerCase().includes('integrity')) {
+        throw new Error(t('backup.integrity.mismatch'));
+      }
+      throw e;
+    }
+    const relation = compareBackupVersion(
+      backup.appVersion,
+      BACKUP_APP_VERSION,
+    );
+    // إصدار أحدث: رفض قطعي (النص 63).
+    if (relation === 'newer') {
+      await alert({
+        message: t('settings.backup.newerVersion', {
+          v: backup.appVersion,
+        }),
+      });
+      return;
+    }
+    // إصدار أقدم: تحذير النص 62 داخل نافذة التأكيد، بقرار «متابعة/إلغاء».
+    setPendingBackup(backup);
+    setPendingBackupOld(relation === 'older');
   };
 
   const handleImportClick = () => {
@@ -387,23 +478,15 @@ function GeneralTab() {
         throw new Error(t('settings.backup.fileTooLarge'));
       }
       const text = await file.text();
-      const backup = parseBackupJson(text);
-      const relation = compareBackupVersion(
-        backup.appVersion,
-        BACKUP_APP_VERSION,
-      );
-      // إصدار أحدث: رفض قطعي (النص 63).
-      if (relation === 'newer') {
-        await alert({
-          message: t('settings.backup.newerVersion', {
-            v: backup.appVersion,
-          }),
-        });
+      const parsed: unknown = JSON.parse(text);
+      // ع2: ملف مشفّر → حوار كلمة المرور قبل أي شيء آخر.
+      if (isEncryptedBackupEnvelope(parsed)) {
+        setPendingEnvelope(parsed);
+        setImportPasswordOpen(true);
         return;
       }
-      setPendingBackup(backup);
-      // إصدار أقدم: تحذير النص 62 داخل نافذة التأكيد، بقرار «متابعة/إلغاء».
-      setPendingBackupOld(relation === 'older');
+      const backup = parseBackupJson(text);
+      await admitBackupForImport(backup);
     } catch (err) {
       await alert({
         message:
@@ -411,6 +494,35 @@ function GeneralTab() {
             ? err.message
             : t('settings.backup.invalidFile'),
       });
+    }
+  };
+
+  const handleDecryptImport = async (password: string) => {
+    if (!pendingEnvelope) return;
+    setBusy('import');
+    try {
+      const plainJson = await decryptBackupEnvelope(
+        pendingEnvelope,
+        password,
+      );
+      const backup = parseBackupJson(plainJson);
+      await admitBackupForImport(backup);
+      setImportPasswordOpen(false);
+      setPendingEnvelope(null);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (msg.includes('Wrong password')) {
+        await alert({ message: t('backup.enc.wrongPassword') });
+      } else if (msg.toLowerCase().includes('integrity')) {
+        await alert({ message: t('backup.integrity.mismatch') });
+      } else {
+        await alert({
+          message:
+            e instanceof Error ? e.message : t('common.unexpectedError'),
+        });
+      }
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -614,6 +726,14 @@ function GeneralTab() {
           <button
             type="button"
             className="settings-backup-btn"
+            onClick={() => setEncryptDialogOpen(true)}
+            disabled={busy !== null}
+          >
+            {busy === 'export' ? '...' : t('settings.backup.exportEncrypted')}
+          </button>
+          <button
+            type="button"
+            className="settings-backup-btn"
             onClick={handleImportClick}
             disabled={busy !== null}
           >
@@ -644,6 +764,29 @@ function GeneralTab() {
           setLocalAppLockEnabled(true);
           setLockSetupOpen(false);
         }}
+      />
+
+      <BackupEncryptDialog
+        open={encryptDialogOpen}
+        busy={busy === 'export'}
+        onConfirm={(password) => void handleExportEncrypted(password)}
+        onClose={() => setEncryptDialogOpen(false)}
+      />
+
+      <BackupPasswordDialog
+        open={importPasswordOpen}
+        busy={busy === 'import'}
+        onConfirm={(password) => void handleDecryptImport(password)}
+        onClose={() => {
+          setImportPasswordOpen(false);
+          setPendingEnvelope(null);
+        }}
+      />
+
+      <BackupFingerprintDialog
+        open={fingerprintOpen}
+        fingerprint={lastFingerprint}
+        onClose={() => setFingerprintOpen(false)}
       />
 
       {alertElement}
@@ -759,6 +902,197 @@ function AppLockSetupDialog({
             disabled={busy}
           >
             {t('lock.setup.save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- النسخ المشفّرة والبصمة (ع2، ع10 — 03 §2-§3) ---------- */
+
+/** حوار التصدير المشفّر: كلمة مرور + تأكيد، مع تحذير عدم الاسترداد. */
+function BackupEncryptDialog({
+  open,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  busy: boolean;
+  onConfirm: (password: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setPassword('');
+      setConfirm('');
+      setError(null);
+    }
+  }, [open]);
+
+  useBackHandler(onClose, open);
+
+  const submit = () => {
+    if (busy) return;
+    if (!isBackupPasswordValid(password)) {
+      setError(t('backup.enc.short'));
+      return;
+    }
+    if (password !== confirm) {
+      setError(t('backup.enc.mismatch'));
+      return;
+    }
+    onConfirm(password);
+  };
+
+  if (!open) return null;
+  return (
+    <Modal open={open} onClose={onClose}>
+      <div className="lock-setup">
+        <h2 className="lock-setup-title">{t('backup.enc.title')}</h2>
+        <p className="lock-setup-subtitle">{t('backup.enc.desc')}</p>
+        <div className="lock-setup-fields">
+          <input
+            type="password"
+            className="lock-setup-input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={t('backup.enc.password')}
+            autoFocus
+            aria-label={t('backup.enc.password')}
+          />
+          <input
+            type="password"
+            className="lock-setup-input"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit();
+            }}
+            placeholder={t('backup.enc.confirm')}
+            aria-label={t('backup.enc.confirm')}
+          />
+        </div>
+        {error && (
+          <div className="lock-setup-error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="lock-setup-actions">
+          <button type="button" className="lock-setup-btn" onClick={onClose}>
+            {t('common.back')}
+          </button>
+          <button
+            type="button"
+            className="lock-setup-btn primary"
+            onClick={submit}
+            disabled={busy}
+          >
+            {t('backup.enc.exportBtn')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** حوار كلمة المرور لملف مشفّر قيد الاستيراد (ع2 — 03 §2). */
+function BackupPasswordDialog({
+  open,
+  busy,
+  onConfirm,
+  onClose,
+}: {
+  open: boolean;
+  busy: boolean;
+  onConfirm: (password: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    if (open) setPassword('');
+  }, [open]);
+
+  useBackHandler(onClose, open);
+
+  const submit = () => {
+    if (busy || password === '') return;
+    onConfirm(password);
+  };
+
+  if (!open) return null;
+  return (
+    <Modal open={open} onClose={onClose}>
+      <div className="lock-setup">
+        <h2 className="lock-setup-title">{t('backup.enc.encryptedFile')}</h2>
+        <div className="lock-setup-fields">
+          <input
+            type="password"
+            className="lock-setup-input"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') submit();
+            }}
+            placeholder={t('backup.enc.password')}
+            autoFocus
+            aria-label={t('backup.enc.password')}
+          />
+        </div>
+        <div className="lock-setup-actions">
+          <button type="button" className="lock-setup-btn" onClick={onClose}>
+            {t('common.back')}
+          </button>
+          <button
+            type="button"
+            className="lock-setup-btn primary"
+            onClick={submit}
+            disabled={busy}
+          >
+            {t('backup.enc.decryptBtn')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** حوار بصمة الملف بعد التصدير (ع10 — 03 §3.3). */
+function BackupFingerprintDialog({
+  open,
+  fingerprint,
+  onClose,
+}: {
+  open: boolean;
+  fingerprint: string | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  useBackHandler(onClose, open);
+  if (!open) return null;
+  return (
+    <Modal open={open} onClose={onClose}>
+      <div className="lock-setup">
+        <h2 className="lock-setup-title">{t('backup.fingerprint.title')}</h2>
+        <p className="lock-setup-subtitle">{t('backup.fingerprint.desc')}</p>
+        <div className="fingerprint-box" dir="ltr">
+          {fingerprint}
+        </div>
+        <div className="lock-setup-actions">
+          <button
+            type="button"
+            className="lock-setup-btn primary"
+            onClick={onClose}
+          >
+            {t('backup.fingerprint.close')}
           </button>
         </div>
       </div>

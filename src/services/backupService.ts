@@ -12,7 +12,12 @@ import type {
   Wallet,
 } from '../db/types';
 import { ValidationError } from '../db/errors';
-import { runInTransaction } from '../db/transaction';
+import { runInTransaction, runInReadTransaction } from '../db/transaction';
+import {
+  computeBackupIntegrity,
+  verifyBackupIntegrity,
+  type BackupIntegrity,
+} from './backupIntegrity';
 
 /* ---------- Constants ---------- */
 
@@ -45,6 +50,11 @@ export interface BackupFile {
   exportedAt: string;
   encrypted: boolean;
   data: BackupData;
+  /**
+   * بصمة تحقق اختيارية (مغلق ع10 — 03 §3): تُحسب عند التصدير وتُفحص
+   * عند الاستيراد. الملفات الأقدم بلا هذا الحقل تمر بلا فحص.
+   */
+  integrity?: BackupIntegrity;
 }
 
 /* ---------- Export ---------- */
@@ -63,6 +73,7 @@ export async function exportBackup(
   isPreRestore = false,
 ): Promise<BackupFile> {
   void isPreRestore; // محجوز اليوم للسياق؛ يُستخدم عند أول حقل خاص بنسخة الأمان.
+  // ع10: القراءة داخل معاملة قراءة واحدة — لحظة تماسك واحدة مضمونة.
   const [
     currencies,
     wallets,
@@ -74,20 +85,22 @@ export async function exportBackup(
     debtPayments,
     financialPlans,
     planPayments,
-  ] = await Promise.all([
-    db.table('currencies').toArray(),
-    db.table('wallets').toArray(),
-    db.table('categories').toArray(),
-    db.table('people').toArray(),
-    db.table('settings').toArray(),
-    db.table('financialEvents').toArray(),
-    db.table('debts').toArray(),
-    db.table('debtPayments').toArray(),
-    db.table('financialPlans').toArray(),
-    db.table('planPayments').toArray(),
-  ]);
+  ] = await runInReadTransaction(async () =>
+    Promise.all([
+      db.table('currencies').toArray(),
+      db.table('wallets').toArray(),
+      db.table('categories').toArray(),
+      db.table('people').toArray(),
+      db.table('settings').toArray(),
+      db.table('financialEvents').toArray(),
+      db.table('debts').toArray(),
+      db.table('debtPayments').toArray(),
+      db.table('financialPlans').toArray(),
+      db.table('planPayments').toArray(),
+    ]),
+  );
 
-  return {
+  const backup: Omit<BackupFile, 'integrity'> = {
     appVersion: BACKUP_APP_VERSION,
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
@@ -105,6 +118,10 @@ export async function exportBackup(
       planPayments,
     },
   };
+
+  // ع10: بصمة داخلية تفحصها آلية الاستيراد (الملفات الأقدم بلا الحقل تمر).
+  const integrity = await computeBackupIntegrity(backup);
+  return { ...backup, integrity };
 }
 
 /* ---------- Validation ---------- */
@@ -151,10 +168,13 @@ export function validateBackup(input: unknown): BackupFile {
   if (typeof obj.encrypted !== 'boolean') {
     throw new ValidationError('Backup is missing encrypted flag.');
   }
-  if (obj.encrypted === true) {
-    throw new ValidationError(
-      'Encrypted backups are not supported yet.',
-    );
+  // ع2: العلم true يعني «جاء من ملف مشفّر» بعد فك التشفير — مسموح.
+  // فك التشفير نفسه في backupCrypto قبل وصول الكائن إلى هنا.
+  if (
+    obj.integrity !== undefined &&
+    (obj.integrity === null || typeof obj.integrity !== 'object')
+  ) {
+    throw new ValidationError('Backup integrity field must be an object.');
   }
   if (obj.data === null || typeof obj.data !== 'object') {
     throw new ValidationError('Backup is missing data object.');
@@ -176,6 +196,10 @@ export function validateBackup(input: unknown): BackupFile {
     schemaVersion: obj.schemaVersion,
     exportedAt: obj.exportedAt,
     encrypted: obj.encrypted,
+    integrity:
+      obj.integrity !== undefined
+        ? (obj.integrity as BackupIntegrity)
+        : undefined,
     data: {
       currencies: data.currencies as Currency[],
       wallets: data.wallets as Wallet[],
@@ -224,6 +248,66 @@ export function compareBackupVersion(
   return 'same';
 }
 
+/* ---------- Legacy normalization (مغلق ع12 — 03 §4) ---------- */
+
+/**
+ * تطبيع الحقول الناقصة في نسخ من إصدار أقدم (schemaVersion = 1):
+ * الأعلام الثنائية ← false، sortOrder ← 0، وcurrencyId ناقص في الديون
+ * والخطط ← العملة الأساسية أو الوحيدة. الحقول الموجودة لا تُمسّ، والحقول
+ * غير المعروفة تمر كما هي (أمان أمامي داخل المخطط نفسه). عملية لا
+ * تُغيّر شيئاً في نسخة كاملة الحقول — تُطبَّق دائماً قبل الاستيراد.
+ */
+export function upgradeLegacyBackup(backup: BackupFile): BackupFile {
+  const d = backup.data;
+  const fallbackCurrencyId =
+    d.currencies.find((c) => c.isPrimary === true)?.id ??
+    (d.currencies.length === 1 ? d.currencies[0].id : undefined);
+
+  return {
+    ...backup,
+    data: {
+      currencies: d.currencies.map((c) => ({
+        ...c,
+        isArchived: c.isArchived ?? false,
+        isPrimary: c.isPrimary ?? false,
+        sortOrder: c.sortOrder ?? 0,
+      })),
+      wallets: d.wallets.map((w) => ({
+        ...w,
+        allowNegative: w.allowNegative ?? false,
+        isArchived: w.isArchived ?? false,
+        sortOrder: w.sortOrder ?? 0,
+      })),
+      categories: d.categories.map((c) => ({
+        ...c,
+        isArchived: c.isArchived ?? false,
+        sortOrder: c.sortOrder ?? 0,
+      })),
+      people: d.people.map((p) => ({
+        ...p,
+        isArchived: p.isArchived ?? false,
+      })),
+      settings: d.settings,
+      financialEvents: d.financialEvents,
+      debts: d.debts.map((debt) => ({
+        ...debt,
+        isArchived: debt.isArchived ?? false,
+        currencyId: debt.currencyId ?? fallbackCurrencyId,
+      })),
+      debtPayments: d.debtPayments,
+      financialPlans: d.financialPlans.map((plan) => ({
+        ...plan,
+        isArchived: plan.isArchived ?? false,
+        currencyId: plan.currencyId ?? fallbackCurrencyId,
+      })),
+      planPayments: d.planPayments.map((pp) => ({
+        ...pp,
+        isDeferred: pp.isDeferred ?? false,
+      })),
+    },
+  };
+}
+
 /* ---------- Import ---------- */
 
 /**
@@ -237,7 +321,11 @@ export function compareBackupVersion(
  * transaction, leaving the database unchanged.
  */
 export async function importBackup(input: unknown): Promise<void> {
-  const backup = validateBackup(input);
+  const validated = validateBackup(input);
+  // ع10: فحص البصمة قبل أي كتابة — تلف أو تعديل = رفض بلا تغيير.
+  await verifyBackupIntegrity(validated);
+  // ع12: استكمال حقول النسخ الأقدم في الذاكرة (لا يمس النسخ الكاملة).
+  const backup = upgradeLegacyBackup(validated);
   const d = backup.data;
 
   await runInTransaction(async () => {

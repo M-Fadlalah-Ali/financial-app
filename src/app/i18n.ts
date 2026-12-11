@@ -110,6 +110,66 @@ export const STRINGS: Record<string, Entry> = {
     en: 'Invalid PIN: 4–8 digits, numbers only',
   },
 
+  /* النسخ الاحتياطية: التشفير والبصمة والتذكير (ع2، ع10، ع11 — 03 §2-§5) */
+  'settings.backup.exportEncrypted': {
+    ar: 'تصدير مشفّر',
+    en: 'Export encrypted',
+  },
+  'backup.enc.title': {
+    ar: 'تشفير النسخة الاحتياطية',
+    en: 'Encrypt the backup',
+  },
+  'backup.enc.desc': {
+    ar: 'يُشفَّر الملف بكلمة مرور تختارها (8 خانات على الأقل). إن نُسيت الكلمة فلا استرداد ولا سؤال أمان — النسخة تضيع نهائياً.',
+    en: 'The file is encrypted with a password you choose (8+ characters). If forgotten there is no recovery and no security question — the backup is lost forever.',
+  },
+  'backup.enc.password': { ar: 'كلمة المرور', en: 'Password' },
+  'backup.enc.confirm': { ar: 'تأكيد كلمة المرور', en: 'Confirm password' },
+  'backup.enc.short': {
+    ar: 'كلمة المرور أقصر من 8 خانات',
+    en: 'Password is shorter than 8 characters',
+  },
+  'backup.enc.mismatch': {
+    ar: 'كلمتا المرور غير متطابقتين',
+    en: "Passwords don't match",
+  },
+  'backup.enc.exportBtn': {
+    ar: 'تشفير وتصدير',
+    en: 'Encrypt and export',
+  },
+  'backup.enc.encryptedFile': {
+    ar: 'هذا الملف مشفّر — أدخل كلمة مروره لفك التشفير',
+    en: 'This file is encrypted — enter its password to decrypt',
+  },
+  'backup.enc.wrongPassword': {
+    ar: 'كلمة المرور غير صحيحة أو الملف تالف',
+    en: 'Wrong password or the file is corrupted',
+  },
+  'backup.enc.decryptBtn': {
+    ar: 'فك التشفير والمتابعة',
+    en: 'Decrypt and continue',
+  },
+  'backup.fingerprint.title': { ar: 'بصمة الملف', en: 'File fingerprint' },
+  'backup.fingerprint.desc': {
+    ar: 'هذه بصمة SHA-256 للملف الذي نُزّل الآن. احفظها أو قارنها قبل الاستيراد للتأكد أن الملف لم يُبدَّل في طريقه.',
+    en: "This is the SHA-256 fingerprint of the file just downloaded. Keep it or compare it before importing to verify the file wasn't altered.",
+  },
+  'backup.fingerprint.close': { ar: 'تم', en: 'Done' },
+  'backup.integrity.mismatch': {
+    ar: 'فحص السلامة فشل: الملف تالف أو عُدّل بعد التصدير',
+    en: 'Integrity check failed: the file is corrupted or was modified after export',
+  },
+  'backup.reminder.old': {
+    ar: 'آخر نسخة احتياطية قبل {n} يوماً — صدّر نسخة الآن',
+    en: 'Last backup was {n} days ago — export one now',
+  },
+  'backup.reminder.never': {
+    ar: 'لا توجد نسخة احتياطية بعد — صدّر نسخة من بياناتك الآن',
+    en: 'No backup yet — export your data now',
+  },
+  'backup.reminder.action': { ar: 'تصدير', en: 'Export' },
+  'backup.reminder.dismiss': { ar: 'لاحقاً', en: 'Later' },
+
   /* الشريط السفلي */
   'bottombar.settings': { ar: 'الإعدادات', en: 'Settings' },
   'bottombar.debts': { ar: 'الديون', en: 'Debts' },

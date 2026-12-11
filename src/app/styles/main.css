@@ -68,7 +68,9 @@
 
 .main-fab {
   position: fixed;
-  bottom: calc(8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  /* علة مثبتة في اختبار 2.9.0: كان bottom=8px وz-index=30 والشريط السفلي
+     z-index=40 يغطيه فلا يُنقر منه إطلاقاً — يطفو الآن فوق الشريط بوضوح. */
+  bottom: calc(76px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   left: 50%;
   transform: translateX(-50%);
   width: 64px;
@@ -78,7 +80,7 @@
   color: var(--color-bg);
   border: none;
   cursor: pointer;
-  z-index: 30;
+  z-index: 45;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -244,4 +246,45 @@
   text-align: center;
   color: var(--color-fg-muted);
   font-size: 13px;
+}
+/* شريط تذكير النسخ الاحتياطي (ع11 — 03 §5): غير مانع، يُغلق للجلسة */
+.backup-reminder {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--color-button-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 6px);
+}
+
+.backup-reminder-text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--color-fg);
+  line-height: 1.5;
+}
+
+.backup-reminder-btn {
+  font-size: 13px;
+  font-family: var(--font-family);
+  font-weight: var(--font-weight-medium, 500);
+  color: var(--color-bg);
+  background: var(--color-fg);
+  border: none;
+  border-radius: var(--radius-control, 6px);
+  padding: 8px 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.backup-reminder-dismiss {
+  font-size: 14px;
+  color: var(--color-fg-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px 6px;
+  line-height: 1;
 }

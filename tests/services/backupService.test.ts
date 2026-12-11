@@ -155,16 +155,27 @@ describe('validateBackup — A14', () => {
     ).toThrow(ValidationError);
   });
 
-  it('rejects encrypted backups', () => {
-    expect(() =>
-      validateBackup({
-        appVersion: '2.7.1',
-        schemaVersion: 1,
-        exportedAt: '2026-10-07T00:00:00.000Z',
-        encrypted: true,
-        data: {},
-      }),
-    ).toThrow(ValidationError);
+  it('accepts encrypted flag (ع2: يعني «جاء من ملف مشفّر» بعد الفك)', () => {
+    // العلم true صار مدعوماً منذ 2.9.0 — التشفير نفسه في backupCrypto.
+    const backup = validateBackup({
+      appVersion: '2.9.0',
+      schemaVersion: 1,
+      exportedAt: '2026-10-07T00:00:00.000Z',
+      encrypted: true,
+      data: {
+        currencies: [],
+        wallets: [],
+        categories: [],
+        people: [],
+        settings: [],
+        financialEvents: [],
+        debts: [],
+        debtPayments: [],
+        financialPlans: [],
+        planPayments: [],
+      },
+    });
+    expect(backup.encrypted).toBe(true);
   });
 
   it('rejects missing data object', () => {

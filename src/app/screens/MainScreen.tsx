@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type {
@@ -12,6 +12,12 @@ import { BottomBar, type BottomBarTab } from '../components/BottomBar';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { formatAmount, formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
+import { useT } from '../i18n';
+import { toDisplayDigits } from '../i18n';
+import {
+  getBackupReminderState,
+  type BackupReminderState,
+} from '../../services/backupReminderService';
 import '../styles/main.css';
 
 interface Props {
@@ -103,6 +109,20 @@ export function MainScreen({
 }: Props) {
   const data = useWalletsOverview();
   const [editEventId, setEditEventId] = useState<number | null>(null);
+  // تذكير النسخ الاحتياطي (ع11 — 03 §5): شريط غير مانع يُغلق لهذه الجلسة.
+  const t = useT();
+  const [reminder, setReminder] = useState<BackupReminderState | null>(null);
+  const [reminderDismissed, setReminderDismissed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void getBackupReminderState().then((state) => {
+      if (alive) setReminder(state);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const currencies = useLiveQuery(
     async (): Promise<Currency[]> => db.table('currencies').toArray(),
@@ -163,6 +183,33 @@ export function MainScreen({
   return (
     <div className="main-screen">
       <div className="main-body">
+        {reminder?.remind === true && !reminderDismissed && (
+          <div className="backup-reminder" role="status">
+            <span className="backup-reminder-text">
+              {reminder.daysSince === null
+                ? t('backup.reminder.never')
+                : t('backup.reminder.old').replace(
+                    '{n}',
+                    toDisplayDigits(String(reminder.daysSince)),
+                  )}
+            </span>
+            <button
+              type="button"
+              className="backup-reminder-btn"
+              onClick={() => onNavigate?.('settings')}
+            >
+              {t('backup.reminder.action')}
+            </button>
+            <button
+              type="button"
+              className="backup-reminder-dismiss"
+              onClick={() => setReminderDismissed(true)}
+              aria-label={t('backup.reminder.dismiss')}
+            >
+              ✕
+            </button>
+          </div>
+        )}
         <div className="main-card">
           <button
             type="button"
