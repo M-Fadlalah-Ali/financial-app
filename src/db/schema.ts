@@ -13,3 +13,10 @@ export const schemaV1 = {
   planPayments:
     '++id, planId, &financialEventId, expectedDate, isDeferred',
 };
+
+// 2.11.0 §1 — إضافة صرفة: جدول الميزانية الشهرية (ع5.3).
+// لا جداول قائمة تُعدّل مخططها ولا هجرة صفوف — الإصدار 6 إضافي صرف.
+export const schemaV6 = {
+  ...schemaV1,
+  budgets: '++id, categoryId, month, currencyId, &[categoryId+month]',
+};

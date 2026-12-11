@@ -1,0 +1,90 @@
+/*
+ * تنسيقات البحث بالكلمة (ع4.1 — 02_ui_spec_2.11.0) — حقل الإدخال
+ * وأقسام النتائج. صفوف الحركات تعيد استخدام بنية event-row القائمة
+ * من تنسيقات سجل الحركات كما نصّ العقد §4.2.
+ */
+
+.search-input {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--color-fg);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--color-fg);
+}
+
+.search-hint-title {
+  font-weight: 600;
+  color: var(--color-fg) !important;
+  margin-bottom: 6px !important;
+}
+
+.search-hint-desc {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.search-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.search-section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+}
+
+.search-section .event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* بدل خصائص style الفردية المحجوبة CSP في الإنتاج (علّة موثقة). */
+.search-section .event-row {
+  cursor: pointer;
+}
+
+.search-info-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.search-info-row.clickable {
+  cursor: pointer;
+}
+
+.search-info-meta {
+  color: var(--color-fg-muted);
+  font-size: 13px;
+  text-align: end;
+}
+
+.search-archived-tag {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+
+.search-more {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  text-align: center;
+}

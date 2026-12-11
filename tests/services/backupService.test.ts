@@ -480,3 +480,103 @@ describe('compareBackupVersion — أ1', () => {
     expect(compareBackupVersion('2.7.5-beta', '2.7.5')).toBe('same');
   });
 });
+/* ---------- الميزانية الشهرية — 2.11.0 §5 ---------- */
+
+describe('backup budgets — 2.11.0 §5', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('round-trips budgets through export and import', async () => {
+    await seed();
+    const categoryId = (await db.table('categories').toArray())[0].id;
+    const usdId = (await db.table('currencies').toArray()).find(
+      (c) => c.isPrimary,
+    )!.id;
+
+    await db.table('budgets').add({
+      categoryId,
+      month: '2026-12',
+      currencyId: usdId,
+      amount: 5000000,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    const backup = await exportBackup();
+    expect(backup.data.budgets).toHaveLength(1);
+    expect(getBackupCounts(backup).budgets).toBe(1);
+
+    // استيراد في قاعدة فارغة يحفظ الصف كاملاً.
+    await Promise.all(db.tables.map((t) => t.clear()));
+    await importBackup(backup);
+    const budgets = await db.table('budgets').toArray();
+    expect(budgets).toHaveLength(1);
+    expect(budgets[0].month).toBe('2026-12');
+    expect(budgets[0].amount).toBe(5000000);
+    expect(budgets[0].categoryId).toBe(categoryId);
+  });
+
+  it('accepts a legacy ≤ 2.10.0 file without a budgets key and yields zero budgets', async () => {
+    await seed();
+    await db.table('budgets').add({
+      categoryId: (await db.table('categories').toArray())[0].id,
+      month: '2026-12',
+      currencyId: (await db.table('currencies').toArray())[0].id,
+      amount: 1000000,
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    const backup = await exportBackup();
+    // محاكاة ملف 2.10.0 الأصيلة: بلا مفتاح budgets وببصمة محسوبة على
+    // محتوى الملف القديم نفسه — لا تعديل بعد حساب البصمة (فحص السلامة
+    // يرفض أي ملف عُدّل بعدها، وهذا باب مكافحة التلاعب لا يُدار حوله).
+    const { computeBackupIntegrity } = await import(
+      '../../src/services/backupIntegrity'
+    );
+    const legacy = JSON.parse(backupToJson(backup));
+    delete legacy.data.budgets;
+    delete legacy.integrity;
+    const legacyFile = {
+      ...legacy,
+      integrity: await computeBackupIntegrity(legacy),
+    };
+
+    const parsed = parseBackupJson(JSON.stringify(legacyFile));
+    expect(parsed.data.budgets).toEqual([]);
+
+    // الاستيراد يمسح الميزانيات القائمة (استعادة كاملة) بلا أخطاء.
+    await importBackup(parsed);
+    expect(await db.table('budgets').count()).toBe(0);
+    expect(await db.table('financialEvents').count()).toBeGreaterThan(0);
+  });
+
+  it('rejects a budgets field that is not an array', () => {
+    expect(() =>
+      validateBackup({
+        appVersion: '2.11.0',
+        schemaVersion: 1,
+        exportedAt: '2026-12-11T00:00:00.000Z',
+        encrypted: false,
+        data: {
+          currencies: [],
+          wallets: [],
+          categories: [],
+          people: [],
+          settings: [],
+          financialEvents: [],
+          debts: [],
+          debtPayments: [],
+          financialPlans: [],
+          planPayments: [],
+          budgets: 'not-an-array',
+        },
+      }),
+    ).toThrow(ValidationError);
+  });
+});

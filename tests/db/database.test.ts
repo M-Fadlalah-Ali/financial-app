@@ -12,7 +12,7 @@ describe('database schema', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('contains the ten tables defined by version 1 — 03 §3.1–§3.9, §6.17', async () => {
+  it('contains the eleven tables defined by version 6 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1', async () => {
     const expectedTables = [
       'currencies',
       'wallets',
@@ -24,13 +24,37 @@ describe('database schema', () => {
       'debtPayments',
       'financialPlans',
       'planPayments',
+      'budgets',
     ];
 
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     expect(db.tables.map((table) => table.name)).toEqual(
       expect.arrayContaining(expectedTables),
     );
-    expect(db.tables).toHaveLength(10);
+    expect(db.tables).toHaveLength(11);
+  });
+
+  it('enforces the unique (categoryId, month) constraint on budgets — 2.11.0 §1', async () => {
+    const now = Date.now();
+    await db.table('budgets').add({
+      categoryId: 1,
+      month: '2026-12',
+      currencyId: 1,
+      amount: 1000000,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await expect(
+      db.table('budgets').add({
+        categoryId: 1,
+        month: '2026-12',
+        currencyId: 1,
+        amount: 2000000,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    ).rejects.toThrow();
   });
 
   it('rejects duplicate primaryMarker values — 03 §3.1, §5, §6.17', async () => {

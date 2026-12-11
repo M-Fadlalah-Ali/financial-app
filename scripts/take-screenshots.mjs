@@ -126,6 +126,27 @@ const seed = await page.evaluate(async () => {
     scheduleStartDate: d(7),
   });
 
+  // الميزانية الشهرية (ع5.3 — 2.11.0 §6): سقوف الشهر الحالي + مصروفات
+  // مصنفة تعطي الحالات الثلاث (قرب السقف، تجاوز، بداية).
+  const cat = await import('/src/services/categoryService.ts');
+  const foodCat = await cat.createCategory({ name: 'طعام ومشتريات', type: 'EXPENSE' });
+  const transportCat = await cat.createCategory({ name: 'مواصلات', type: 'EXPENSE' });
+  const healthCat = await cat.createCategory({ name: 'صحة', type: 'EXPENSE' });
+
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 85_000, date: d(0), notes: 'خروج مع أحمد', categoryId: foodCat });
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 135_000, date: d(3), notes: 'عروض الأسبوع', categoryId: foodCat });
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 70_000, date: d(0), notes: 'وقود إضافي', categoryId: transportCat });
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 55_000, date: d(2), notes: 'تاكسي المطار', categoryId: transportCat });
+
+  const bud = await import('/src/services/budgetService.ts');
+  const thisMonth = d(0).slice(0, 7);
+  // السقوف بحجم اقتصاد البذر نفسه (مصروفات الموجة الثالثة بوحدات
+  // المخزن ×10^4): 22/26 = 84.6% (قرب السقف)، 12.5/10 = 125% (تجاوز)،
+  // 0/40 = بداية — الحالات الثلاث كما نصّت مواصفة 2.11.0 §6.
+  await bud.setBudget({ categoryId: foodCat, month: thisMonth, amount: '26', currencyId: sar.id });
+  await bud.setBudget({ categoryId: transportCat, month: thisMonth, amount: '10', currencyId: sar.id });
+  await bud.setBudget({ categoryId: healthCat, month: thisMonth, amount: '40', currencyId: sar.id });
+
   return { mainWallet, cash, usdWallet, planId, crossNotes };
 });
 console.log('بذر:', JSON.stringify(seed));
@@ -172,7 +193,20 @@ await home();
 await page.getByRole('button', { name: /عرض الكل/ }).click();
 await shot('event-log.png');
 
-// 6) شاشة القفل (أخيراً): تفعيل القفل برقم ثم إعادة تحميل، ثم التعطيل
+// 6) الميزانية الشهرية (ع5.3): الرئيسية ← رأس بطاقة الميزانية
+await home();
+await page.getByRole('button', { name: /الميزانية الشهرية/ }).click();
+await shot('budget.png');
+
+// 7) البحث بالكلمة (ع4.1): الرئيسية ← مدخل البحث ← استعلام «احمد»
+// بلا همزة — يبرز التطبيع العربي المعلن في المواصفة §4.
+await home();
+await page.locator('.search-opener').click();
+await page.locator('.search-input').fill('احمد');
+await page.waitForTimeout(600);
+await shot('search.png');
+
+// 8) شاشة القفل (أخيراً): تفعيل القفل برقم ثم إعادة تحميل، ثم التعطيل
 await page.evaluate(async () => {
   const lock = await import('/src/services/appLockService.ts');
   await lock.setupAppLock('1234');

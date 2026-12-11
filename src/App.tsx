@@ -21,6 +21,8 @@ import { TransfersReportScreen } from './app/screens/TransfersReportScreen';
 import { DebtsReportScreen } from './app/screens/DebtsReportScreen';
 import { EventLogScreen } from './app/screens/EventLogScreen';
 import { WalletsOverviewScreen } from './app/screens/WalletsOverviewScreen';
+import { BudgetScreen } from './app/screens/BudgetScreen';
+import { SearchScreen } from './app/screens/SearchScreen';
 import { TransactionDialog } from './app/components/TransactionDialog';
 import { DebtDialog } from './app/components/DebtDialog';
 import { PlanDialog } from './app/components/PlanDialog';
@@ -39,10 +41,12 @@ type Screen =
   | { kind: 'main' }
   | { kind: 'settings' }
   | { kind: 'walletsOverview' }
+  | { kind: 'budget' }
+  | { kind: 'search' }
   | { kind: 'debts' }
-  | { kind: 'debtDetails'; debtId: number }
+  | { kind: 'debtDetails'; debtId: number; from?: 'debts' | 'search' }
   | { kind: 'plans' }
-  | { kind: 'planDetails'; planId: number }
+  | { kind: 'planDetails'; planId: number; from?: 'plans' | 'search' }
   | { kind: 'reports' }
   | { kind: 'report'; reportKind: ReportKind }
   | { kind: 'eventLog' };
@@ -50,15 +54,20 @@ type Screen =
 /**
  * الشاشة الأب لكل شاشة، مطابقة تماماً لدوال onBack المستعملة في العرض.
  * تُستعمل لزر الرجوع في أندرويد. `null` تعني أننا في الجذر (الشاشة الرئيسية).
+ * تفاصيل الخطة/الدين المفتوحة من البحث تعود إلى البحث لا إلى القائمة (2.11.0 §4.2).
  */
 function parentOf(screen: Screen): Screen | null {
   switch (screen.kind) {
     case 'main':
       return null;
     case 'debtDetails':
-      return { kind: 'debts' };
+      return screen.from === 'search'
+        ? { kind: 'search' }
+        : { kind: 'debts' };
     case 'planDetails':
-      return { kind: 'plans' };
+      return screen.from === 'search'
+        ? { kind: 'search' }
+        : { kind: 'plans' };
     case 'report':
       return { kind: 'reports' };
     default:
@@ -186,7 +195,25 @@ export function App() {
           onNavigate={handleNavigate}
           onOpenEventLog={() => setScreen({ kind: 'eventLog' })}
           onOpenWallets={() => setScreen({ kind: 'walletsOverview' })}
+          onOpenBudget={() => setScreen({ kind: 'budget' })}
+          onOpenSearch={() => setScreen({ kind: 'search' })}
           onOpenAdd={() => setTxOpen(true)}
+        />
+      );
+      break;
+    case 'budget':
+      content = <BudgetScreen onBack={goHome} />;
+      break;
+    case 'search':
+      content = (
+        <SearchScreen
+          onBack={goHome}
+          onOpenPlan={(planId) =>
+            setScreen({ kind: 'planDetails', planId, from: 'search' })
+          }
+          onOpenDebt={(debtId) =>
+            setScreen({ kind: 'debtDetails', debtId, from: 'search' })
+          }
         />
       );
       break;

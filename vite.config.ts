@@ -1,7 +1,29 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json';
+
+/*
+ * 2.11.0 (علّة موثقة في 04_changelog_2.11.0) — وضع التطوير فقط:
+ * Vite يحقن CSS بأنماط <style> مضمّنة، وCSP الصارمة (style-src 'self')
+ * تحجبها فتُلتقط لقطات الشاشة وفحوص الواجهة في التطوير بلا أي أنماط
+ * (كما حدث فعلاً للقطات 2.10.0). هذه الإضافة تخفف style-src في وضع
+ * التطوير وحده — بناء الإنتاج والAPK يبقيان CSP كاملة كما كتبها
+ * index.html دون أي تغيير (تحقق: dist/index.html يطابق المصدر).
+ */
+function devOnlyInlineStyles(): Plugin {
+  return {
+    name: 'dev-only-inline-styles',
+    apply: 'serve',
+    transformIndexHtml(html) {
+      return html.replace(
+        /(content=")([^"]*style-src\s)'self'([^"]*)(")/,
+        (_m, head: string, before: string, after: string, tail: string) =>
+          `${head}${before}'self' 'unsafe-inline'${after}${tail}`,
+      );
+    },
+  };
+};
 
 export default defineConfig({
   // إصدار التطبيق من package.json في مصدر واحد، متاح للشيفرة عبر __APP_VERSION__.
@@ -9,6 +31,7 @@ export default defineConfig({
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
   plugins: [
+    devOnlyInlineStyles(),
     react(),
     VitePWA({
       // التطبيق محلي بالكامل: نخزّن كل الأصول مسبقاً ليعمل بلا إنترنت.

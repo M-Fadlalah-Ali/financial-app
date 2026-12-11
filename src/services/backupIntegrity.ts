@@ -19,6 +19,11 @@ export interface BackupIntegrity {
  * تمثيل JSON قانوني مستقر: المفاتيح مرتبة أبجدياً في كل مستوى، والمصفوفات
  * بترتيبها. ضمان أن نفس المحتوى = نفس النص مهما اختلفت ترتيب المفاتيح
  * عند التخزين أو العرض.
+ *
+ * 2.11.0 §5 — الاستثناء الوحيد: مفتاح `budgets` بقيمة مصفوفة فارغة لا
+ * يدخل البصمة، لأن غيابه (الملفات ≤ 2.10.0) وقيمته الفارغة (التصدير
+ * الجديد بلا ميزانيات) محتوى واحد. أي قيمة غير فارغة تدخل كاملة —
+ * فيظل فحص السلامة يكشف كل تعديل حقيقي على البيانات.
  */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== 'object') {
@@ -30,7 +35,14 @@ export function canonicalJson(value: unknown): string {
   const obj = value as Record<string, unknown>;
   const keys = Object.keys(obj).sort();
   const body = keys
-    .filter((k) => obj[k] !== undefined)
+    .filter((k) => {
+      if (obj[k] === undefined) return false;
+      // باب التوافق الخلفي: budgets الفارغة = محتوى غائب عن البصمة.
+      if (k === 'budgets' && Array.isArray(obj[k]) && obj[k].length === 0) {
+        return false;
+      }
+      return true;
+    })
     .map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`)
     .join(',');
   return `{${body}}`;

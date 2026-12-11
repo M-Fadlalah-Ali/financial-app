@@ -130,6 +130,20 @@ export async function deleteCategory(id: number): Promise<void> {
       );
     }
 
+    // 2.11.0 §2 — حرس جديد: تصنيف له ميزانية لا يُحذف حتى لو لم
+    // تستعمله حركات، حتى لا يعلق مرجع الميزانية معلقاً.
+    const budgetCount = await db
+      .table('budgets')
+      .where('categoryId')
+      .equals(id)
+      .count();
+
+    if (budgetCount > 0) {
+      throw new ArchivedEntityError(
+        'Cannot delete category: it is used by events or budgets. Archive it instead.',
+      );
+    }
+
     await db.table('categories').delete(id);
   });
 }

@@ -520,3 +520,31 @@ export interface PlanPayment {
   // 03 §3.9
   updatedAt: number;
 }
+/*
+ * 2.11.0 §1 — الميزانية الشهرية (ع5.3).
+ * سقف واحد لكل (تصنيف، شهر) عبر الفهرس الفريد &[categoryId+month].
+ * المبلغ صحيح موحّد الدقة (toStoredAmount، scale = 4) مثل كل مبالغ
+ * النظام، وmonth بصيغة 'YYYY-MM' بصرامة.
+ */
+export interface Budget {
+  // 2.11.0 §1
+  id: number;
+
+  // 2.11.0 §1 — تصنيف نوعه EXPENSE أو BOTH وقت الإنشاء
+  categoryId: number;
+
+  // 2.11.0 §1 — 'YYYY-MM'
+  month: string;
+
+  // 2.11.0 §1 — عملة الميزانية؛ لا تحويل لاحق بين العملات
+  currencyId: number;
+
+  // 2.11.0 §1 — المبلغ المخزَّن (scale = STORAGE_DECIMAL_PLACES)
+  amount: number;
+
+  // 2.11.0 §1
+  createdAt: number;
+
+  // 2.11.0 §1
+  updatedAt: number;
+}

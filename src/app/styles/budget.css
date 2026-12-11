@@ -1,0 +1,222 @@
+/*
+ * تنسيقات الميزانية الشهرية (ع5.3 — 02_ui_spec_2.11.0) — بطاقة
+ * الرئيسية وشاشة الميزانية ونافذتها. كل الألوان من متغيرات الهوية
+ * (tokens.css) إلا الكهرماني البسيط لحالة 80%.
+ */
+
+/* ---------- بطاقة الرئيسية ---------- */
+
+.budget-card-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.budget-card-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.budget-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.budget-card-label {
+  color: var(--color-fg-muted);
+}
+
+.budget-card-over {
+  color: var(--color-expense);
+  font-weight: 600;
+}
+
+.budget-card-hint {
+  color: var(--color-fg-muted);
+  font-size: 13px;
+  padding: 4px 0 2px;
+}
+
+/* ---------- مدخل البحث على الرئيسية ---------- */
+
+.search-opener {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-fg-muted);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: start;
+  cursor: text;
+}
+
+/* ---------- شاشة الميزانية ---------- */
+
+.budget-month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.budget-month-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.budget-month-label {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.budget-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.budget-summary-chip {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.budget-summary-label {
+  color: var(--color-fg-muted);
+}
+
+.budget-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.budget-row {
+  border: 1px solid var(--color-fg);
+  border-radius: var(--radius-card);
+  padding: 12px;
+  background: var(--color-bg);
+  cursor: pointer;
+}
+
+.budget-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.budget-row-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.budget-row-percent {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.budget-row.budget-over .budget-row-percent,
+.budget-row.budget-over .budget-row-figures {
+  color: var(--color-expense);
+}
+
+/* شريط التقدم: SVG بعرض هندسي كسمة (لا كنمط مضمّن) — CSP الإنتاج
+   تحجب خصائص style الفردية، ومحرك اللقطات بلا واجهة يتجاهل
+   accent-color لـprogress. المسار والامتلاء مستطيلان يلوّنهما
+   صنفان CSS عاديان، والامتلاء يلتصق باليمين عبر x المحسوبة. */
+.budget-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+}
+
+.budget-bar-track {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+  stroke-width: 0.5;
+}
+
+.budget-bar-fill {
+  fill: var(--color-fg-muted);
+}
+
+.budget-bar-fill.budget-near {
+  fill: #b58a2f;
+}
+
+.budget-bar-fill.budget-over {
+  fill: var(--color-expense);
+}
+
+.budget-row-figures {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}
+
+.budget-other-currency {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+
+.budget-archived-tag {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--color-fg-muted);
+}
+
+.budget-empty-title {
+  font-weight: 600;
+  color: var(--color-fg) !important;
+  margin-bottom: 6px !important;
+}
+
+.budget-empty-desc {
+  margin-bottom: 12px !important;
+}
+
+.budget-add-btn {
+  width: 100%;
+  padding: 12px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-fg);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.budget-month-static {
+  display: block;
+  padding: 8px 0;
+  font-size: 14px;
+}

@@ -18,12 +18,15 @@ import {
   getBackupReminderState,
   type BackupReminderState,
 } from '../../services/backupReminderService';
+import { getMonthSummary } from '../../services/budgetService';
 import '../styles/main.css';
 
 interface Props {
   onNavigate?: (tab: BottomBarTab) => void;
   onOpenEventLog?: () => void;
   onOpenWallets?: () => void;
+  onOpenBudget?: () => void;
+  onOpenSearch?: () => void;
   onOpenAdd?: () => void;
 }
 
@@ -47,6 +50,14 @@ function todayISO(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** 'YYYY-MM' للشهر الحالي — بطاقة الميزانية على الرئيسية. */
+function currentMonthISO(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
 }
 
 function signedAmount(
@@ -105,6 +116,8 @@ export function MainScreen({
   onNavigate,
   onOpenEventLog,
   onOpenWallets,
+  onOpenBudget,
+  onOpenSearch,
   onOpenAdd,
 }: Props) {
   const data = useWalletsOverview();
@@ -147,6 +160,14 @@ export function MainScreen({
     events.sort((a, b) => b.createdAt - a.createdAt);
     return events.slice(0, 5);
   }, []);
+
+  // بطاقة الميزانية (ع5.3 — 02_ui_spec_2.11.0 §1.1): ملخص الشهر الحالي
+  // لكل عملة فيها ميزانيات. الشهر يُحسب داخل الاستعلام كي يتبع أي إعادة
+  // تشغيل للاستعلام كما يفعل todayISO أعلاه.
+  const budgetSummary = useLiveQuery(
+    () => getMonthSummary(currentMonthISO()),
+    [],
+  );
 
   const walletById = useMemo(() => {
     const m = new Map<number, Wallet>();
@@ -257,6 +278,84 @@ export function MainScreen({
                 </div>
               )}
             </>
+          )}
+        </div>
+
+        {/* مدخل البحث (ع4.1 — 02_ui_spec_2.11.0 §1.2): زر يشبه حقل
+            بحث يفتح شاشة البحث حيث يتركّز الإدخال. */}
+        <button
+          type="button"
+          className="search-opener"
+          onClick={onOpenSearch}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <line x1="21" y1="21" x2="16.5" y2="16.5" />
+          </svg>
+          <span>{t('search.opener')}</span>
+        </button>
+
+        {/* بطاقة الميزانية (ع5.3 — 02_ui_spec_2.11.0 §1.1): بين المحافظ
+            وحركات اليوم، رأسها يفتح شاشة الميزانية وجسمها ملخص الشهر. */}
+        <div className="main-card">
+          <button
+            type="button"
+            className="main-card-header"
+            onClick={onOpenBudget}
+          >
+            <span className="main-card-title">{t('budget.title')}</span>
+            <span className="main-card-arrow">←</span>
+          </button>
+          {budgetSummary !== undefined && budgetSummary.length > 0 ? (
+            <div className="budget-card-rows">
+              {budgetSummary.map((row) => (
+                <div key={row.currencyId} className="budget-card-pair">
+                  <div className="budget-card-row">
+                    <span className="budget-card-label">
+                      {t('budget.card.limits')}
+                    </span>
+                    <span>
+                      {row.currency
+                        ? formatAmountWithSymbol(
+                            row.totalBudget,
+                            row.currency,
+                          )
+                        : '—'}
+                    </span>
+                  </div>
+                  <div className="budget-card-row">
+                    <span className="budget-card-label">
+                      {t('budget.card.spent')}
+                    </span>
+                    <span
+                      className={
+                        row.totalSpent > row.totalBudget
+                          ? 'budget-card-over'
+                          : ''
+                      }
+                    >
+                      {row.currency
+                        ? formatAmountWithSymbol(
+                            row.totalSpent,
+                            row.currency,
+                          )
+                        : '—'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="budget-card-hint">{t('budget.card.hint')}</div>
           )}
         </div>
 
