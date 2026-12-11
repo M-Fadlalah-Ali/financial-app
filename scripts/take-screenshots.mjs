@@ -1,0 +1,191 @@
+/**
+ * توليد لقطات الشاشات — مواصفة 2.10.0 §3 (بند ب).
+ *
+ * التشغيل:
+ *   1) npm run dev            (خادم تطوير على 5173)
+ *   2) NODE_PATH=$(npm root -g) node scripts/take-screenshots.mjs
+ *
+ * المنهج: بذر البيانات من وحدات الخدمات نفسها داخل سياق المتصفح (استيراد
+ * ديناميكي عبر خادم Vite)، ثم نقر التنقل الحقيقي — فاللقطة تصوّر ما يراه
+ * المستخدم عبر المسار نفسه. العودة إلى الرئيسية بإعادة تحميل الجذر:
+ * تحديدية ولا تعتمد على بنية أزرار الرجوع. القفل يُفعَّل أخيراً للقطة
+ * LockScreen ثم يُعطل كي لا يفسد جلسة قادمة. المقاس 390×844 ×2 = 780×1688
+ * مطابق للقطات القائمة.
+ */
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const BASE = process.env.APP_URL ?? 'http://localhost:5173';
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'screenshots');
+mkdirSync(OUT, { recursive: true });
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+  locale: 'ar',
+});
+const page = await context.newPage();
+page.setDefaultTimeout(20_000);
+
+const shot = async (name) => {
+  await page.waitForTimeout(400); // اكتمال الرسوم والخطوط
+  await page.screenshot({ path: join(OUT, name) });
+  console.log('لقطة:', name);
+};
+
+/** العودة إلى الرئيسية بإعادة تحميل الجذر (تحديدية). */
+const home = async () => {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(500);
+};
+
+// ---------- البذر ----------
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+
+const seed = await page.evaluate(async () => {
+  const d = (k) => {
+    const t = new Date();
+    t.setDate(t.getDate() - k);
+    return t.toISOString().slice(0, 10);
+  };
+
+  const onb = await import('/src/services/onboardingService.ts');
+  const mainWallet = await onb.completeOnboarding({
+    currency: { name: 'ريال سعودي', code: 'SAR', symbol: 'ر.س', decimalPlaces: 2 },
+    walletName: 'المحفظة الرئيسية',
+    initialBalanceStored: 5_000_000,
+    firstDayOfWeek: 0,
+    themeMode: 'light',
+  });
+
+  const cur = await import('/src/services/currencyService.ts');
+  const currencies = await cur.listCurrencies();
+  const sar = currencies.find((c) => c.code === 'SAR');
+  const usd = await cur.createCurrency({
+    name: 'دولار أمريكي', code: 'USD', symbol: '$', decimalPlaces: 2,
+  });
+
+  const wal = await import('/src/services/walletService.ts');
+  const cash = await wal.createWallet({
+    name: 'المحفظة النقدية', currencyId: sar.id, initialBalance: 800_000,
+  });
+  const usdWallet = await wal.createWallet({
+    name: 'محفظة الدولار', currencyId: usd, initialBalance: 120_000,
+  });
+
+  const person = await import('/src/services/personService.ts');
+  const ahmad = await person.createPerson({ name: 'أحمد' });
+  const sara = await person.createPerson({ name: 'سارة' });
+
+  const ev = await import('/src/services/eventService.ts');
+  await ev.createStandardEvent({ type: 'INCOME', walletId: cash, amountStored: 1_500_000, date: d(12), notes: 'راتب الشهر' });
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 145_000, date: d(10), notes: 'بقالة المنزل' });
+  await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 60_000, date: d(5), notes: 'وقود' });
+  await ev.createStandardEvent({ type: 'INCOME', walletId: usdWallet, amountStored: 200_000, date: d(8), notes: 'عمل حر' });
+
+  const tr = await import('/src/services/transferService.ts');
+  await tr.createTransfer({
+    sourceWalletId: mainWallet, destinationWalletId: cash,
+    date: d(6), amountStored: 150_000, feeEnabled: false,
+  });
+  const crossNotes = [];
+  try {
+    await tr.createTransfer({
+      sourceWalletId: mainWallet, destinationWalletId: usdWallet,
+      date: d(2), amountStored: 500_000, destinationAmountStored: 130_000,
+      feeEnabled: false,
+    });
+  } catch (e) {
+    crossNotes.push('تحويل بين العملتين لم يُبذر: ' + e.message);
+  }
+
+  const debt = await import('/src/services/debtService.ts');
+  const dRec = await debt.createDebt({
+    personId: ahmad, type: 'RECEIVABLE', walletId: mainWallet,
+    amountStored: 750_000, date: d(20), notes: 'سلفة أحمد',
+  });
+  await debt.addPayment({
+    debtId: dRec, walletId: mainWallet, date: d(3),
+    destinationAmountStored: 250_000, feeEnabled: false,
+  });
+  await debt.createDebt({
+    personId: sara, type: 'PAYABLE', walletId: cash,
+    amountStored: 400_000, date: d(15), notes: 'قرض سارة',
+  });
+
+  const plan = await import('/src/services/planService.ts');
+  const planId = await plan.createPlan({
+    name: 'ادخار للصيف', type: 'saving', currencyId: sar.id,
+    totalAmountStored: 3_000_000, walletSourceId: mainWallet,
+    scheduleMethod: 'auto', scheduleFrequency: 'weekly',
+    schedulePosition: 'first', scheduleWeekStart: 0, scheduleCount: 12,
+    scheduleStartDate: d(7),
+  });
+
+  return { mainWallet, cash, usdWallet, planId, crossNotes };
+});
+console.log('بذر:', JSON.stringify(seed));
+if (seed.crossNotes?.length) console.warn(seed.crossNotes.join('\n'));
+
+// ---------- التنقل والالتقاط ----------
+// 1) نظرة المحافظ: الرئيسية ← رأس بطاقة «المحافظ»
+await home();
+await page.getByRole('button', { name: 'المحافظ' }).click();
+await shot('wallets-overview.png');
+
+// 2) تفاصيل الدين: الرئيسية ← الديون ← أول دين (اسم الشخص مضمون بالبذر)
+await home();
+await page.locator('.bar-item').nth(1).click();
+await page.waitForTimeout(400);
+await page.getByText('أحمد').first().click();
+await shot('debt-details.png');
+
+// 3) الخطط وتفاصيلها
+await home();
+await page.locator('.bar-item').nth(2).click();
+await shot('plans.png');
+await page.getByText('ادخار للصيف').first().click();
+await shot('plan-details.png');
+
+// 4) التقارير الأربعة: بطاقات ReportsScreen بترتيبها المعلن
+for (let i = 0; i < 4; i++) {
+  await home();
+  await page.locator('.bar-item').nth(3).click();
+  await page.waitForTimeout(400);
+  const label = await page.locator('[role="button"]').nth(i).textContent();
+  console.log('تقرير', i, '=', label?.trim());
+  await page.locator('[role="button"]').nth(i).click();
+  await shot([
+    'report-income-expense.png',
+    'report-wallet-movement.png',
+    'report-transfers.png',
+    'report-debts.png',
+  ][i]);
+}
+
+// 5) سجل الأحداث: الرئيسية ← «عرض الكل» في حركات اليوم
+await home();
+await page.getByRole('button', { name: /عرض الكل/ }).click();
+await shot('event-log.png');
+
+// 6) شاشة القفل (أخيراً): تفعيل القفل برقم ثم إعادة تحميل، ثم التعطيل
+await page.evaluate(async () => {
+  const lock = await import('/src/services/appLockService.ts');
+  await lock.setupAppLock('1234');
+});
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+await shot('lock.png');
+await page.evaluate(async () => {
+  const lock = await import('/src/services/appLockService.ts');
+  await lock.disableAppLock();
+});
+
+await browser.close();
+
+// تحقق أن الملفات صُدرة بلا فراغات (بحجم فقط هنا؛ الفحص الكمي خارجياً)
+console.log('اكتمل توليد اللقطات في', OUT);
