@@ -13,83 +13,128 @@ export interface CurrencyTotal {
   total: number;
 }
 
+/**
+ * عملة واحدة ومحافظها المعروضة وإجماليها — بنية قسم واحد في
+ * نظرة المحافظ (2.12.0 §2).
+ */
+export interface WalletsGroup {
+  currency: Currency;
+  wallets: WalletWithBalance[];
+  /** مجموع أرصدة محافظ المجموعة (وحدات ×10^4). */
+  total: number;
+}
+
 export interface WalletsOverview {
   wallets: WalletWithBalance[];
   totals: CurrencyTotal[];
   hasActiveCurrency: boolean;
+  /** أقسام العملة بترتيب أول ظهور — عرض شاشة نظرة المحافظ. */
+  groups: WalletsGroup[];
 }
 
 export function useWalletsOverview(): WalletsOverview | undefined {
-  return useLiveQuery(async () => {
-    const [wallets, currencies] = await Promise.all([
-      db.table('wallets').toArray(),
-      db.table('currencies').toArray(),
+  return useLiveQuery(() => computeWalletsOverview(), []);
+}
+
+/**
+ * جسم استعلام نظرة المحافظ، مفصول عن useLiveQuery كي يُختبر
+ * بالخدمات الحقيقية خارج React (2.12.0 §5).
+ */
+export async function computeWalletsOverview(): Promise<WalletsOverview> {
+  const [wallets, currencies] = await Promise.all([
+    db.table('wallets').toArray(),
+    db.table('currencies').toArray(),
+  ]);
+
+  const activeCurrencies = currencies.filter((c) => !c.isArchived);
+  const hasActiveCurrency = activeCurrencies.length > 0;
+
+  const activeWallets = wallets
+    .filter((w) => !w.isArchived)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const balanceById = new Map<number, number>();
+  for (const w of activeWallets) balanceById.set(w.id, 0);
+
+  // Load events per wallet using indexes.
+  for (const w of activeWallets) {
+    const [asSource, asDest] = await Promise.all([
+      db
+        .table('financialEvents')
+        .where('sourceWalletId')
+        .equals(w.id)
+        .toArray(),
+      db
+        .table('financialEvents')
+        .where('destinationWalletId')
+        .equals(w.id)
+        .toArray(),
     ]);
 
-    const activeCurrencies = currencies.filter((c) => !c.isArchived);
-    const hasActiveCurrency = activeCurrencies.length > 0;
-
-    const activeWallets = wallets
-      .filter((w) => !w.isArchived)
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-
-    const balanceById = new Map<number, number>();
-    for (const w of activeWallets) balanceById.set(w.id, 0);
-
-    // Load events per wallet using indexes.
-    for (const w of activeWallets) {
-      const [asSource, asDest] = await Promise.all([
-        db
-          .table('financialEvents')
-          .where('sourceWalletId')
-          .equals(w.id)
-          .toArray(),
-        db
-          .table('financialEvents')
-          .where('destinationWalletId')
-          .equals(w.id)
-          .toArray(),
-      ]);
-
-      // Avoid double-counting when source == destination (should not happen,
-      // but be defensive).
-      const events = [...asSource];
-      for (const e of asDest) {
-        if (e.sourceWalletId !== e.destinationWalletId) events.push(e);
-      }
-
-      let balance = 0;
-      for (const event of events) {
-        balance += getEventEffectOnWallet(event, w.id);
-      }
-      balanceById.set(w.id, balance);
+    // Avoid double-counting when source == destination (should not happen,
+    // but be defensive).
+    const events = [...asSource];
+    for (const e of asDest) {
+      if (e.sourceWalletId !== e.destinationWalletId) events.push(e);
     }
 
-    const walletsWithBalance: WalletWithBalance[] = activeWallets.map(
-      (w) => ({ wallet: w, balance: balanceById.get(w.id) ?? 0 }),
+    let balance = 0;
+    for (const event of events) {
+      balance += getEventEffectOnWallet(event, w.id);
+    }
+    balanceById.set(w.id, balance);
+  }
+
+  const walletsWithBalance: WalletWithBalance[] = activeWallets.map((w) => ({
+    wallet: w,
+    balance: balanceById.get(w.id) ?? 0,
+  }));
+
+  const totalByCurrency = new Map<number, number>();
+  for (const w of activeWallets) {
+    const bal = balanceById.get(w.id) ?? 0;
+    totalByCurrency.set(
+      w.currencyId,
+      (totalByCurrency.get(w.currencyId) ?? 0) + bal,
     );
+  }
 
-    const totalByCurrency = new Map<number, number>();
-    for (const w of activeWallets) {
-      const bal = balanceById.get(w.id) ?? 0;
-      totalByCurrency.set(
-        w.currencyId,
-        (totalByCurrency.get(w.currencyId) ?? 0) + bal,
-      );
+  const currencyById = new Map<number, Currency>();
+  for (const c of currencies) currencyById.set(c.id, c);
+
+  const totals: CurrencyTotal[] = [];
+  for (const [curId, total] of totalByCurrency) {
+    const currency = currencyById.get(curId);
+    if (!currency) continue;
+    if (currency.isArchived) continue;
+    totals.push({ currency, total });
+  }
+  totals.sort((a, b) => a.currency.sortOrder - b.currency.sortOrder);
+
+  // أقسام العملة (2.12.0 §2): تجميع بخريطة إدراج على المحافظ
+  // بترتيبها المرتب — يضمن ترتيب الأقسام حسب أول ظهور للعملة
+  // وترتيب المحافظ داخل القسم بترتيبها النسبي، بلا فرز إضافي.
+  // العملة المؤرشفة/المفقودة تُستبعد كما تُستبعد من totals.
+  const groups: WalletsGroup[] = [];
+  const groupByCurrency = new Map<number, WalletsGroup>();
+  for (const wb of walletsWithBalance) {
+    const currency = currencyById.get(wb.wallet.currencyId);
+    if (!currency || currency.isArchived) continue;
+
+    let group = groupByCurrency.get(currency.id);
+    if (!group) {
+      group = { currency, wallets: [], total: 0 };
+      groupByCurrency.set(currency.id, group);
+      groups.push(group);
     }
+    group.wallets.push(wb);
+    group.total += wb.balance;
+  }
 
-    const currencyById = new Map<number, Currency>();
-    for (const c of currencies) currencyById.set(c.id, c);
-
-    const totals: CurrencyTotal[] = [];
-    for (const [curId, total] of totalByCurrency) {
-      const currency = currencyById.get(curId);
-      if (!currency) continue;
-      if (currency.isArchived) continue;
-      totals.push({ currency, total });
-    }
-    totals.sort((a, b) => a.currency.sortOrder - b.currency.sortOrder);
-
-    return { wallets: walletsWithBalance, totals, hasActiveCurrency };
-  }, []);
+  return {
+    wallets: walletsWithBalance,
+    totals,
+    hasActiveCurrency,
+    groups,
+  };
 }

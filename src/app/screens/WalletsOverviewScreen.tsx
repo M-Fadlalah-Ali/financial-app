@@ -1,7 +1,6 @@
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
-import type { Currency } from '../../db/types';
 import '../styles/main.css';
 
 interface Props {
@@ -20,10 +19,7 @@ export function WalletsOverviewScreen({ onBack }: Props) {
     );
   }
 
-  const { wallets, totals, hasActiveCurrency } = data;
-
-  const currencyById = new Map<number, Currency>();
-  for (const t of totals) currencyById.set(t.currency.id, t.currency);
+  const { groups, hasActiveCurrency, wallets } = data;
 
   return (
     <div className="main-screen">
@@ -40,32 +36,27 @@ export function WalletsOverviewScreen({ onBack }: Props) {
           </div>
         ) : (
           <>
-            {wallets.map(({ wallet, balance }) => {
-              const currency = currencyById.get(wallet.currencyId);
-              return (
-                <div key={wallet.id} className="main-wallet-row">
-                  <span className="main-wallet-name">{wallet.name}</span>
-                  <span className="main-wallet-balance">
-                    {currency
-                      ? formatAmountWithSymbol(balance, currency)
-                      : String(balance)}
+            {groups.map((group) => (
+              <div key={group.currency.id} className="wo-section">
+                <div className="wo-head">
+                  <span className="wo-head-name">{group.currency.name}</span>
+                  <span className="wo-head-total">
+                    {formatAmountWithSymbol(group.total, group.currency)}
                   </span>
                 </div>
-              );
-            })}
 
-            {totals.length > 0 && (
-              <div className="main-totals">
-                {totals.map(({ currency, total }) => (
-                  <div key={currency.id} className="main-totals-row">
-                    <span className="main-totals-label">
-                      مجموع {currency.name}
-                    </span>
-                    <span>{formatAmountWithSymbol(total, currency)}</span>
-                  </div>
-                ))}
+                <div className="wo-wallets">
+                  {group.wallets.map(({ wallet, balance }) => (
+                    <div key={wallet.id} className="main-wallet-row">
+                      <span className="main-wallet-name">{wallet.name}</span>
+                      <span className="main-wallet-balance">
+                        {formatAmountWithSymbol(balance, group.currency)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
+            ))}
           </>
         )}
       </div>

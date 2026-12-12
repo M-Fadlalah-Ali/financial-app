@@ -231,6 +231,38 @@
 
 /* ---------- Used by WalletsOverviewScreen ---------- */
 
+/* نظرة المحافظ المجمّعة (2.12.0 §5): قسم عملة واحد = صف بارز ثم
+   محافظها تحته. كل البصريات فئات — لا خصائص style فردية (CSP). */
+.wo-section + .wo-section {
+  margin-top: 20px;
+}
+
+.wo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--color-button-bg);
+  border-radius: var(--radius-control, 6px);
+}
+
+.wo-head-name {
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold, 600);
+}
+
+.wo-head-total {
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold, 600);
+  text-align: left;
+}
+
+.wo-wallets {
+  margin-top: 2px;
+  padding: 0 12px;
+}
+
 .empty-state {
   padding: 24px 16px;
   text-align: center;
