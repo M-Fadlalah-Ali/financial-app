@@ -1153,6 +1153,23 @@ export const STRINGS: Record<string, Entry> = {
   'tags.delete': { ar: 'حذف الوسم', en: 'Delete tag' },
   'tags.manageTitle': { ar: 'إدارة الوسوم', en: 'Manage tags' },
 
+  /* تذكير الديون والإشعارات (2.21.0) */
+  'debtReminder.title': { ar: 'تذكير دين', en: 'Debt reminder' },
+  'debtReminder.dueToday': { ar: 'يستحق اليوم', en: 'due today' },
+  'debtReminder.dueIn': { ar: 'يستحق بعد {n} يوم', en: 'due in {n} day(s)' },
+  'reminders.title': { ar: 'تذكير الديون والإشعارات', en: 'Debt reminders & notifications' },
+  'reminders.toggle.title': { ar: 'تذكير الديون', en: 'Debt reminders' },
+  'reminders.toggle.hint': { ar: 'تذكير بالديون التي تقترب تواريخ استحقاقها عبر إشعار النظام — لا يصل أي إشعار قبل منح الإذن.', en: 'Reminders for debts approaching their due dates via system notifications — nothing is sent before permission is granted.' },
+  'reminders.days': { ar: 'نافذة التذكير', en: 'Reminder window' },
+  'reminders.days.1': { ar: 'قبل يوم واحد', en: '1 day before' },
+  'reminders.days.3': { ar: 'قبل 3 أيام', en: '3 days before' },
+  'reminders.days.7': { ar: 'قبل 7 أيام', en: '7 days before' },
+  'reminders.permission': { ar: 'إذن الإشعارات', en: 'Notification permission' },
+  'reminders.perm.granted': { ar: 'الإذن ممنوح — الإشعارات تعمل', en: 'Permission granted — notifications are active' },
+  'reminders.perm.denied': { ar: 'رُفض الإذن — فعّله من إعدادات النظام ثم أعد المحاولة', en: 'Permission denied — enable it in system settings and retry' },
+  'reminders.perm.default': { ar: 'لم يُطلب بعد', en: 'Not requested yet' },
+  'reminders.request': { ar: 'طلب الإذن', en: 'Request permission' },
+
 };
 
 /**
@@ -1395,6 +1412,7 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'الوسم مؤرشف — فعّله أو اختر غيره.': { ar: 'الوسم مؤرشف — فعّله أو اختر غيره.', en: 'The tag is archived — activate it or pick another.' },
   'الحركة غير موجودة.': { ar: 'الحركة غير موجودة.', en: 'Transaction not found.' },
   'Backup data.tags must be an array.': { ar: 'قائمة الوسوم في النسخة الاحتياطية يجب أن تكون مصفوفة.', en: 'Backup data.tags must be an array.' },
+  'نافذة التذكير يجب أن تكون 1 أو 3 أو 7 أيام.': { ar: 'نافذة التذكير يجب أن تكون 1 أو 3 أو 7 أيام.', en: 'The reminder window must be 1, 3 or 7 days.' },
 };
 
 /** يحل رسالة الخدمة إلى لغة العرض الحالية — يُستدعى في مواقع عرض الأخطاء. */

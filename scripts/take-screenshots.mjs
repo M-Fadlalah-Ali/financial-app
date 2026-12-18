@@ -352,6 +352,22 @@ await shot('search.png');
 // المميّز بتغطية الإنجليزية الجزئية — أول بند في الشريط السفلي.
 await home();
 await page.locator('.bar-item').nth(0).click();
+await page.waitForTimeout(700);
+// أقسام الوسوم وتذكير الديون بعد قفل التطبيق — أسفل الشاشة الأولى؛
+// تمرير الصفحة حتى تقع المنطقة في الإطار (فحص عيني من 2.21.0).
+const scrolled = await page.evaluate(() => {
+  const labels = Array.from(
+    document.querySelectorAll('.settings-field-label'),
+  );
+  const target = labels.find((el) =>
+    el.textContent?.includes('تذكير الديون'),
+  );
+  if (!target) return false;
+  target.scrollIntoView({ block: 'center' });
+  return true;
+});
+console.log('هدف التمرير موجود:', scrolled);
+await page.waitForTimeout(400);
 await shot('settings.png');
 
 // 8) شاشة القفل (أخيراً): تفعيل القفل برقم ثم إعادة تحميل، ثم التعطيل

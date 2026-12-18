@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
+import {
+  setDebtReminderDays,
+  setDebtRemindersEnabled,
+  getDebtReminderDays,
+  isDebtRemindersEnabled,
+} from '../../services/settingsService';
+import {
+  createEnvironmentChannel,
+} from '../../services/reminderChannel';
 import { setTagsEnabled } from '../../services/settingsService';
 import {
   createTag,
@@ -240,6 +249,11 @@ function GeneralTab() {
     }
     return { tags, counts };
   }, []);
+  const [remindersOn, setRemindersOn] = useState(true);
+  const [reminderDays, setReminderDaysState] = useState(3);
+  const [permState, setPermState] = useState<'granted' | 'denied' | 'default'>('default');
+  const [permBusy, setPermBusy] = useState(false);
+
   const tagsAll = tagsLive?.tags ?? [];
   const tagCounts = tagsLive?.counts ?? new Map<number, number>();
   const activeTagsList = tagsAll.filter((tg) => !tg.isArchived);
@@ -278,6 +292,24 @@ function GeneralTab() {
         .toArray() as Promise<Category[]>,
     [],
   );
+
+  useEffect(() => {
+    let alive = true;
+    void isDebtRemindersEnabled().then((on) => {
+      if (alive) setRemindersOn(on);
+    });
+    void getDebtReminderDays().then((d) => {
+      if (alive) setReminderDaysState(d);
+    });
+    void createEnvironmentChannel().then((ch) =>
+      ch.checkPermission().then((st) => {
+        if (alive) setPermState(st);
+      }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -955,6 +987,82 @@ function GeneralTab() {
               ))}
             </>
           )}
+        </>
+      )}
+
+      {/* 2.21.0 §9.3 — تذكير الديون والإشعارات */}
+      <div className="settings-field-toggle">
+        <div>
+          <div className="settings-field-label">
+            {t('reminders.toggle.title')}
+          </div>
+          <div className="settings-field-hint">
+            {t('reminders.toggle.hint')}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={remindersOn}
+          onChange={(e) => {
+            const on = e.target.checked;
+            setRemindersOn(on);
+            void setDebtRemindersEnabled(on);
+          }}
+        />
+      </div>
+
+      {remindersOn && (
+        <>
+          <div className="settings-field">
+            <div className="settings-field-label">
+              {t('reminders.days')}
+            </div>
+            <select
+              id="gen-reminder-days"
+              value={String(reminderDays)}
+              onChange={(e) => {
+                const d = Number(e.target.value);
+                setReminderDaysState(d);
+                void setDebtReminderDays(d);
+              }}
+            >
+              <option value="1">{t('reminders.days.1')}</option>
+              <option value="3">{t('reminders.days.3')}</option>
+              <option value="7">{t('reminders.days.7')}</option>
+            </select>
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-field-label">
+              {t('reminders.permission')}
+            </div>
+            <div className="settings-field-hint">
+              {permState === 'granted'
+                ? t('reminders.perm.granted')
+                : permState === 'denied'
+                  ? t('reminders.perm.denied')
+                  : t('reminders.perm.default')}
+            </div>
+            {permState !== 'granted' && (
+              <button
+                type="button"
+                className="notif-link"
+                disabled={permBusy}
+                onClick={async () => {
+                  setPermBusy(true);
+                  try {
+                    const ch = await createEnvironmentChannel();
+                    const st = await ch.requestPermission();
+                    setPermState(st);
+                  } finally {
+                    setPermBusy(false);
+                  }
+                }}
+              >
+                {t('reminders.request')}
+              </button>
+            )}
+          </div>
         </>
       )}
 

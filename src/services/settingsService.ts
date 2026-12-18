@@ -21,6 +21,10 @@ export const SETTINGS_KEYS = {
   // 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك): إيقافه عرضي فقط
   // ولا يمس بيانات الوسوم إطلاقاً.
   TAGS_ENABLED: 'tags_enabled',
+
+  // 2.21.0 §9.3 — تذكير الديون: تفعيل القناة النظامية ونافذة الأيام.
+  DEBT_REMINDERS_ENABLED: 'debt_reminders_enabled',
+  DEBT_REMINDER_DAYS: 'debt_reminder_days',
 } as const;
 
 export type SettingKey =
@@ -278,4 +282,44 @@ export async function isTagsEnabled(): Promise<boolean> {
 /** يثبت حالة المفتاح — الإيقاف عرضي بلا مساس صفوف tags إطلاقاً. */
 export async function setTagsEnabled(enabled: boolean): Promise<void> {
   await writeRaw(SETTINGS_KEYS.TAGS_ENABLED, enabled ? '1' : '0');
+}
+
+/* ---- debt reminders — 2.21.0 §9.3 ---- */
+
+/**
+ * تذكير الديون مفعّل افتراضياً: غياب المفتاح يعني مفعّلاً بنمط
+ * الوسوم نفسه — و'0' وحدها تعني الإيقاف.
+ */
+export async function isDebtRemindersEnabled(): Promise<boolean> {
+  const raw = await readRaw(SETTINGS_KEYS.DEBT_REMINDERS_ENABLED);
+  return raw !== '0';
+}
+
+/** يثبت حالة مفتاح التذكير — الإيقاف يمنع الجدولة كلياً في الفحص اليومي. */
+export async function setDebtRemindersEnabled(enabled: boolean): Promise<void> {
+  await writeRaw(
+    SETTINGS_KEYS.DEBT_REMINDERS_ENABLED,
+    enabled ? '1' : '0',
+  );
+}
+
+/** نافذة الأيام الثلاثية المعتمدة قبل الاستحقاق. */
+const DEBT_REMINDER_DAYS_SET = [1, 3, 7] as const;
+
+/**
+ * نافذة التذكير بالأيام — الغياب يعني 3 (الافتراضي)، وقيمة قديمة
+ * تالفة غير معروفة تُطبَّع إلى 3 عند القراءة (أمان خلفي بعقد ع12).
+ */
+export async function getDebtReminderDays(): Promise<number> {
+  const raw = await readRaw(SETTINGS_KEYS.DEBT_REMINDER_DAYS);
+  const n = raw === undefined || raw === null ? NaN : Number(raw);
+  return (DEBT_REMINDER_DAYS_SET as readonly number[]).includes(n) ? n : 3;
+}
+
+/** يقبل الثلاثية فقط — ما عداه رفض صريح. */
+export async function setDebtReminderDays(days: number): Promise<void> {
+  if (!(DEBT_REMINDER_DAYS_SET as readonly number[]).includes(days)) {
+    throw new ValidationError('نافذة التذكير يجب أن تكون 1 أو 3 أو 7 أيام.');
+  }
+  await writeRaw(SETTINGS_KEYS.DEBT_REMINDER_DAYS, String(days));
 }

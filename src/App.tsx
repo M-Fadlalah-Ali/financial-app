@@ -35,6 +35,8 @@ import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { LockScreen } from './app/screens/LockScreen';
 import { isOnboardingDone } from './services/onboardingService';
 import { isAppLockEnabled } from './services/appLockService';
+import { todayISO } from './app/utils/date';
+import { bootstrapDebtReminders } from './services/debtReminderService';
 import type { BottomBarTab } from './app/components/BottomBar';
 import { exitApp, useBackFallback } from './app/native/backButton';
 import './app/styles/native.css';
@@ -121,6 +123,12 @@ export function App() {
     return () => {
       alive = false;
     };
+  }, []);
+
+  // 2.21.0 §9.4 — فحص تذكير الديون اليومي عند الإقلاع: نهاضي صامت
+  // بلا إسقاط، والفحص عديم الازدواج بترخيصه اليومي الداخلي.
+  useEffect(() => {
+    void bootstrapDebtReminders(todayISO());
   }, []);
 
   // ملاحظة 2.18.0: التمويل الآلي للقواعد المتكررة عند الإقلاع أُزيل
