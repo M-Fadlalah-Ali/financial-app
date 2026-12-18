@@ -627,15 +627,9 @@ describe('updateStandardEvent — ج7 (01 §559, §927)', () => {
       totalAmountStored: 100_000,
       walletSourceId: f.walletA,
       scheduleMethod: 'manual',
-    });
-    await db.table('planPayments').add({
-      planId,
-      financialEventId: undefined,
-      expectedDate: DATE,
-      expectedAmount: 100_000,
-      isDeferred: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      initialPayments: [
+        { expectedDate: DATE, expectedAmountStored: 100_000 },
+      ],
     });
     const payments = await listPlanPayments(planId);
     const eventId = await executePlanPayment({
@@ -661,15 +655,9 @@ describe('updateStandardEvent — ج7 (01 §559, §927)', () => {
       totalAmountStored: 100_000,
       walletSourceId: f.walletA,
       scheduleMethod: 'manual',
-    });
-    await db.table('planPayments').add({
-      planId,
-      financialEventId: undefined,
-      expectedDate: DATE,
-      expectedAmount: 100_000,
-      isDeferred: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      initialPayments: [
+        { expectedDate: DATE, expectedAmountStored: 100_000 },
+      ],
     });
     const payments = await listPlanPayments(planId);
     const eventId = await executePlanPayment({

@@ -76,21 +76,17 @@ describe('createPlan — 01 §9.4', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('creates a manual plan without payments', async () => {
+  it('rejects a manual plan without payments (2.14.0 §3.2)', async () => {
     const f = await setupFixture();
-    const id = await createPlan({
-      name: 'Test',
-      type: 'installment',
-      currencyId: f.usdId,
-      totalAmountStored: 1_000_000,
-      scheduleMethod: 'manual',
-    });
-    const plan = await getPlan(id);
-    expect(plan?.name).toBe('Test');
-    expect(plan?.status).toBe('active');
-    expect(plan?.scheduleMethod).toBe('manual');
-    const payments = await listPlanPayments(id);
-    expect(payments).toHaveLength(0);
+    await expect(
+      createPlan({
+        name: 'Test',
+        type: 'installment',
+        currencyId: f.usdId,
+        totalAmountStored: 1_000_000,
+        scheduleMethod: 'manual',
+      }),
+    ).rejects.toThrow('الخطة اليدوية تحتاج دفعة واحدة على الأقل.');
   });
 
   it('creates an auto plan and generates payments', async () => {
@@ -192,6 +188,9 @@ describe('updatePlan — 01 §9.8', () => {
       currencyId: f.usdId,
       totalAmountStored: 1_000_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 1_000_000 },
+      ],
     });
     await updatePlan(id, { name: 'New', notes: 'updated' });
     const plan = await getPlan(id);
@@ -228,7 +227,20 @@ describe('updatePlan — 01 §9.8', () => {
       type: 'installment',
       currencyId: f.usdId,
       totalAmountStored: 300_000,
+      walletSourceId: f.walletA,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 300_000 },
+      ],
+    });
+    const payments = await listPlanPayments(id);
+    await executePlanPayment({
+      planPaymentId: payments[0].id,
+      walletId: f.walletA,
+      date: '2026-10-07',
+      direction: 'pay',
+      accountingNature: 'expense',
+      categoryId: f.categoryId,
     });
     await expect(
       updatePlan(id, { totalAmountStored: 500_000 }),
@@ -243,6 +255,9 @@ describe('updatePlan — 01 §9.8', () => {
       currencyId: f.usdId,
       totalAmountStored: 300_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 300_000 },
+      ],
     });
     await archivePlan(id);
     await updatePlan(id, {
@@ -332,6 +347,9 @@ describe('archivePlan / unarchivePlan — 01 §9.7', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await archivePlan(id);
     const plan = await getPlan(id);
@@ -347,6 +365,9 @@ describe('archivePlan / unarchivePlan — 01 §9.7', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id);
     await archivePlan(id);
@@ -362,6 +383,9 @@ describe('archivePlan / unarchivePlan — 01 §9.7', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await archivePlan(id);
     await unarchivePlan(id);
@@ -390,6 +414,9 @@ describe('freezePlan / unfreezePlan — 01 §9.7', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id, 'paused');
     const plan = await getPlan(id);
@@ -405,6 +432,9 @@ describe('freezePlan / unfreezePlan — 01 §9.7', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id);
     await expect(freezePlan(id)).rejects.toThrow(ValidationError);
@@ -481,15 +511,9 @@ describe('executePlanPayment — 01 §9.5', () => {
       totalAmountStored: 100_000,
       walletSourceId: f.walletA,
       scheduleMethod: 'manual',
-    });
-    await db.table('planPayments').add({
-      planId: id,
-      financialEventId: undefined,
-      expectedDate: '2026-10-07',
-      expectedAmount: 100_000,
-      isDeferred: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id);
     const payments = await listPlanPayments(id);
@@ -513,15 +537,9 @@ describe('executePlanPayment — 01 §9.5', () => {
       totalAmountStored: 100_000,
       walletSourceId: f.walletA,
       scheduleMethod: 'manual',
-    });
-    await db.table('planPayments').add({
-      planId: id,
-      financialEventId: undefined,
-      expectedDate: '2026-10-07',
-      expectedAmount: 100_000,
-      isDeferred: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await archivePlan(id);
     const payments = await listPlanPayments(id);
@@ -586,15 +604,9 @@ describe('deleteExecutedPayment — 01 §9.9', () => {
       totalAmountStored: 100_000,
       walletSourceId: f.walletA,
       scheduleMethod: 'manual',
-    });
-    await db.table('planPayments').add({
-      planId: id,
-      financialEventId: undefined,
-      expectedDate: '2026-10-07',
-      expectedAmount: 100_000,
-      isDeferred: false,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     const payments = await listPlanPayments(id);
     await executePlanPayment({
@@ -804,6 +816,9 @@ describe('regenerateAutoPayments — 01 §9.9', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await expect(regenerateAutoPayments(id)).rejects.toThrow(
       ValidationError,
@@ -893,6 +908,9 @@ describe('settlePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 300_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 300_000 },
+      ],
     });
     await settlePlan(id, 50_000, 'partial');
     const plan = await getPlan(id);
@@ -909,6 +927,9 @@ describe('settlePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await expect(settlePlan(id, 0)).rejects.toThrow(ValidationError);
   });
@@ -921,6 +942,9 @@ describe('settlePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id);
     await expect(settlePlan(id, 50_000)).rejects.toThrow(ValidationError);
@@ -934,6 +958,9 @@ describe('settlePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await archivePlan(id);
     await expect(settlePlan(id, 50_000)).rejects.toThrow(
@@ -961,6 +988,9 @@ describe('closePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await closePlan(id);
     const plan = await getPlan(id);
@@ -976,6 +1006,9 @@ describe('closePlan — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await freezePlan(id);
     await expect(closePlan(id)).rejects.toThrow(ValidationError);
@@ -1001,6 +1034,9 @@ describe('cancelSettlement / cancelClosure — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await settlePlan(id, 30_000, 'note');
     await cancelSettlement(id);
@@ -1018,6 +1054,9 @@ describe('cancelSettlement / cancelClosure — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await expect(cancelSettlement(id)).rejects.toThrow(ValidationError);
   });
@@ -1030,6 +1069,9 @@ describe('cancelSettlement / cancelClosure — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await closePlan(id);
     await cancelClosure(id);
@@ -1045,6 +1087,9 @@ describe('cancelSettlement / cancelClosure — 01 §9.9 (2.7.2)', () => {
       currencyId: f.usdId,
       totalAmountStored: 100_000,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
     await settlePlan(id, 20_000);
     await expect(cancelClosure(id)).rejects.toThrow(ValidationError);
@@ -1115,20 +1160,6 @@ async function setupTwoCurrencyFixture(): Promise<TwoCurrencyFixture> {
   };
 }
 
-async function addManualPayment(planId: number): Promise<number> {
-  await db.table('planPayments').add({
-    planId,
-    financialEventId: undefined,
-    expectedDate: '2026-10-07',
-    expectedAmount: 100_000,
-    isDeferred: false,
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  });
-  const payments = await listPlanPayments(planId);
-  return payments[payments.length - 1].id;
-}
-
 describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
   beforeEach(async () => {
     await db.open();
@@ -1149,8 +1180,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     await expect(
       executePlanPayment({
         planPaymentId: paymentId,
@@ -1171,8 +1205,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     const eventId = await executePlanPayment({
       planPaymentId: paymentId,
       walletId: f.walletUsd,
@@ -1199,8 +1236,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     await expect(
       executePlanPayment({
         planPaymentId: paymentId,
@@ -1226,8 +1266,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     await expect(
       executePlanPayment({
         planPaymentId: paymentId,
@@ -1252,8 +1295,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     const eventId = await executePlanPayment({
       planPaymentId: paymentId,
       walletId: f.walletUsd,
@@ -1288,8 +1334,11 @@ describe('executePlanPayment two-wallet — ج1/ج2 (01 §510, §356)', () => {
       walletSourceId: f.walletUsd,
       walletTargetId: f.walletTry,
       scheduleMethod: 'manual',
+      initialPayments: [
+        { expectedDate: '2026-10-07', expectedAmountStored: 100_000 },
+      ],
     });
-    const paymentId = await addManualPayment(id);
+    const paymentId = (await listPlanPayments(id))[0].id;
     await expect(
       executePlanPayment({
         planPaymentId: paymentId,

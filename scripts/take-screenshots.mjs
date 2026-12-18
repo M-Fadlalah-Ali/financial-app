@@ -130,6 +130,25 @@ const seed = await page.evaluate(async () => {
     scheduleStartDate: d(7),
   });
 
+  // 2.14.0 (ع6) — خطة يدوية بالبذر: دفعاتها مُدخلة واحداً واحداً
+  // والإجمالي محسوب من مجموعها، وأول دفعتها منفَّذة لتظهر أحوال
+  // الدفعات (منفَّذة/متوقَّعة) في تفاصيل الخطة.
+  const manualPlanId = await plan.createPlan({
+    name: 'جمعية الحي', type: 'association', currencyId: sar.id,
+    totalAmountStored: 1_200_000, personId: sara,
+    scheduleMethod: 'manual',
+    initialPayments: [
+      { expectedDate: d(5), expectedAmountStored: 400_000 },
+      { expectedDate: d(-20), expectedAmountStored: 400_000 },
+      { expectedDate: d(-50), expectedAmountStored: 400_000 },
+    ],
+  });
+  const manualPayments = await plan.listPlanPayments(manualPlanId);
+  await plan.executePlanPayment({
+    planPaymentId: manualPayments[0].id, walletId: mainWallet,
+    date: d(3), direction: 'pay', accountingNature: 'expense',
+  });
+
   // الميزانية الشهرية (ع5.3 — 2.11.0 §6): سقوف الشهر الحالي + مصروفات
   // مصنفة تعطي الحالات الثلاث (قرب السقف، تجاوز، بداية).
   const cat = await import('/src/services/categoryService.ts');
@@ -188,6 +207,27 @@ await page.locator('.bar-item').nth(2).click();
 await shot('plans.png');
 await page.getByText('ادخار للصيف').first().click();
 await shot('plan-details.png');
+
+// 3-ب) الجدولة اليدوية (2.14.0 §5): تفاصيل الخطة اليدوية بأحوال
+// دفعاتها، ثم حوار الإنشاء بمحرّر الدفعات اليدوي.
+await home();
+await page.locator('.bar-item').nth(2).click();
+await page.getByText('جمعية الحي').first().click();
+await shot('manual-plan-details.png');
+
+await home();
+await page.locator('.bar-item').nth(2).click();
+await page.getByRole('button', { name: '+ إضافة خطة' }).click();
+await page.waitForTimeout(300);
+await page
+  .locator('.form-select', { hasText: 'طريقة الجدولة' })
+  .locator('select')
+  .selectOption('manual');
+await page.waitForTimeout(300);
+await page.fill('#plan-manual-amount-0', '400');
+await page.getByRole('button', { name: 'إضافة دفعة' }).click();
+await page.fill('#plan-manual-amount-1', '400');
+await shot('plan-dialog-manual.png');
 
 // 4) التقارير الأربعة: بطاقات ReportsScreen بترتيبها المعلن
 // شاشة التقارير نفسها (البطاقات الأربع) قبل فتح كل تقرير.

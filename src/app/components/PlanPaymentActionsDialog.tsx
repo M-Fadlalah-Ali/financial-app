@@ -4,6 +4,7 @@ import { db } from '../../db/database';
 import type { FinancialPlan, PlanPayment } from '../../db/types';
 import {
   deferPayment,
+  deletePlanPayment,
   undeferPayment,
   deleteExecutedPayment,
 } from '../../services/planService';
@@ -19,7 +20,11 @@ interface Props {
   onEdit: (paymentId: number) => void;
 }
 
-type Action = 'idle' | 'deferring' | 'confirming-unexecute-delete';
+type Action =
+  | 'idle'
+  | 'deferring'
+  | 'confirming-unexecute-delete'
+  | 'confirming-manual-delete';
 
 export function PlanPaymentActionsDialog({
   open,
@@ -109,6 +114,20 @@ export function PlanPaymentActionsDialog({
     }
   };
 
+  // 2.14.0 (ع2) — حذف دفعة غير منفَّذة في خطة يدوية مع إعادة اشتقاق الإجمالي.
+  const handleDeleteUnexecuted = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await deletePlanPayment(payment.id);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Modal open={open} onClose={onClose} title="خيارات الدفعة">
       <div className="modal-body">
@@ -145,8 +164,52 @@ export function PlanPaymentActionsDialog({
             >
               تعديل
             </button>
+            {/* 2.14.0 (ع2) — الحذف اليدوي للدفعات غير المنفَّذة
+                في الخطط اليدوية حصراً؛ التلقائية تجدولها بإعادة الجدولة. */}
+            {plan.scheduleMethod === 'manual' && (
+              <button
+                type="button"
+                className="modal-btn"
+                onClick={() => setAction('confirming-manual-delete')}
+              >
+                حذف الدفعة
+              </button>
+            )}
           </div>
         )}
+
+        {!isFrozen &&
+          !isExecuted &&
+          action === 'confirming-manual-delete' && (
+            <>
+              <InlineWarning>
+                ستُحذف الدفعة غير المنفَّذة من الجدولة اليدوية،
+                ويصبح المبلغ الإجمالي مجموع الدفعات الباقية.
+                لا يمكن التراجع.
+              </InlineWarning>
+              <div className="ppa-actions">
+                <button
+                  type="button"
+                  className="modal-btn primary"
+                  onClick={handleDeleteUnexecuted}
+                  disabled={busy}
+                >
+                  {busy ? '...' : 'تأكيد الحذف'}
+                </button>
+                <button
+                  type="button"
+                  className="modal-btn secondary"
+                  onClick={() => {
+                    setAction('idle');
+                    setError(null);
+                  }}
+                  disabled={busy}
+                >
+                  رجوع
+                </button>
+              </div>
+            </>
+          )}
 
         {!isFrozen && !isExecuted && action === 'deferring' && (
           <>

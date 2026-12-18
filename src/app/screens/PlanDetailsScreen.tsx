@@ -10,11 +10,15 @@ import type {
   Wallet,
 } from '../../db/types';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { AmountField } from '../components/AmountField';
+import { InlineWarning } from '../components/InlineWarning';
+import { Modal } from '../components/Modal';
 import { PlanDialog } from '../components/PlanDialog';
 import { PlanPaymentActionsDialog } from '../components/PlanPaymentActionsDialog';
 import { PlanPaymentDialog } from '../components/PlanPaymentDialog';
 import { PlanSettlementDialog } from '../components/PlanSettlementDialog';
 import {
+  addPlanPayment,
   archivePlan,
   cancelClosure,
   cancelSettlement,
@@ -27,9 +31,11 @@ import {
   unarchivePlan,
   unfreezePlan,
 } from '../../services/planService';
+import { toStoredAmount } from '../../domain/mathService';
 import { useConfirm } from '../hooks/useConfirm';
 import { useChoice } from '../hooks/useChoice';
 import { useAlert } from '../hooks/useAlert';
+import { parseAmountInput } from '../utils/amountInput';
 import { formatAmount } from '../utils/format';
 import { formatDateDisplay } from '../utils/date';
 import '../styles/plans.css';
@@ -96,6 +102,13 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   const [execOpen, setExecOpen] = useState(false);
   const [execPaymentId, setExecPaymentId] = useState<number | null>(null);
   const [settlementOpen, setSettlementOpen] = useState(false);
+
+  // 2.14.0 (ع2) — إضافة دفعة في الخطة اليدوية.
+  const [addPayOpen, setAddPayOpen] = useState(false);
+  const [addPayDate, setAddPayDate] = useState(todayISO());
+  const [addPayAmount, setAddPayAmount] = useState('');
+  const [addPayBusy, setAddPayBusy] = useState(false);
+  const [addPayError, setAddPayError] = useState<string | null>(null);
 
   const { confirm, confirmElement } = useConfirm();
   const { choose, choiceElement } = useChoice();
@@ -261,6 +274,35 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
         message:
           e instanceof Error ? e.message : 'خطأ غير متوقع.',
       });
+    }
+  };
+
+  // 2.14.0 (ع2) — إلحاق دفعة بالخطة اليدوية مع اشتقاق الإجمالي من المجموع.
+  const handleAddPayment = async () => {
+    setAddPayBusy(true);
+    setAddPayError(null);
+    try {
+      const cleaned = parseAmountInput(addPayAmount).trim();
+      if (addPayDate === '' || cleaned === '') {
+        throw new Error('كل دفعة تحتاج تاريخاً ومبلغاً.');
+      }
+      const stored = toStoredAmount(cleaned);
+      if (stored <= 0) {
+        throw new Error('مبلغ الدفعة يجب أن يكون موجباً.');
+      }
+      await addPlanPayment(planId, {
+        expectedDate: addPayDate,
+        expectedAmountStored: stored,
+      });
+      setAddPayOpen(false);
+      setAddPayAmount('');
+      setAddPayDate(todayISO());
+    } catch (e) {
+      setAddPayError(
+        e instanceof Error ? e.message : 'خطأ غير متوقع.',
+      );
+    } finally {
+      setAddPayBusy(false);
     }
   };
 
@@ -486,6 +528,12 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
               )}
             </div>
 
+            {plan.scheduleMethod === 'manual' && (
+              <div className="plan-manual-hint">
+                جدولة يدوية — الدفعات تُدار يدوياً والإجمالي محسوب من مجموعها
+              </div>
+            )}
+
             <div className="debt-details-row">
               <span className="debt-details-label">المبلغ الإجمالي</span>
               <span className="debt-details-value">
@@ -653,6 +701,22 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
               </div>
             )}
 
+          {/* 2.14.0 (ع2) — إدارة الدفعات اليدوية من شاشة التفاصيل. */}
+          {!isArchived &&
+            !isFrozen &&
+            plan.status === 'active' &&
+            plan.scheduleMethod === 'manual' && (
+              <div className="debt-actions">
+                <button
+                  type="button"
+                  className="modal-btn"
+                  onClick={() => setAddPayOpen(true)}
+                >
+                  إضافة دفعة
+                </button>
+              </div>
+            )}
+
           {showSettlementButton && (
             <div className="debt-actions">
               <button
@@ -813,6 +877,84 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
           onClose={closeExecute}
         />
       )}
+
+      {/* 2.14.0 (ع2) — نافذة إضافة دفعة للخطة اليدوية. */}
+      <Modal
+        open={addPayOpen}
+        onClose={() => setAddPayOpen(false)}
+        title="إضافة دفعة"
+      >
+        <div className="modal-body">
+          <div className="tx-form">
+            {addPayError !== null && (
+              <InlineWarning>{addPayError}</InlineWarning>
+            )}
+            <InlineWarning>
+              تُلحق الدفعة بالخطة اليدوية، ويصبح المبلغ الإجمالي
+              مجموع دفعاتها بعد الإضافة.
+            </InlineWarning>
+            <div className="tx-date-row">
+              <div className="tx-date-input-wrapper">
+                <input
+                  type="date"
+                  value={addPayDate}
+                  onChange={(e) =>
+                    e.target.value && setAddPayDate(e.target.value)
+                  }
+                  className="tx-date-input"
+                  onClick={(e) => {
+                    const input = e.currentTarget;
+                    if ('showPicker' in input) {
+                      try {
+                        input.showPicker();
+                      } catch {
+                        // بعض المتصفحات ترفض showPicker قبل تفاعل المستخدم
+                      }
+                    }
+                  }}
+                />
+                <span className="tx-date-input-label">
+                  {formatDateDisplay(addPayDate)}
+                </span>
+              </div>
+            </div>
+            <div className="tx-amount-row">
+              <AmountField
+                id="plan-add-payment-amount"
+                label="مبلغ الدفعة"
+                value={addPayAmount}
+                onValueChange={setAddPayAmount}
+              />
+              {sym && <span className="tx-currency-suffix">{sym}</span>}
+            </div>
+          </div>
+        </div>
+
+        {addPayError !== null && (
+          <div className="modal-error-bar">
+            <InlineWarning>{addPayError}</InlineWarning>
+          </div>
+        )}
+
+        <div className="modal-footer">
+          <button
+            type="button"
+            className="modal-btn primary"
+            onClick={handleAddPayment}
+            disabled={addPayBusy}
+          >
+            {addPayBusy ? '...' : 'حفظ'}
+          </button>
+          <button
+            type="button"
+            className="modal-btn secondary"
+            onClick={() => setAddPayOpen(false)}
+            disabled={addPayBusy}
+          >
+            إلغاء
+          </button>
+        </div>
+      </Modal>
 
       {confirmElement}
       {choiceElement}

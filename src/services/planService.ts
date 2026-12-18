@@ -19,6 +19,10 @@ import {
 import { runInTransaction } from '../db/transaction';
 import { validateHistoricalBalance } from '../domain/balanceService';
 import {
+  type ManualPaymentInput,
+  validateManualPayments,
+} from '../domain/manualSchedule';
+import {
   computeRegenerationStart,
   deferOneInterval,
   distributeAmount,
@@ -47,6 +51,9 @@ export interface CreatePlanInput {
   scheduleCount?: number;
   scheduleStartDate?: string;
   scheduleWeekStart?: number;
+
+  /** 2.14.0 §3.2 — دفعات الخطة اليدوية (إلزامية مع scheduleMethod: 'manual'). */
+  initialPayments?: ManualPaymentInput[];
 }
 
 export interface UpdatePlanInput {
@@ -269,6 +276,19 @@ export async function createPlan(input: CreatePlanInput): Promise<number> {
     );
   }
 
+  // 2.14.0 §3.2: الخطة اليدوية تولد مع دفعاتها — لا خطة يدوية بلا دفعات
+  // (كانت العلة الموثقة: خطة manual فارغة لا يُنفَّذ فيها شيء).
+  let manualPayments: ManualPaymentInput[] = [];
+  if (input.scheduleMethod === 'manual') {
+    const validated = validateManualPayments(input.initialPayments ?? []);
+    manualPayments = validated.sorted;
+    if (input.totalAmountStored !== validated.total) {
+      throw new ValidationError(
+        'المبلغ الإجمالي لا يطابق مجموع الدفعات.',
+      );
+    }
+  }
+
   return runInTransaction(async () => {
     const now = Date.now();
 
@@ -302,6 +322,19 @@ export async function createPlan(input: CreatePlanInput): Promise<number> {
 
     if (input.scheduleMethod === 'auto') {
       await generateAutoPayments(planId, now);
+    } else if (input.scheduleMethod === 'manual') {
+      for (const p of manualPayments) {
+        await db.table('planPayments').add({
+          planId,
+          financialEventId: undefined,
+          expectedDate: p.expectedDate,
+          expectedAmount: p.expectedAmountStored,
+          isDeferred: false,
+          notes: undefined,
+          createdAt: now,
+          updatedAt: now,
+        });
+      }
     }
 
     return planId;
@@ -374,13 +407,32 @@ export async function updatePlan(
       (p) => p.financialEventId !== undefined,
     ).length;
 
+    const convertingToManual =
+      patch.scheduleMethod === 'manual' &&
+      patch.scheduleMethod !== plan.scheduleMethod;
+
     if (
       patch.scheduleMethod !== undefined &&
       patch.scheduleMethod !== plan.scheduleMethod
     ) {
       if (patch.scheduleMethod === 'auto') {
+        if (plan.scheduleMethod === 'manual') {
+          // للخطة اليدوية رسالتها الصادقة — لا «إعادة جدولة» لها أصلاً.
+          throw new ValidationError(
+            'الخطة اليدوية لا تتحول إلى جدولة تلقائية.',
+          );
+        }
         throw new ValidationError(
           'لا يمكن التحويل إلى الجدولة التلقائية مباشرة. استخدم «إعادة الجدولة».',
+        );
+      }
+      // 2.14.0 §3.2: أبواب التحويل نفسها كأبواب إعادة الجدولة.
+      if (plan.status === 'frozen') {
+        throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
+      }
+      if (plan.status !== 'active') {
+        throw new ValidationError(
+          'الخطط النشطة فقط يمكن تحويل جدولتها.',
         );
       }
     }
@@ -457,10 +509,30 @@ export async function updatePlan(
       }
     }
 
+    // 2.14.0 §3.2 — تطبيق التحويل auto → manual فعلياً (كانت العلة أنه
+    // يجتاز التحقق ثم لا يغيّر شيئاً): الدفعات كلها تبقى كما هي — المنفَّذة
+    // بمرجعها المحصور، وغير المنفَّذة تصير قابلة للتحرير والحذف اليدوي —
+    // وحقول التوليد التلقائي تُنظَّف، والإجمالي المخزن لا يُمس (تحويل
+    // لا يغيّر رقماً — قرار التجميد).
+    if (convertingToManual) {
+      planUpdate.scheduleMethod = 'manual';
+      planUpdate.scheduleFrequency = undefined;
+      planUpdate.schedulePosition = undefined;
+      planUpdate.scheduleCount = undefined;
+      planUpdate.scheduleStartDate = undefined;
+      planUpdate.scheduleWeekStart = undefined;
+    }
+
     if (
       patch.totalAmountStored !== undefined &&
       patch.totalAmountStored !== plan.totalAmount
     ) {
+      if (plan.scheduleMethod === 'manual' || convertingToManual) {
+        // قاعدة المجموع (2.14.0 §3.3): إجمالي الخطة اليدوية مشتق من دفعاتها.
+        throw new ValidationError(
+          'المبلغ الإجمالي للخطة اليدوية محسوب من دفعاتها؛ عدّل الدفعات.',
+        );
+      }
       const newTotal = patch.totalAmountStored;
       if (newTotal <= 0) {
         throw new ValidationError('المبلغ الإجمالي يجب أن يكون موجباً.');
@@ -1371,6 +1443,117 @@ export async function updatePlanPayment(
     if (patch.notes !== undefined) update.notes = patch.notes;
 
     await db.table('planPayments').update(paymentId, update);
+
+    // 2.14.0 §3.3 — قاعدة المجموع في الخطة اليدوية: تعديل مبلغ دفعة
+    // غير منفَّذة يعيد اشتقاق الإجمالي من الدفعات.
+    if (
+      plan.scheduleMethod === 'manual' &&
+      patch.expectedAmount !== undefined &&
+      patch.expectedAmount !== payment.expectedAmount
+    ) {
+      await recomputeManualTotal(payment.planId, Date.now());
+    }
+  });
+}
+
+/* ---------- Manual schedule management (2.14.0 §3.3) ---------- */
+
+/**
+ * اشتقاق إجمالي الخطة اليدوية من مجموع دفعاتها (لا مصدر رقم ثانٍ)،
+ * بحارس يمنع النزول تحت أو يساوي المنفَّذ فعلياً (من events) —
+ * حارس تعديل الإجمالي القائم نفسه.
+ */
+async function recomputeManualTotal(
+  planId: number,
+  now: number,
+): Promise<void> {
+  const payments = await listPaymentsForPlan(planId);
+  const newTotal = payments.reduce(
+    (acc, p) => acc + p.expectedAmount,
+    0,
+  );
+  const executedTotal = await loadExecutedAmount(planId);
+  if (newTotal - executedTotal <= 0) {
+    throw new ValidationError(
+      'المبلغ الإجمالي الجديد أقل من مجموع الدفعات المنفَّذة.',
+    );
+  }
+  await db.table('financialPlans').update(planId, {
+    totalAmount: newTotal,
+    updatedAt: now,
+  });
+}
+
+/** أبواب الخطة المشتركة لعمليات الجدولة اليدوية (رسائل الأخطاء القائمة). */
+async function assertManualScheduleOpen(plan: FinancialPlan): Promise<void> {
+  if (plan.isArchived) {
+    throw new ArchivedEntityError('لا يمكن تعديل دفعة في خطة مؤرشفة.');
+  }
+  if (plan.status === 'frozen') {
+    throw new ValidationError('الخطة مجمّدة؛ ألغِ التجميد أولاً.');
+  }
+}
+
+export async function addPlanPayment(
+  planId: number,
+  input: { expectedDate: string; expectedAmountStored: number },
+): Promise<void> {
+  return runInTransaction(async () => {
+    const plan = await loadPlan(planId);
+    await assertManualScheduleOpen(plan);
+    if (plan.scheduleMethod !== 'manual') {
+      throw new ValidationError(
+        'الإضافة اليدوية للدفعات متاحة للخطط اليدوية فقط؛ استخدم «إعادة الجدولة».',
+      );
+    }
+
+    const { sorted } = validateManualPayments([
+      {
+        expectedDate: input.expectedDate,
+        expectedAmountStored: input.expectedAmountStored,
+      },
+    ]);
+
+    const now = Date.now();
+    await db.table('planPayments').add({
+      planId,
+      financialEventId: undefined,
+      expectedDate: sorted[0].expectedDate,
+      expectedAmount: sorted[0].expectedAmountStored,
+      isDeferred: false,
+      notes: undefined,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await recomputeManualTotal(planId, now);
+  });
+}
+
+export async function deletePlanPayment(
+  paymentId: number,
+): Promise<void> {
+  return runInTransaction(async () => {
+    const payment = await db.table('planPayments').get(paymentId);
+    if (!payment) {
+      throw new ValidationError('الدفعة غير موجودة.');
+    }
+    if (payment.financialEventId !== undefined) {
+      throw new ValidationError(
+        'الدفعات المنفَّذة تُحذف من شاشة الخطة.',
+      );
+    }
+
+    const plan = await loadPlan(payment.planId);
+    await assertManualScheduleOpen(plan);
+    if (plan.scheduleMethod !== 'manual') {
+      throw new ValidationError(
+        'الحذف اليدوي للدفعات متاح للخطط اليدوية فقط؛ استخدم «إعادة الجدولة».',
+      );
+    }
+
+    await db.table('planPayments').delete(paymentId);
+    await recomputeManualTotal(payment.planId, Date.now());
   });
 }
 

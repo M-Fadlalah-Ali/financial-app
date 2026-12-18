@@ -12,6 +12,7 @@ import {
   toDisplayAmount,
   toStoredAmount,
 } from '../../domain/mathService';
+import type { ManualPaymentInput } from '../../domain/manualSchedule';
 import {
   distributeAmount,
   generateScheduleDates,
@@ -81,6 +82,11 @@ function todayISO(): string {
   return `${y}-${m}-${day}`;
 }
 
+interface ManualRow {
+  date: string;
+  amount: string;
+}
+
 export function PlanDialog({ open, planId, onClose }: Props) {
   const editing = planId !== undefined;
 
@@ -119,6 +125,17 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     return getPlan(planId);
   }, [editing, planId, open]);
 
+  // 2.14.0 — إجمالي الخطة اليدوية القائمة محسوب من دفعاتها (للعرض فقط).
+  const manualTotalDisplay = useLiveQuery(async () => {
+    if (!open || !editing || planId === undefined) return undefined;
+    const payments = await db
+      .table('planPayments')
+      .where('planId')
+      .equals(planId)
+      .toArray();
+    return payments.reduce((acc, p) => acc + p.expectedAmount, 0);
+  }, [open, editing, planId]);
+
   const [name, setName] = useState('');
   const [type, setType] = useState<PlanType>('installment');
   const [currencyId, setCurrencyId] = useState<number | null>(null);
@@ -128,6 +145,10 @@ export function PlanDialog({ open, planId, onClose }: Props) {
   const [personId, setPersonId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
 
+  // 2.14.0 (ع1) — اختيار طريقة الجدولة: تلقائية (كما كانت) أو يدوية.
+  const [scheduleMethod, setScheduleMethod] = useState<'auto' | 'manual'>(
+    'auto',
+  );
   const [scheduleFrequency, setScheduleFrequency] =
     useState<ScheduleFrequency>('monthly');
   const [schedulePosition, setSchedulePosition] =
@@ -135,6 +156,11 @@ export function PlanDialog({ open, planId, onClose }: Props) {
   const [scheduleCount, setScheduleCount] = useState('1');
   const [scheduleStartDate, setScheduleStartDate] = useState(todayISO());
   const [scheduleWeekStart, setScheduleWeekStart] = useState(6);
+
+  // 2.14.0 (ع1) — صفوف الدفعات اليدوية عند الإنشاء: تاريخ + مبلغ لكل صف.
+  const [manualRows, setManualRows] = useState<ManualRow[]>([
+    { date: todayISO(), amount: '' },
+  ]);
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -159,6 +185,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       setWalletTargetId(existingPlan.walletTargetId ?? null);
       setPersonId(existingPlan.personId ?? null);
       setNotes(existingPlan.notes ?? '');
+      setScheduleMethod(existingPlan.scheduleMethod);
       setScheduleFrequency(existingPlan.scheduleFrequency ?? 'monthly');
       setSchedulePosition(existingPlan.schedulePosition ?? 'first');
       setScheduleCount(String(existingPlan.scheduleCount ?? 1));
@@ -175,11 +202,13 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       setWalletTargetId(null);
       setPersonId(null);
       setNotes('');
+      setScheduleMethod('auto');
       setScheduleFrequency('monthly');
       setSchedulePosition('first');
       setScheduleCount('1');
       setScheduleStartDate(todayISO());
       setScheduleWeekStart(6);
+      setManualRows([{ date: todayISO(), amount: '' }]);
     }
     setError(null);
     setBusy(false);
@@ -220,11 +249,13 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     walletTargetId,
     personId,
     notes,
+    scheduleMethod,
     scheduleFrequency,
     schedulePosition,
     scheduleCount,
     scheduleStartDate,
     scheduleWeekStart,
+    manualRows,
   ]);
 
   const currencyById = useMemo(() => {
@@ -239,7 +270,49 @@ export function PlanDialog({ open, planId, onClose }: Props) {
   const dp = selectedCurrency?.decimalPlaces ?? 2;
   const sym = selectedCurrency?.symbol ?? selectedCurrency?.code ?? '';
 
+  const editingManual = editing && existingPlan?.scheduleMethod === 'manual';
+  const convertingToManual =
+    editing &&
+    existingPlan?.scheduleMethod === 'auto' &&
+    scheduleMethod === 'manual';
+  const manualContext = scheduleMethod === 'manual';
+
+  // 2.14.0 §3.1 — تجميع صفوف الإدخال اليدوي واشتقاق المجموع من صفوف
+  // صالحة فقط (أعداد صحيحة موحدة الدقة — بلا فاصلة عائمة).
+  const manualDraft = useMemo(() => {
+    if (editing || !manualContext) return null;
+    let total = 0;
+    let missingField = false;
+    let invalidAmount = false;
+    const payments: ManualPaymentInput[] = [];
+    for (const row of manualRows) {
+      const cleaned = parseAmountInput(row.amount).trim();
+      if (row.date === '' || cleaned === '') {
+        missingField = true;
+        continue;
+      }
+      let stored = 0;
+      try {
+        stored = toStoredAmount(cleaned);
+      } catch {
+        invalidAmount = true;
+        continue;
+      }
+      if (stored <= 0) {
+        invalidAmount = true;
+        continue;
+      }
+      total += stored;
+      payments.push({
+        expectedDate: row.date,
+        expectedAmountStored: stored,
+      });
+    }
+    return { total, payments, missingField, invalidAmount };
+  }, [editing, manualContext, manualRows]);
+
   const preview = useMemo(() => {
+    if (scheduleMethod !== 'auto') return null;
     const count = Number.parseInt(scheduleCount, 10);
     if (!Number.isFinite(count) || count <= 0) return null;
     const cleaned = parseAmountInput(totalAmount).trim();
@@ -262,6 +335,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       return null;
     }
   }, [
+    scheduleMethod,
     scheduleCount,
     totalAmount,
     scheduleFrequency,
@@ -269,6 +343,12 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     scheduleStartDate,
     scheduleWeekStart,
   ]);
+
+  const updateManualRow = (idx: number, patch: Partial<ManualRow>) => {
+    setManualRows((rows) =>
+      rows.map((r, i) => (i === idx ? { ...r, ...patch } : r)),
+    );
+  };
 
   const handleSave = async () => {
     setBusy(true);
@@ -279,18 +359,6 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       if (trimmedName === '') throw new Error('اسم الخطة مطلوب.');
       if (currencyId === null) throw new Error('يجب اختيار عملة.');
 
-      const cleanedTotal = parseAmountInput(totalAmount).trim();
-      if (cleanedTotal === '') throw new Error('يجب إدخال المبلغ الإجمالي.');
-      const storedTotal = toStoredAmount(cleanedTotal);
-      if (storedTotal <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
-      }
-
-      const count = Number.parseInt(scheduleCount, 10);
-      if (!Number.isFinite(count) || count <= 0) {
-        throw new Error('عدد الدفعات يجب أن يكون موجباً.');
-      }
-
       if (
         walletSourceId !== null &&
         walletTargetId !== null &&
@@ -299,35 +367,110 @@ export function PlanDialog({ open, planId, onClose }: Props) {
         throw new Error('محفظة المصدر والهدف يجب أن تكونا مختلفتين.');
       }
 
+      const sharedFields = {
+        name: trimmedName,
+        type,
+        currencyId,
+        walletSourceId: walletSourceId ?? undefined,
+        walletTargetId: walletTargetId ?? undefined,
+        personId: personId ?? undefined,
+        notes: notes.trim() || undefined,
+      };
+
       if (editing && planId !== undefined) {
-        await updatePlan(planId, {
-          name: trimmedName,
-          type,
-          currencyId,
-          totalAmountStored: storedTotal,
-          walletSourceId: walletSourceId ?? undefined,
-          walletTargetId: walletTargetId ?? undefined,
-          personId: personId ?? undefined,
-          notes: notes.trim() || undefined,
-          scheduleFrequency,
-          schedulePosition,
-          scheduleCount: count,
-          scheduleStartDate,
-          scheduleWeekStart:
-            scheduleFrequency === 'weekly'
-              ? scheduleWeekStart
-              : undefined,
+        if (editingManual) {
+          // 2.14.0 §3.3 — الخطة اليدوية: لا إجمالي مباشر ولا حقول جدولة؛
+          // الإجمالي مشتق من دفعاتها وتُدار من شاشة التفاصيل.
+          await updatePlan(planId, sharedFields);
+        } else if (convertingToManual) {
+          // 2.14.0 §3.2 — التحويل auto → manual: الدفعات تبقى والإجمالي
+          // لا يُمس، فلا يُرسل إجمالي ولا حقول توليد مع التحويل.
+          await updatePlan(planId, {
+            ...sharedFields,
+            scheduleMethod: 'manual',
+          });
+        } else {
+          const cleanedTotal = parseAmountInput(totalAmount).trim();
+          if (cleanedTotal === '') {
+            throw new Error('يجب إدخال المبلغ الإجمالي.');
+          }
+          const storedTotal = toStoredAmount(cleanedTotal);
+          if (storedTotal <= 0) {
+            throw new Error('المبلغ يجب أن يكون موجباً.');
+          }
+
+          const count = Number.parseInt(scheduleCount, 10);
+          if (!Number.isFinite(count) || count <= 0) {
+            throw new Error('عدد الدفعات يجب أن يكون موجباً.');
+          }
+
+          await updatePlan(planId, {
+            ...sharedFields,
+            totalAmountStored: storedTotal,
+            scheduleFrequency,
+            schedulePosition,
+            scheduleCount: count,
+            scheduleStartDate,
+            scheduleWeekStart:
+              scheduleFrequency === 'weekly'
+                ? scheduleWeekStart
+                : undefined,
+          });
+
+          const scheduleChanged =
+            existingPlan !== undefined &&
+            (existingPlan.scheduleCount !== count ||
+              existingPlan.scheduleFrequency !== scheduleFrequency ||
+              existingPlan.schedulePosition !== schedulePosition ||
+              existingPlan.scheduleStartDate !== scheduleStartDate ||
+              existingPlan.scheduleWeekStart !==
+                (scheduleFrequency === 'weekly'
+                  ? scheduleWeekStart
+                  : undefined));
+
+          if (scheduleChanged) {
+            setRegenerateHint(true);
+            setBusy(false);
+            return;
+          }
+        }
+      } else if (scheduleMethod === 'manual') {
+        // 2.14.0 (ع1) — الإنشاء اليدوي: الدفعات واحداً واحداً والإجمالي
+        // محسوب من مجموعها (لا حقل إجمالي في النمط اليدوي).
+        if (manualDraft === null || manualDraft.payments.length === 0) {
+          throw new Error('الخطة اليدوية تحتاج دفعة واحدة على الأقل.');
+        }
+        if (manualDraft.missingField) {
+          throw new Error('كل دفعة تحتاج تاريخاً ومبلغاً.');
+        }
+        if (manualDraft.invalidAmount) {
+          throw new Error('مبلغ الدفعة يجب أن يكون موجباً.');
+        }
+
+        await createPlan({
+          ...sharedFields,
+          totalAmountStored: manualDraft.total,
+          scheduleMethod: 'manual',
+          initialPayments: manualDraft.payments,
         });
       } else {
+        const cleanedTotal = parseAmountInput(totalAmount).trim();
+        if (cleanedTotal === '') {
+          throw new Error('يجب إدخال المبلغ الإجمالي.');
+        }
+        const storedTotal = toStoredAmount(cleanedTotal);
+        if (storedTotal <= 0) {
+          throw new Error('المبلغ يجب أن يكون موجباً.');
+        }
+
+        const count = Number.parseInt(scheduleCount, 10);
+        if (!Number.isFinite(count) || count <= 0) {
+          throw new Error('عدد الدفعات يجب أن يكون موجباً.');
+        }
+
         await createPlan({
-          name: trimmedName,
-          type,
-          currencyId,
+          ...sharedFields,
           totalAmountStored: storedTotal,
-          walletSourceId: walletSourceId ?? undefined,
-          walletTargetId: walletTargetId ?? undefined,
-          personId: personId ?? undefined,
-          notes: notes.trim() || undefined,
           scheduleMethod: 'auto',
           scheduleFrequency,
           schedulePosition,
@@ -338,24 +481,6 @@ export function PlanDialog({ open, planId, onClose }: Props) {
               ? scheduleWeekStart
               : undefined,
         });
-      }
-
-      const scheduleChanged =
-        editing &&
-        existingPlan !== undefined &&
-        (existingPlan.scheduleCount !== count ||
-          existingPlan.scheduleFrequency !== scheduleFrequency ||
-          existingPlan.schedulePosition !== schedulePosition ||
-          existingPlan.scheduleStartDate !== scheduleStartDate ||
-          existingPlan.scheduleWeekStart !==
-            (scheduleFrequency === 'weekly'
-              ? scheduleWeekStart
-              : undefined));
-
-      if (scheduleChanged) {
-        setRegenerateHint(true);
-        setBusy(false);
-        return;
       }
 
       onClose();
@@ -427,15 +552,31 @@ export function PlanDialog({ open, planId, onClose }: Props) {
               </select>
             </div>
 
-            <div className="tx-amount-row">
-              <AmountField
-                id="plan-total"
-                label="المبلغ الإجمالي"
-                value={totalAmount}
-                onValueChange={setTotalAmount}
-              />
-              {sym && <span className="tx-currency-suffix">{sym}</span>}
-            </div>
+            {manualContext && !editing ? (
+              <div className="plan-manual-total">
+                <span>المبلغ الإجمالي (محسوب من الدفعات)</span>
+                <span>
+                  {formatAmount(manualDraft?.total ?? 0, dp)} {sym}
+                </span>
+              </div>
+            ) : manualContext && editing ? (
+              <div className="plan-manual-total">
+                <span>المبلغ الإجمالي (محسوب من الدفعات)</span>
+                <span>
+                  {formatAmount(manualTotalDisplay ?? 0, dp)} {sym}
+                </span>
+              </div>
+            ) : (
+              <div className="tx-amount-row">
+                <AmountField
+                  id="plan-total"
+                  label="المبلغ الإجمالي"
+                  value={totalAmount}
+                  onValueChange={setTotalAmount}
+                />
+                {sym && <span className="tx-currency-suffix">{sym}</span>}
+              </div>
+            )}
 
             <div className="form-select">
               <label className="form-select-label">
@@ -507,104 +648,189 @@ export function PlanDialog({ open, planId, onClose }: Props) {
               onChange={setNotes}
             />
 
+            {/* 2.14.0 (ع1) — منتقي طريقة الجدولة الفعّال بدل «تلقائية»
+                المثبَّتة التي كانت توثق العلة (05_backlog §2.2). */}
             <div className="form-select">
               <label className="form-select-label">طريقة الجدولة</label>
-              <select value="auto" disabled>
+              <select
+                value={scheduleMethod}
+                onChange={(e) =>
+                  setScheduleMethod(
+                    e.target.value as 'auto' | 'manual',
+                  )
+                }
+              >
                 <option value="auto">تلقائية</option>
+                <option value="manual">يدوية</option>
               </select>
             </div>
 
-            <div className="form-select">
-              <label className="form-select-label">الفاصل</label>
-              <select
-                value={scheduleFrequency}
-                onChange={(e) =>
-                  setScheduleFrequency(
-                    e.target.value as ScheduleFrequency,
-                  )
-                }
-              >
-                {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
-                  (k) => (
-                    <option key={k} value={k}>
-                      {FREQUENCY_LABELS[k]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
-
-            <div className="form-select">
-              <label className="form-select-label">الموضع</label>
-              <select
-                value={schedulePosition}
-                onChange={(e) =>
-                  setSchedulePosition(
-                    e.target.value as SchedulePosition,
-                  )
-                }
-              >
-                {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
-                  (k) => (
-                    <option key={k} value={k}>
-                      {POSITION_LABELS[k]}
-                    </option>
-                  ),
-                )}
-              </select>
-            </div>
-
-            <FloatingInput
-              id="plan-count"
-              label="عدد الدفعات"
-              value={scheduleCount}
-              onChange={(v) => setScheduleCount(v.replace(/[^\d]/g, ''))}
-            />
-
-            <div className="tx-date-row">
-              <div className="tx-date-input-wrapper">
-                <input
-                  type="date"
-                  value={scheduleStartDate}
-                  onChange={(e) =>
-                    e.target.value && setScheduleStartDate(e.target.value)
-                  }
-                  className="tx-date-input"
-                  onClick={(e) => {
-                    const input = e.currentTarget;
-                    if ('showPicker' in input) {
-                      try {
-                        input.showPicker();
-                      } catch {
-                        // بعض المتصفحات ترفض showPicker قبل تفاعل المستخدم
+            {manualContext && !editing && (
+              <>
+                <InlineWarning>
+                  الجدولة اليدوية: أدخل كل دفعة بتاريخها ومبلغها،
+                  والمبلغ الإجمالي يُحسب من مجموعها.
+                </InlineWarning>
+                {manualRows.map((row, idx) => (
+                  <div key={idx} className="plan-manual-row">
+                    <input
+                      type="date"
+                      value={row.date}
+                      onChange={(e) =>
+                        updateManualRow(idx, { date: e.target.value })
                       }
-                    }
-                  }}
-                />
-                <span className="tx-date-input-label">
-                  {formatDateDisplay(scheduleStartDate)}
-                </span>
-              </div>
-            </div>
-
-            {scheduleFrequency === 'weekly' && (
-              <div className="form-select">
-                <label className="form-select-label">
-                  أول يوم من الأسبوع
-                </label>
-                <select
-                  value={scheduleWeekStart}
-                  onChange={(e) =>
-                    setScheduleWeekStart(Number(e.target.value))
+                      className="plan-manual-date"
+                      aria-label={`تاريخ الدفعة ${idx + 1}`}
+                    />
+                    <AmountField
+                      id={`plan-manual-amount-${idx}`}
+                      label={`مبلغ الدفعة ${idx + 1}`}
+                      value={row.amount}
+                      onValueChange={(v) =>
+                        updateManualRow(idx, { amount: v })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="modal-btn secondary plan-manual-remove"
+                      onClick={() =>
+                        setManualRows((rows) =>
+                          rows.filter((_, i) => i !== idx),
+                        )
+                      }
+                      disabled={manualRows.length === 1}
+                      aria-label={`حذف الدفعة ${idx + 1}`}
+                      title="حذف الصف"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  className="modal-btn"
+                  onClick={() =>
+                    setManualRows((rows) => [
+                      ...rows,
+                      { date: todayISO(), amount: '' },
+                    ])
                   }
                 >
-                  {DAY_NAMES_AR.map((label, idx) => (
-                    <option key={idx} value={idx === 6 ? 6 : idx}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  إضافة دفعة
+                </button>
+              </>
+            )}
+
+            {convertingToManual && (
+              <InlineWarning>
+                التحويل إلى الجدولة اليدوية يحفظ الدفعات كما هي،
+                وتصير غير المنفَّذة قابلة للتحرير والحذف من شاشة
+                التفاصيل. المبلغ الإجمالي لا يتغير بالتحويل.
+              </InlineWarning>
+            )}
+
+            {editingManual && (
+              <InlineWarning>
+                الخطة يدوية الجدولة — تُدار الدفعات من شاشة تفاصيل
+                الخطة، والمبلغ الإجمالي محسوب من مجموعها.
+              </InlineWarning>
+            )}
+
+            {scheduleMethod === 'auto' && (
+              <>
+                <div className="form-select">
+                  <label className="form-select-label">الفاصل</label>
+                  <select
+                    value={scheduleFrequency}
+                    onChange={(e) =>
+                      setScheduleFrequency(
+                        e.target.value as ScheduleFrequency,
+                      )
+                    }
+                  >
+                    {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
+                      (k) => (
+                        <option key={k} value={k}>
+                          {FREQUENCY_LABELS[k]}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+
+                <div className="form-select">
+                  <label className="form-select-label">الموضع</label>
+                  <select
+                    value={schedulePosition}
+                    onChange={(e) =>
+                      setSchedulePosition(
+                        e.target.value as SchedulePosition,
+                      )
+                    }
+                  >
+                    {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
+                      (k) => (
+                        <option key={k} value={k}>
+                          {POSITION_LABELS[k]}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </div>
+
+                <FloatingInput
+                  id="plan-count"
+                  label="عدد الدفعات"
+                  value={scheduleCount}
+                  onChange={(v) => setScheduleCount(v.replace(/[^\d]/g, ''))}
+                />
+
+                <div className="tx-date-row">
+                  <div className="tx-date-input-wrapper">
+                    <input
+                      type="date"
+                      value={scheduleStartDate}
+                      onChange={(e) =>
+                        e.target.value && setScheduleStartDate(e.target.value)
+                      }
+                      className="tx-date-input"
+                      onClick={(e) => {
+                        const input = e.currentTarget;
+                        if ('showPicker' in input) {
+                          try {
+                            input.showPicker();
+                          } catch {
+                            // بعض المتصفحات ترفض showPicker قبل تفاعل المستخدم
+                          }
+                        }
+                      }}
+                    />
+                    <span className="tx-date-input-label">
+                      {formatDateDisplay(scheduleStartDate)}
+                    </span>
+                  </div>
+                </div>
+
+                {scheduleFrequency === 'weekly' && (
+                  <div className="form-select">
+                    <label className="form-select-label">
+                      أول يوم من الأسبوع
+                    </label>
+                    <select
+                      value={scheduleWeekStart}
+                      onChange={(e) =>
+                        setScheduleWeekStart(Number(e.target.value))
+                      }
+                    >
+                      {DAY_NAMES_AR.map((label, idx) => (
+                        <option key={idx} value={idx === 6 ? 6 : idx}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
             )}
 
             {editing && executedCount !== undefined && executedCount > 0 && (
@@ -612,12 +838,14 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                 <InlineWarning>
                   {`هذه الخطة لها دفعات منفَّذة. بعض الحقول قد تكون مقفلة.`}
                 </InlineWarning>
-                <InlineWarning>
-                  تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
-                  لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
-                  «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
-                  ({executedCount}) لن تتأثر.
-                </InlineWarning>
+                {!editingManual && !convertingToManual && (
+                  <InlineWarning>
+                    تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
+                    لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
+                    «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
+                    ({executedCount}) لن تتأثر.
+                  </InlineWarning>
+                )}
               </>
             )}
 
