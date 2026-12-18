@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -48,11 +49,11 @@ interface Props {
 
 const ADD_WALLET_VALUE = '__ADD_WALLET__';
 
-const NATURE_LABELS: Record<PlanAccountingNature, string> = {
-  expense: 'مصروف',
-  income: 'إيراد',
-  transfer: 'تحويل',
-};
+const NATURE_LABELS = (key: PlanAccountingNature): string => ({
+  expense: t('tx.type.expense'),
+  income: t('tx.type.income'),
+  transfer: t('tx.type.transfer'),
+})[key];
 
 export function PlanPaymentDialog({
   open,
@@ -299,14 +300,14 @@ export function PlanPaymentDialog({
     setError(null);
     setBusy(true);
     try {
-      if (!plan) throw new Error('الخطة غير موجودة.');
-      if (walletId === null) throw new Error('يجب اختيار محفظة.');
+      if (!plan) throw new Error(t('plan.notFoundDot'));
+      if (walletId === null) throw new Error(t('tx.chooseWalletDot'));
 
       const amountStr = parseAmountInput(amount).trim();
-      if (amountStr === '') throw new Error('يجب إدخال المبلغ.');
+      if (amountStr === '') throw new Error(t('tx.enterAmountDot'));
       const storedAmount = toStoredAmount(amountStr);
       if (storedAmount <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
+        throw new Error(t('svc.recurring.amountPositive'));
       }
 
       const input: Parameters<typeof executePlanPayment>[0] = {
@@ -323,10 +324,10 @@ export function PlanPaymentDialog({
         if (!sameCurrency) {
           const destStr = parseAmountInput(destAmount).trim();
           if (destStr === '') {
-            throw new Error('يجب إدخال المبلغ المستلم.');
+            throw new Error(t('tx.enterReceivedDot'));
           }
           if (rate.trim() === '') {
-            throw new Error('يجب إدخال سعر الصرف.');
+            throw new Error(t('tx.enterRateDot'));
           }
           input.destinationAmountStored = toStoredAmount(destStr);
           const parsed = parseExchangeRate(
@@ -341,12 +342,12 @@ export function PlanPaymentDialog({
         if (feeEnabled) {
           const feeStr = parseAmountInput(feeAmount).trim();
           if (feeStr === '') {
-            throw new Error('يجب إدخال قيمة الرسوم.');
+            throw new Error(t('tx.enterFeeDot'));
           }
           input.feeStored = toStoredAmount(feeStr);
           input.feeCurrency = feeCurrency;
           if (feeCategoryId === null) {
-            throw new Error('يجب اختيار تصنيف للرسوم.');
+            throw new Error(t('tx.chooseFeeCategoryDot'));
           }
           input.feeCategoryId = feeCategoryId;
         }
@@ -359,10 +360,10 @@ export function PlanPaymentDialog({
         if (!sameCurrency) {
           const destStr = parseAmountInput(destAmount).trim();
           if (destStr === '') {
-            throw new Error('يجب إدخال المبلغ المستحق.');
+            throw new Error(t('tx.enterDueDot'));
           }
           if (rate.trim() === '') {
-            throw new Error('يجب إدخال سعر الصرف.');
+            throw new Error(t('tx.enterRateDot'));
           }
           input.destinationAmountStored = toStoredAmount(destStr);
           const parsed = parseExchangeRate(
@@ -378,7 +379,7 @@ export function PlanPaymentDialog({
       await executePlanPayment(input);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -393,7 +394,7 @@ export function PlanPaymentDialog({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title="تنفيذ دفعة">
+      <Modal open={open} onClose={onClose} title={t('tx.executePayment')}>
         <div className="modal-body">
           <div className="tx-form">
             <div className="pp-header">
@@ -404,7 +405,7 @@ export function PlanPaymentDialog({
                 </span>
               </div>
               <div className="pp-header-right">
-                <span className="pp-expected-label">المتوقَّع</span>
+                <span className="pp-expected-label">{t('plan.expected')}</span>
                 <span className="pp-expected-amount">
                   {formatAmount(payment.expectedAmount, planDp)}{' '}
                   {planSymbol}
@@ -425,7 +426,7 @@ export function PlanPaymentDialog({
                     }`}
                     onClick={() => setNature(n)}
                   >
-                    {NATURE_LABELS[n]}
+                    {NATURE_LABELS(n)}
                   </button>
                 ))}
               </div>
@@ -433,21 +434,21 @@ export function PlanPaymentDialog({
 
             {!isTwoWallet && nature === 'expense' && (
               <div className="form-select">
-                <label className="form-select-label">الاتجاه</label>
+                <label className="form-select-label">{t('tx.direction')}</label>
                 <select
                   value={direction}
                   onChange={(e) =>
                     setDirection(e.target.value as PlanDirection)
                   }
                 >
-                  <option value="pay">دفع</option>
-                  <option value="receive">قبض</option>
+                  <option value="pay">{t('debt.pay')}</option>
+                  <option value="receive">{t('debt.receive')}</option>
                 </select>
               </div>
             )}
 
            <div className="form-select">
-              <label className="form-select-label">المحفظة</label>
+              <label className="form-select-label">{t('common.wallet')}</label>
               <select
                 value={walletId ?? ''}
                 onChange={(e) => {
@@ -459,7 +460,7 @@ export function PlanPaymentDialog({
                   setWalletId(v === '' ? null : Number(v));
                 }}
               >
-                <option value="">— اختر —</option>
+                <option value="">{t('common.chooseDash')}</option>
                 {(wallets ?? []).map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {walletOptionLabel(w)}
@@ -467,13 +468,13 @@ export function PlanPaymentDialog({
                 ))}
                 <option disabled>──────────</option>
                 <option value={ADD_WALLET_VALUE}>
-                  + إضافة محفظة جديدة
+                  {t('wallet.addNewPlus')}
                 </option>
               </select>
             </div>
 
             {walletId === null && (
-              <InlineWarning>يجب اختيار محفظة.</InlineWarning>
+              <InlineWarning>{t('tx.chooseWalletDot')}</InlineWarning>
             )}
 
             <div className="tx-amount-row">
@@ -481,10 +482,10 @@ export function PlanPaymentDialog({
                 id="pp-amount"
                 label={
                   isTwoWallet
-                    ? 'المبلغ الصادر'
+                    ? t('tx.outgoingAmount')
                     : nature === 'income'
-                    ? 'المبلغ المقبوض'
-                    : 'المبلغ المدفوع'
+                    ? t('tx.receivedAmount2')
+                    : t('tx.paidAmount')
                 }
                 value={amount}
                 onValueChange={setAmount}
@@ -498,7 +499,7 @@ export function PlanPaymentDialog({
 
             {exceedsBalance && (
               <InlineWarning>
-                المبلغ يتجاوز رصيد المحفظة الحالي (
+                {t('tx.exceedsBalanceParen')}
                 {formatAmount(selectedBalance, walletDp)} {walletSymbol}).
               </InlineWarning>
             )}
@@ -510,8 +511,8 @@ export function PlanPaymentDialog({
                     id="pp-dest-amount"
                     label={
                       isTwoWallet
-                        ? 'المبلغ المستلم'
-                        : 'المبلغ المستحق للخطة'
+                        ? t('tx.receivedAmount')
+                        : t('plan.totalDue')
                     }
                     value={destAmount}
                     onValueChange={setDestAmount}
@@ -525,7 +526,7 @@ export function PlanPaymentDialog({
 
                 <AmountField
                   id="pp-rate"
-                  label="سعر الصرف"
+                  label={t('tx.exchangeRate')}
                   value={rate}
                   onValueChange={setRate}
                 />
@@ -540,7 +541,7 @@ export function PlanPaymentDialog({
                     checked={feeEnabled}
                     onChange={(e) => setFeeEnabled(e.target.checked)}
                   />
-                  <span>توجد رسوم تحويل</span>
+                  <span>{t('tx.hasFee')}</span>
                 </label>
 
                 {feeEnabled && (
@@ -548,7 +549,7 @@ export function PlanPaymentDialog({
                     <div className="tx-amount-row">
                       <AmountField
                         id="pp-fee"
-                        label="قيمة الرسوم"
+                        label={t('tx.feeAmount')}
                         value={feeAmount}
                         onValueChange={setFeeAmount}
                       />
@@ -562,17 +563,17 @@ export function PlanPaymentDialog({
                         className="payment-fee-currency"
                       >
                         <option value="source">
-                          {walletSymbol || 'عملة المصدر'}
+                          {walletSymbol || t('tx.sourceCurrency')}
                         </option>
                         <option value="destination">
-                          {planSymbol || 'عملة الهدف'}
+                          {planSymbol || t('tx.targetCurrency')}
                         </option>
                       </select>
                     </div>
 
                     <div className="form-select">
                       <label className="form-select-label">
-                        تصنيف الرسوم
+                        {t('tx.feeCategory')}
                       </label>
                       <select
                         value={feeCategoryId ?? ''}
@@ -584,7 +585,7 @@ export function PlanPaymentDialog({
                           )
                         }
                       >
-                        <option value="">— اختر —</option>
+                        <option value="">{t('common.chooseDash')}</option>
                         {(categories ?? [])
                           .filter(
                             (c) =>
@@ -605,7 +606,7 @@ export function PlanPaymentDialog({
             {!isTwoWallet && (
               <div className="form-select">
                 <label className="form-select-label">
-                  التصنيف (اختياري)
+                  {t('common.categoryOptional')}
                 </label>
                 <select
                   value={categoryId ?? ''}
@@ -617,7 +618,7 @@ export function PlanPaymentDialog({
                     )
                   }
                 >
-                  <option value="">— بدون —</option>
+                  <option value="">{t('common.none')}</option>
                   {(categories ?? []).map((c) => (
                     <option key={c.id} value={String(c.id)}>
                       {c.name}
@@ -631,10 +632,10 @@ export function PlanPaymentDialog({
               <div className="pp-summary">
                 <span className="pp-summary-label">
                   {isTwoWallet
-                    ? 'سيخرج من المحفظة:'
+                    ? t('tx.willLeaveColon')
                     : nature === 'income'
-                    ? 'سيُضاف للمحفظة:'
-                    : 'سيخرج من المحفظة:'}
+                    ? t('tx.willAddColon')
+                    : t('tx.willLeaveColon')}
                 </span>
                 <span className="pp-summary-value">
                   {formatAmount(preview.walletAmount, walletDp)}{' '}
@@ -672,7 +673,7 @@ export function PlanPaymentDialog({
                 className="tx-date-toggle"
                 onClick={handleToggleDate}
               >
-                {isToday ? 'أمس' : 'اليوم'}
+                {isToday ? t('common.yesterday') : t('common.todayShort')}
               </button>
             </div>
 
@@ -685,7 +686,7 @@ export function PlanPaymentDialog({
                 placeholder=" "
                 autoComplete="off"
               />
-              <label htmlFor="pp-notes">ملاحظات (اختياري)</label>
+              <label htmlFor="pp-notes">{t('common.notesOptional')}</label>
             </div>
           </div>
         </div>
@@ -703,7 +704,7 @@ export function PlanPaymentDialog({
             onClick={handleSave}
             disabled={cannotSave}
           >
-            {busy ? '...' : 'تنفيذ'}
+            {busy ? '...' : t('common.execute')}
           </button>
           <button
             type="button"
@@ -711,7 +712,7 @@ export function PlanPaymentDialog({
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type {
@@ -24,35 +25,35 @@ interface Props {
   onCreated: (id: number) => void;
 }
 
-const TYPE_LABELS: Record<PlanType, string> = {
-  installment: 'تقسيط',
-  association: 'جمعية',
-  project: 'مشروع',
-  rent: 'إيجار',
-  saving: 'ادخار',
-};
+const TYPE_LABELS = (key: PlanType): string => ({
+  installment: t('templates.installment'),
+  association: t('templates.association'),
+  project: t('templates.project'),
+  rent: t('templates.rent'),
+  saving: t('templates.saving'),
+})[key];
 
-const FREQUENCY_LABELS: Record<ScheduleFrequency, string> = {
-  daily: 'يومي',
-  weekly: 'أسبوعي',
-  semi_monthly: 'نصف شهري',
-  monthly: 'شهري',
-  quarterly: 'ربع سنوي',
-};
+const FREQUENCY_LABELS = (key: ScheduleFrequency): string => ({
+  daily: t('plan.daily'),
+  weekly: t('plan.weekly'),
+  semi_monthly: t('plan.semiMonthly'),
+  monthly: t('plan.monthly'),
+  quarterly: t('plan.quarterly'),
+})[key];
 
-const POSITION_LABELS: Record<SchedulePosition, string> = {
-  first: 'أول المدة',
-  last: 'آخر المدة',
-};
+const POSITION_LABELS = (key: SchedulePosition): string => ({
+  first: t('plan.positionFirst'),
+  last: t('plan.positionLast'),
+})[key];
 
 const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
+  t('common.daySun'),
+  t('common.dayMon'),
+  t('common.dayTue'),
+  t('common.dayWed'),
+  t('common.dayThu'),
+  t('common.dayFri'),
+  t('common.daySat'),
 ];
 
 const MANAGE_VALUE = '__MANAGE__';
@@ -97,8 +98,8 @@ export function PlanTemplatesDialog({
   if (!open) return null;
 
   const all = templates ?? [];
-  const customs: PlanTemplateView[] = all.filter((t) => !t.builtIn);
-  const builtIns: PlanTemplateView[] = all.filter((t) => t.builtIn);
+  const customs: PlanTemplateView[] = all.filter((tpl) => !tpl.builtIn);
+  const builtIns: PlanTemplateView[] = all.filter((tpl) => tpl.builtIn);
 
   const handleCreate = async () => {
     setBusy(true);
@@ -119,7 +120,7 @@ export function PlanTemplatesDialog({
       onCreated(id);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setBusy(false);
     }
   };
@@ -132,35 +133,35 @@ export function PlanTemplatesDialog({
       await deletePlanTemplate(deleteId);
       setDeleteId(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="إدارة القوالب">
+    <Modal open={open} onClose={onClose} title={t('templates.manage')}>
       <div className="modal-body">
         {error !== null && <InlineWarning>{error}</InlineWarning>}
 
-        <div className="plan-preview-title">قوالبك الخاصة</div>
+        <div className="plan-preview-title">{t('templates.custom')}</div>
         {customs.length === 0 && (
           <InlineWarning>
-            لا قوالب خاصة بعد — أنشئ قالبك الأول من النموذج بالأسفل.
+            {t('templates.noneCustomFull')}
           </InlineWarning>
         )}
-        {customs.map((t) => (
-          <div key={String(t.id)} className="pt-row">
+        {customs.map((tpl) => (
+          <div key={String(tpl.id)} className="pt-row">
             <div className="pt-row-text">
-              <span className="pt-row-name">{t.name}</span>
+              <span className="pt-row-name">{tpl.name}</span>
               <span className="pt-row-summary">
-                {formatTemplateSummary(t)}
+                {formatTemplateSummary(tpl)}
               </span>
             </div>
-            {deleteId === t.id ? (
+            {deleteId === tpl.id ? (
               <div className="pt-row-confirm">
                 <InlineWarning>
-                  سيُحذف القالب — الخطط المُنشأة به سابقاً لا تتأثر.
+                  {t('templates.deleteHintFull')}
                 </InlineWarning>
                 <div className="ppa-actions">
                   <button
@@ -169,7 +170,7 @@ export function PlanTemplatesDialog({
                     onClick={handleDelete}
                     disabled={busy}
                   >
-                    {busy ? '...' : 'تأكيد الحذف'}
+                    {busy ? '...' : t('common.confirmDelete')}
                   </button>
                   <button
                     type="button"
@@ -177,7 +178,7 @@ export function PlanTemplatesDialog({
                     onClick={() => setDeleteId(null)}
                     disabled={busy}
                   >
-                    رجوع
+                    {t('common.back')}
                   </button>
                 </div>
               </div>
@@ -185,53 +186,53 @@ export function PlanTemplatesDialog({
               <button
                 type="button"
                 className="modal-btn secondary pt-row-delete"
-                onClick={() => setDeleteId(t.id)}
+                onClick={() => setDeleteId(tpl.id)}
                 disabled={busy}
               >
-                حذف
+                {t('common.delete')}
               </button>
             )}
           </div>
         ))}
 
-        <div className="plan-preview-title">القوالب المدمجة — لا تُحذف ولا تُعدل</div>
-        {builtIns.map((t) => (
-          <div key={String(t.id)} className="pt-row">
+        <div className="plan-preview-title">{t('templates.builtinLocked')}</div>
+        {builtIns.map((tpl) => (
+          <div key={String(tpl.id)} className="pt-row">
             <div className="pt-row-text">
               <span className="pt-row-name">
-                {t.name}{' '}
-                <span className="plan-type-badge">مدمج</span>
+                {tpl.name}{' '}
+                <span className="plan-type-badge">{t('templates.builtinTag')}</span>
               </span>
               <span className="pt-row-summary">
-                {formatTemplateSummary(t)}
+                {formatTemplateSummary(tpl)}
               </span>
             </div>
           </div>
         ))}
 
-        <div className="plan-preview-title">إنشاء قالب خاص</div>
+        <div className="plan-preview-title">{t('templates.create')}</div>
         <div className="tx-form">
           <FloatingInput
             id="plan-template-name"
-            label="اسم القالب"
+            label={t('templates.name')}
             value={name}
             onChange={setName}
           />
           <div className="form-select">
-            <label className="form-select-label">النوع</label>
+            <label className="form-select-label">{t('common.type')}</label>
             <select
               value={planType}
               onChange={(e) => setPlanType(e.target.value as PlanType)}
             >
               {(Object.keys(TYPE_LABELS) as PlanType[]).map((k) => (
                 <option key={k} value={k}>
-                  {TYPE_LABELS[k]}
+                  {TYPE_LABELS(k)}
                 </option>
               ))}
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">الفاصل</label>
+            <label className="form-select-label">{t('plan.frequency')}</label>
             <select
               value={frequency}
               onChange={(e) =>
@@ -241,14 +242,14 @@ export function PlanTemplatesDialog({
               {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
                 (k) => (
                   <option key={k} value={k}>
-                    {FREQUENCY_LABELS[k]}
+                    {FREQUENCY_LABELS(k)}
                   </option>
                 ),
               )}
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">الموضع</label>
+            <label className="form-select-label">{t('plan.position')}</label>
             <select
               value={position}
               onChange={(e) =>
@@ -258,7 +259,7 @@ export function PlanTemplatesDialog({
               {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
                 (k) => (
                   <option key={k} value={k}>
-                    {POSITION_LABELS[k]}
+                    {POSITION_LABELS(k)}
                   </option>
                 ),
               )}
@@ -266,14 +267,14 @@ export function PlanTemplatesDialog({
           </div>
           <FloatingInput
             id="plan-template-count"
-            label="عدد الدفعات"
+            label={t('plan.paymentsCount')}
             value={count}
             onChange={(v) => setCount(v.replace(/[^\d]/g, ''))}
           />
           {frequency === 'weekly' && (
             <div className="form-select">
               <label className="form-select-label">
-                أول يوم من الأسبوع
+                {t('common.weekStart')}
               </label>
               <select
                 value={weekStart}
@@ -293,7 +294,7 @@ export function PlanTemplatesDialog({
             onClick={handleCreate}
             disabled={busy}
           >
-            {busy ? '...' : 'إنشاء القالب'}
+            {busy ? '...' : t('templates.createThe')}
           </button>
         </div>
       </div>
@@ -305,7 +306,7 @@ export function PlanTemplatesDialog({
           onClick={onClose}
           disabled={busy}
         >
-          إغلاق
+          {t('common.close')}
         </button>
       </div>
     </Modal>

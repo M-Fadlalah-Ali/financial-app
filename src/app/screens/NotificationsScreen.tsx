@@ -9,7 +9,7 @@ import { recordDueRecurring } from '../../services/recurringService';
 import { todayISO } from '../utils/date';
 import { formatAmount } from '../utils/format';
 import { formatDateDisplay } from '../utils/date';
-import { useT, tParams } from '../i18n';
+import {useT, tParams, resolveServiceError} from '../i18n';
 import {
   FREQUENCY_LABELS,
   POSITION_LABELS,
@@ -51,7 +51,7 @@ export function NotificationsScreen({
       await recordDueRecurring(ruleId, todayISO());
       setRecordingId(null);
     } catch (e) {
-      setRecordError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setRecordError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setRecordingId(null);
     }
   };
@@ -106,8 +106,8 @@ export function NotificationsScreen({
                   <span className="notif-row-sub">
                     {formatAmount(rule.amount, decimalPlaces)}{' '}
                     {currencySymbol} — {walletName} —{' '}
-                    {FREQUENCY_LABELS[rule.frequency]} —{' '}
-                    {POSITION_LABELS[rule.position]}
+                    {FREQUENCY_LABELS(rule.frequency)} —{' '}
+                    {POSITION_LABELS(rule.position)}
                   </span>
                 </div>
                 <button

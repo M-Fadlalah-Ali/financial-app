@@ -6,7 +6,7 @@ import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
 import { formatDateShort } from '../utils/date';
-import { toDisplayDigits, useT } from '../i18n';
+import {toDisplayDigits, t, useT} from '../i18n';
 import '../styles/search.css';
 
 /*
@@ -23,19 +23,19 @@ interface Props {
   onOpenDebt?: (debtId: number) => void;
 }
 
-const TYPE_LABELS: Record<EventType, string> = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
-  TRANSFER: 'تحويل',
-  TRANSFER_FEE: 'رسوم تحويل',
-  DEBT_CREATION: 'دين',
-  DEBT_PAYMENT: 'سداد دين',
-  DEBT_RECEIPT: 'قبض دين',
-  RETURN_EXPENSE: 'مرتجع مصروف',
-  RETURN_INCOME: 'مرتجع إيراد',
-  ADJUSTMENT: 'تسوية',
-  INITIAL_BALANCE: 'رصيد بدئي',
-};
+const TYPE_LABELS = (key: EventType): string => ({
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
+  TRANSFER: t('tx.type.transfer'),
+  TRANSFER_FEE: t('tx.type.transferFee'),
+  DEBT_CREATION: t('tx.type.debt'),
+  DEBT_PAYMENT: t('tx.type.debtPayment'),
+  DEBT_RECEIPT: t('tx.type.debtReceipt'),
+  RETURN_EXPENSE: t('tx.type.returnExpense'),
+  RETURN_INCOME: t('tx.type.returnIncome'),
+  ADJUSTMENT: t('tx.adjustment'),
+  INITIAL_BALANCE: t('tx.type.initialBalance'),
+})[key];
 
 function sectionTitle(
   base: string,
@@ -137,13 +137,13 @@ export function SearchScreen({
                     const typeLabel = (() => {
                       if (e.type === 'ADJUSTMENT') {
                         return e.adjustmentDirection === 'INCREASE'
-                          ? 'تسوية زيادة'
-                          : 'تسوية نقصان';
+                          ? t('tx.adjustIncrease')
+                          : t('tx.adjustDecrease');
                       }
                       if (e.type === 'DEBT_CREATION') {
-                        return e.debtType === 'PAYABLE' ? 'اقتراض' : 'إقراض';
+                        return e.debtType === 'PAYABLE' ? t('debt.borrowing') : t('debt.lending');
                       }
-                      return TYPE_LABELS[e.type];
+                      return TYPE_LABELS(e.type);
                     })();
                     const amountCls = (() => {
                       if (e.type === 'INCOME') return 'amount-income';

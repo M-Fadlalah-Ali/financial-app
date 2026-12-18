@@ -1,3 +1,4 @@
+import {t, tParams} from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -9,7 +10,7 @@ import type {
 } from '../../db/types';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
-import { toDisplayDigits } from '../i18n';
+import {} from '../i18n';
 import '../styles/filters.css';
 import '../styles/plans.css';
 
@@ -20,27 +21,27 @@ interface Props {
 
 type StatusFilter = 'all' | 'active' | 'frozen' | 'completed' | 'archived';
 
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: 'الكل',
-  active: 'نشطة',
-  frozen: 'مجمَّدة',
-  completed: 'مكتملة',
-  archived: 'مؤرشفة',
-};
+const STATUS_LABELS = (key: StatusFilter): string => ({
+  all: t('common.all'),
+  active: t('common.activeF'),
+  frozen: t('plan.frozenF'),
+  completed: t('plan.completedF'),
+  archived: t('common.archivedF'),
+})[key];
 
-const TYPE_LABELS: Record<PlanType, string> = {
-  installment: 'تقسيط',
-  association: 'جمعية',
-  project: 'مشروع',
-  rent: 'إيجار',
-  saving: 'ادخار',
-};
+const TYPE_LABELS = (key: PlanType): string => ({
+  installment: t('templates.installment'),
+  association: t('templates.association'),
+  project: t('templates.project'),
+  rent: t('templates.rent'),
+  saving: t('templates.saving'),
+})[key];
 
-const STATUS_BADGE: Record<'active' | 'frozen' | 'completed', string> = {
-  active: 'نشطة',
-  frozen: 'مجمَّدة',
-  completed: 'مكتملة',
-};
+const STATUS_BADGE = (key: 'active' | 'frozen' | 'completed'): string => ({
+  active: t('common.activeF'),
+  frozen: t('plan.frozenF'),
+  completed: t('plan.completedF'),
+})[key];
 
 export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -92,7 +93,7 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
   if (!data) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="الخطط المالية" onBack={onBack} />
+        <ScreenHeader title={t('plan.financialPlans')} onBack={onBack} />
       </div>
     );
   }
@@ -111,26 +112,26 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
   const emptyMessage = (): string => {
     switch (statusFilter) {
       case 'archived':
-        return 'لا توجد خطط مؤرشفة.';
+        return t('plan.noneArchivedDot');
       case 'frozen':
-        return 'لا توجد خطط مجمَّدة.';
+        return t('plan.noneFrozenDot');
       case 'completed':
-        return 'لا توجد خطط مكتملة.';
+        return t('plan.noneCompletedDot');
       case 'active':
-        return 'لا توجد خطط نشطة.';
+        return t('plan.noneActiveDot');
       default:
-        return 'لا توجد خطط.';
+        return t('plan.noneDot');
     }
   };
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="الخطط المالية" onBack={onBack} />
+      <ScreenHeader title={t('plan.financialPlans')} onBack={onBack} />
 
       <div className="main-body">
         <div className="filters-row">
           <div className="filter-cell">
-            <span className="filter-label">الحالة</span>
+            <span className="filter-label">{t('common.status')}</span>
             <select
               className={`filter-select${
                 statusFilter !== 'all' ? ' selected' : ''
@@ -142,7 +143,7 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
             >
               {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
                 <option key={k} value={k}>
-                  {STATUS_LABELS[k]}
+                  {STATUS_LABELS(k)}
                 </option>
               ))}
             </select>
@@ -182,13 +183,13 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
                     <div className="plan-row-header-right">
                       <span className="plan-name">{plan.name}</span>
                       <span className="plan-type-badge">
-                        {TYPE_LABELS[plan.type]}
+                        {TYPE_LABELS(plan.type)}
                       </span>
                       {plan.isArchived ? (
-                        <span className="plan-status-tag">مؤرشف</span>
+                        <span className="plan-status-tag">{t('common.archivedM')}</span>
                       ) : (
                         <span className="plan-status-tag">
-                          {STATUS_BADGE[plan.status]}
+                          {STATUS_BADGE(plan.status)}
                         </span>
                       )}
                     </div>
@@ -206,7 +207,7 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
                     </div>
                     <span className="plan-progress-text">
                       {/* ع5 (مواصفة 2.13.0 §3.3): عدّ الدفعات عبر الأنبوب الموحد. */}
-                      {toDisplayDigits(`${prog.executed} من ${prog.total}`)}
+                      {tParams('common.xOfY', { x: prog.executed, y: prog.total })}
                     </span>
                   </div>
                 </div>
@@ -220,7 +221,7 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
           className="settings-add-button"
           onClick={openAdd}
         >
-          + إضافة خطة
+          {t('plan.addPlus')}
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -37,32 +38,32 @@ interface Props {
   onClose: () => void;
 }
 
-export const FREQUENCY_LABELS: Record<ScheduleFrequency, string> = {
-  daily: 'يومي',
-  weekly: 'أسبوعي',
-  semi_monthly: 'نصف شهري',
-  monthly: 'شهري',
-  quarterly: 'ربع سنوي',
-};
+export const FREQUENCY_LABELS = (key: ScheduleFrequency): string => ({
+  daily: t('plan.daily'),
+  weekly: t('plan.weekly'),
+  semi_monthly: t('plan.semiMonthly'),
+  monthly: t('plan.monthly'),
+  quarterly: t('plan.quarterly'),
+})[key];
 
-export const POSITION_LABELS: Record<SchedulePosition, string> = {
-  first: 'أول المدة',
-  last: 'آخر المدة',
-};
+export const POSITION_LABELS = (key: SchedulePosition): string => ({
+  first: t('plan.positionFirst'),
+  last: t('plan.positionLast'),
+})[key];
 
 const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
+  t('common.daySun'),
+  t('common.dayMon'),
+  t('common.dayTue'),
+  t('common.dayWed'),
+  t('common.dayThu'),
+  t('common.dayFri'),
+  t('common.daySat'),
 ];
 
 const TYPE_LABELS = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
 } as const;
 
 /**
@@ -126,7 +127,7 @@ export function RecurringDialog({
         .table('recurringTransactions')
         .get(ruleId)) as RecurringTransaction | undefined;
       if (!rule) {
-        setError('التكرار غير موجود.');
+        setError(t('svc.recurring.notFound'));
         return;
       }
       setName(rule.name);
@@ -156,10 +157,10 @@ export function RecurringDialog({
     setError(null);
     try {
       if (walletId === '') {
-        throw new Error('اختر المحفظة.');
+        throw new Error(t('recurring.chooseWalletDot'));
       }
       if (categoryId === '') {
-        throw new Error('اختر التصنيف.');
+        throw new Error(t('recurring.chooseCategoryDot'));
       }
       const input: RecurringInput = {
         name,
@@ -188,7 +189,7 @@ export function RecurringDialog({
       setBusy(false);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setBusy(false);
     }
   };
@@ -202,7 +203,7 @@ export function RecurringDialog({
       setBusy(false);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setBusy(false);
     }
   };
@@ -212,19 +213,19 @@ export function RecurringDialog({
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={ruleId === undefined ? 'إضافة تكرار' : 'تعديل التكرار'}>
+    <Modal open={open} onClose={onClose} title={ruleId === undefined ? t('recurring.add') : t('recurring.edit')}>
       <div className="modal-body">
         {error !== null && <InlineWarning>{error}</InlineWarning>}
 
         <div className="tx-form">
           <FloatingInput
             id="rec-name"
-            label="الاسم — مثال: راتب شهري"
+            label={t('recurring.nameLabel')}
             value={name}
             onChange={setName}
           />
           <div className="form-select">
-            <label className="form-select-label">النوع</label>
+            <label className="form-select-label">{t('common.type')}</label>
             <select
               value={type}
               onChange={(e) => {
@@ -240,7 +241,7 @@ export function RecurringDialog({
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">المحفظة</label>
+            <label className="form-select-label">{t('common.wallet')}</label>
             <select
               value={walletId}
               onChange={(e) => setWalletId(e.target.value)}
@@ -255,13 +256,17 @@ export function RecurringDialog({
           </div>
           <AmountField
             id="rec-amount"
-            label={`المبلغ${selectedWallet !== undefined ? '' : ' (اختر المحفظة أولاً)'}`}
+            label={
+                selectedWallet !== undefined
+                  ? t('common.amount')
+                  : t('tx.amountChooseWalletFirst')
+              }
             value={amount}
             onValueChange={setAmount}
             disabled={busy}
           />
           <div className="form-select">
-            <label className="form-select-label">التصنيف</label>
+            <label className="form-select-label">{t('common.category')}</label>
             <select
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
@@ -275,7 +280,7 @@ export function RecurringDialog({
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">الفاصل</label>
+            <label className="form-select-label">{t('plan.frequency')}</label>
             <select
               value={frequency}
               onChange={(e) =>
@@ -285,14 +290,14 @@ export function RecurringDialog({
               {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
                 (k) => (
                   <option key={k} value={k}>
-                    {FREQUENCY_LABELS[k]}
+                    {FREQUENCY_LABELS(k)}
                   </option>
                 ),
               )}
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">الموضع</label>
+            <label className="form-select-label">{t('plan.position')}</label>
             <select
               value={position}
               onChange={(e) =>
@@ -302,14 +307,14 @@ export function RecurringDialog({
               {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
                 (k) => (
                   <option key={k} value={k}>
-                    {POSITION_LABELS[k]}
+                    {POSITION_LABELS(k)}
                   </option>
                 ),
               )}
             </select>
           </div>
           <div className="form-select">
-            <label className="form-select-label">تاريخ البدء</label>
+            <label className="form-select-label">{t('plan.startDate')}</label>
             <input
               type="date"
               value={startDate}
@@ -319,7 +324,7 @@ export function RecurringDialog({
           {frequency === 'weekly' && (
             <div className="form-select">
               <label className="form-select-label">
-                أول يوم من الأسبوع
+                {t('common.weekStart')}
               </label>
               <select
                 value={weekStart}
@@ -335,19 +340,19 @@ export function RecurringDialog({
           )}
           <FloatingInput
             id="rec-notes"
-            label="ملاحظة تُنقل لكل حركة (اختياري)"
+            label={t('recurring.notesOptionalLabel')}
             value={notes}
             onChange={setNotes}
           />
           {ruleId !== undefined && (
             <div className="form-select">
-              <label className="form-select-label">الحالة</label>
+              <label className="form-select-label">{t('common.status')}</label>
               <select
                 value={isActive ? '1' : '0'}
                 onChange={(e) => setIsActive(e.target.value === '1')}
               >
-                <option value="1">نشطة — تُموَّل في موعدها</option>
-                <option value="0">موقوفة — لا تمويل</option>
+                <option value="1">{t('recurring.activeOption')}</option>
+                <option value="0">{t('recurring.suspendedOption')}</option>
               </select>
             </div>
           )}
@@ -355,7 +360,7 @@ export function RecurringDialog({
 
         {ruleId !== undefined && confirmDelete && (
           <InlineWarning>
-            سيُحذف التكرار — الحركات المُنشأة به سابقاً لا تتأثر.
+            {t('recurring.deleteHintFull')}
           </InlineWarning>
         )}
       </div>
@@ -368,7 +373,7 @@ export function RecurringDialog({
             onClick={() => setConfirmDelete(true)}
             disabled={busy}
           >
-            حذف التكرار
+            {t('recurring.deleteBtn')}
           </button>
         )}
         {ruleId !== undefined && confirmDelete && (
@@ -378,7 +383,7 @@ export function RecurringDialog({
             onClick={handleDelete}
             disabled={busy}
           >
-            {busy ? '...' : 'تأكيد الحذف'}
+            {busy ? '...' : t('common.confirmDelete')}
           </button>
         )}
         <button
@@ -387,7 +392,7 @@ export function RecurringDialog({
           onClick={handleSave}
           disabled={busy}
         >
-          {busy ? '...' : 'حفظ'}
+          {busy ? '...' : t('common.save')}
         </button>
       </div>
     </Modal>

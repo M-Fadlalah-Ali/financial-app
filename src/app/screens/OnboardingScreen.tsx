@@ -20,16 +20,16 @@ interface Props {
 }
 
 const THEME_OPTIONS = [
-  { value: 'system', label: 'النظام' },
-  { value: 'light', label: 'النهاري' },
-  { value: 'dark', label: 'الليلي' },
+  { value: 'system', label: t('settings.system') },
+  { value: 'light', label: t('settings.light') },
+  { value: 'dark', label: t('settings.dark') },
 ] as const;
 
-const GROUP_TITLES: Record<CatalogCurrency['group'], string> = {
-  pinned: 'الأكثر استخداماً',
-  arabic: 'العملات العربية',
-  world: 'دول أخرى',
-};
+const GROUP_TITLES = (key: CatalogCurrency['group']): string => ({
+  pinned: t('common.mostUsed'),
+  arabic: t('currency.arabicOnes'),
+  world: t('tx.otherCountries'),
+})[key];
 
 /**
  * شاشة الدخول الأولى (02 §4.0 مع إضافتيَن من صاحب المشروع ب5،
@@ -45,7 +45,7 @@ export function OnboardingScreen({ onDone }: Props) {
   const [currency, setCurrency] = useState<CatalogCurrency | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [walletName, setWalletName] = useState('الصندوق');
+  const [walletName, setWalletName] = useState(t('onboarding.defaultWalletName'));
   const [balance, setBalance] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>(
@@ -83,7 +83,7 @@ export function OnboardingScreen({ onDone }: Props) {
       onDone();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'خطأ غير متوقع.',
+        err instanceof Error ? err.message : t('common.unexpectedError'),
       );
       setBusy(false);
     }
@@ -92,28 +92,27 @@ export function OnboardingScreen({ onDone }: Props) {
   const grouped =
     query.trim() === ''
       ? [
-          { title: GROUP_TITLES.pinned, list: results.filter((c) => c.group === 'pinned') },
-          { title: GROUP_TITLES.arabic, list: results.filter((c) => c.group === 'arabic') },
-          { title: GROUP_TITLES.world, list: results.filter((c) => c.group === 'world') },
+          { title: GROUP_TITLES('pinned'), list: results.filter((c) => c.group === 'pinned') },
+          { title: GROUP_TITLES('arabic'), list: results.filter((c) => c.group === 'arabic') },
+          { title: GROUP_TITLES('world'), list: results.filter((c) => c.group === 'world') },
         ]
-      : [{ title: 'نتائج البحث', list: results }];
+      : [{ title: t('search.results'), list: results }];
 
   return (
     <div className="onboarding">
       <div className="onboarding-inner">
         <h1 className="onboarding-title">
-          مرحباً بك في التطبيق المالي
+          {t('onboarding.welcome')}
         </h1>
         <p className="onboarding-desc">
-          بياناتك تبقى محفوظة على جهازك بالكامل. لنضع الأساسات:
-          اختر عملة رئيسية ومحفظة أولى، وستجد تصنيفات جاهزة.
+          {t('onboarding.localDataColon')} {t('onboarding.pickPrimaryDot')}
         </p>
 
         {error !== null && <div className="form-error">{error}</div>}
 
         <div className="form-select">
           <label className="form-select-label" htmlFor="onb-first-day">
-            اليوم الأول من الأسبوع
+            {t('common.weekStart2')}
           </label>
           <select
             id="onb-first-day"
@@ -121,7 +120,7 @@ export function OnboardingScreen({ onDone }: Props) {
             onChange={(e) => setFirstDay(Number(e.target.value))}
           >
             <option value="" disabled>
-              — اختر —
+              {t('common.chooseDash')}
             </option>
             {WEEK_START_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
@@ -133,7 +132,7 @@ export function OnboardingScreen({ onDone }: Props) {
 
         <div className="form-select">
           <label className="form-select-label" htmlFor="onb-currency">
-            العملة الرئيسية
+            {t('currency.primary')}
           </label>
           <button
             type="button"
@@ -143,13 +142,13 @@ export function OnboardingScreen({ onDone }: Props) {
           >
             {currency
               ? `${currency.name} (${currency.code})`
-              : '— اختر —'}
+              : t('common.chooseDash')}
           </button>
         </div>
 
         <FloatingInput
           id="onb-wallet-name"
-          label="اسم المحفظة الأولى"
+          label={t('onboarding.firstWalletName')}
           value={walletName}
           onChange={setWalletName}
         />
@@ -161,20 +160,20 @@ export function OnboardingScreen({ onDone }: Props) {
           aria-expanded={advancedOpen}
           onClick={() => setAdvancedOpen((v) => !v)}
         >
-          {advancedOpen ? 'أخفِ الخيارات ▴' : 'المزيد من الخيارات ▾'}
+          {advancedOpen ? t('common.hideOptionsUp') : t('common.moreOptionsDown')}
         </button>
 
         {advancedOpen && (
           <>
             <AmountField
               id="onb-balance"
-              label="الرصيد الحالي (اختياري)"
+              label={t('wallet.currentBalanceOptional')}
               value={balance}
               onValueChange={setBalance}
             />
 
             <div className="onb-theme">
-              <div className="form-select-label">وضع العرض</div>
+              <div className="form-select-label">{t('settings.themeMode')}</div>
               <div className="onb-theme-group">
                 {THEME_OPTIONS.map((o) => (
                   <button
@@ -199,19 +198,19 @@ export function OnboardingScreen({ onDone }: Props) {
           disabled={!requiredComplete || busy}
           onClick={handleStart}
         >
-          {busy ? 'جارٍ الإعداد…' : 'ابدأ'}
+          {busy ? t('common.settingUpEllipsis') : t('onboarding.start')}
         </button>
 
         {/* ع7 — سطر الثقة في الذيل. */}
         <p className="onb-privacy">
-          بياناتك على هذا الجهاز فقط — بلا حساب، بلا إنترنت، بلا تتبّع.
+          {t('onboarding.deviceOnlyFull')}
         </p>
       </div>
 
       <Modal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="اختيار العملة الرئيسية"
+        title={t('currency.choosePrimary')}
       >
         <div className="modal-body">
           <input
@@ -219,7 +218,7 @@ export function OnboardingScreen({ onDone }: Props) {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث باسم العملة أو الدولة أو الرمز…"
+            placeholder={t('currency.searchHintDots')}
             autoComplete="off"
           />
           <div className="onb-currency-list">
@@ -253,7 +252,7 @@ export function OnboardingScreen({ onDone }: Props) {
             )}
             {results.length === 0 && (
               <div className="onb-currency-empty">
-                لا نتائج مطابقة.
+                {t('search.noMatchingDot')}
               </div>
             )}
           </div>
@@ -264,7 +263,7 @@ export function OnboardingScreen({ onDone }: Props) {
             className="modal-btn secondary"
             onClick={() => setPickerOpen(false)}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

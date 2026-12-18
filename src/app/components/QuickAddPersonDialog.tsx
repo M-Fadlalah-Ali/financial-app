@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { createPerson } from '../../services/personService';
 import { FloatingInput } from './FloatingInput';
@@ -28,28 +29,28 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
     setError(null);
     try {
       const trimmed = name.trim();
-      if (trimmed === '') throw new Error('الاسم مطلوب.');
+      if (trimmed === '') throw new Error(t('common.nameRequiredDot'));
       const id = await createPerson({ name: trimmed });
       onCreated(id);
       setSuccess(
-        'تمت الإضافة. يمكنك تعديل التفاصيل لاحقاً من الإعدادات.',
+        t('common.addedEditLater'),
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="إضافة شخص">
+    <Modal open={open} onClose={onClose} title={t('people.add')}>
       <div className="modal-body">
         {success !== null && <div className="tx-success">{success}</div>}
         {error !== null && <div className="form-error">{error}</div>}
 
         <FloatingInput
           id="qa-person-name"
-          label="الاسم"
+          label={t('common.name')}
           value={name}
           onChange={setName}
         />
@@ -62,7 +63,7 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
           onClick={handleSave}
           disabled={busy}
         >
-          {busy ? '...' : 'حفظ'}
+          {busy ? '...' : t('common.save')}
         </button>
         <button
           type="button"
@@ -70,7 +71,7 @@ export function QuickAddPersonDialog({ open, onCreated, onClose }: Props) {
           onClick={onClose}
           disabled={busy}
         >
-          إلغاء
+          {t('common.cancel')}
         </button>
       </div>
     </Modal>

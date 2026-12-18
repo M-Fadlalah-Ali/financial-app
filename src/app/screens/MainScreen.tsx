@@ -14,7 +14,7 @@ import { BottomBar, type BottomBarTab } from '../components/BottomBar';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { formatAmount, formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
-import { useT } from '../i18n';
+import {t, useT, tParams} from '../i18n';
 import { toDisplayDigits } from '../i18n';
 import { listNotifications } from '../../services/notificationsService';
 import {
@@ -35,19 +35,19 @@ interface Props {
   onOpenNotifications?: () => void;
 }
 
-const TYPE_LABELS: Record<EventType, string> = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
-  TRANSFER: 'تحويل',
-  TRANSFER_FEE: 'رسوم تحويل',
-  DEBT_CREATION: 'دين',
-  DEBT_PAYMENT: 'سداد دين',
-  DEBT_RECEIPT: 'قبض دين',
-  RETURN_EXPENSE: 'مرتجع مصروف',
-  RETURN_INCOME: 'مرتجع إيراد',
-  ADJUSTMENT: 'تسوية',
-  INITIAL_BALANCE: 'رصيد بدئي',
-};
+const TYPE_LABELS = (key: EventType): string => ({
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
+  TRANSFER: t('tx.type.transfer'),
+  TRANSFER_FEE: t('tx.type.transferFee'),
+  DEBT_CREATION: t('tx.type.debt'),
+  DEBT_PAYMENT: t('tx.type.debtPayment'),
+  DEBT_RECEIPT: t('tx.type.debtReceipt'),
+  RETURN_EXPENSE: t('tx.type.returnExpense'),
+  RETURN_INCOME: t('tx.type.returnIncome'),
+  ADJUSTMENT: t('tx.adjustment'),
+  INITIAL_BALANCE: t('tx.type.initialBalance'),
+})[key];
 
 function todayISO(): string {
   const d = new Date();
@@ -286,17 +286,17 @@ export function MainScreen({
             className="main-card-header"
             onClick={onOpenWallets}
           >
-            <span className="main-card-title">المحافظ</span>
+            <span className="main-card-title">{t('common.wallets')}</span>
             <span className="main-card-arrow">←</span>
           </button>
 
           {!hasActiveCurrency ? (
             <div className="empty-state">
-              <p>لا توجد عملة نشطة. يُرجى تفعيل عملة واحدة على الأقل.</p>
+              <p>{t('currency.noneActiveHint')}</p>
             </div>
           ) : walletRows.length === 0 ? (
             <div className="empty-state">
-              <p>لا توجد محافظ. يُرجى إنشاء محفظة أولاً.</p>
+              <p>{t('wallet.noneHint')}</p>
             </div>
           ) : (
             <>
@@ -319,7 +319,7 @@ export function MainScreen({
                   {totals.map(({ currency, total }) => (
                     <div key={currency.id} className="main-totals-row">
                       <span className="main-totals-label">
-                        مجموع {currency.name}
+          {tParams('main.sumOf', { name: currency.name })}
                       </span>
                       <span>{formatAmountWithSymbol(total, currency)}</span>
                     </div>
@@ -459,7 +459,7 @@ export function MainScreen({
                   <div className="home-plan-head">
                     <span className="home-plan-name">{plan.name}</span>
                     <span className="home-plan-count">
-                      {toDisplayDigits(`${executed} من ${total}`)}
+                      {tParams('common.xOfY', { x: executed, y: total })}
                     </span>
                   </div>
                   <div className="home-plan-bar">
@@ -476,48 +476,47 @@ export function MainScreen({
               ))}
               {homePlans.length > 4 && (
                 <div className="home-plan-more">
-                  و{toDisplayDigits(String(homePlans.length - 4))} أخرى —
-                  افتح تبويب الخطط.
+                  {tParams('main.morePlans', { n: homePlans.length - 4 })} {t('plan.openTabDot')}
                 </div>
               )}
             </>
           ) : homePlans !== undefined ? (
             <div className="budget-card-hint">
-              لا خطط نشطة — أنشئ خطة من تبويب الخطط.
+              {t('plan.noneActiveHint')}
             </div>
           ) : null}
         </div>
 
         <div className="main-card">
           <div className="main-events-header">
-            <span className="main-events-title">حركات اليوم</span>
+            <span className="main-events-title">{t('events.todayTxs')}</span>
             <button
               type="button"
               className="main-events-view-all"
               onClick={onOpenEventLog}
             >
-              عرض الكل ←
+              {t('common.viewAllArrow')}
             </button>
           </div>
 
           {todayEvents === undefined && (
-            <div className="event-empty">جارٍ التحميل…</div>
+            <div className="event-empty">{t('common.loadingEllipsis')}</div>
           )}
 
           {todayEvents !== undefined && todayEvents.length === 0 && (
             <div className="main-events-empty">
               <div className="main-events-empty-title">
-                لا توجد حركات اليوم
+                {t('events.noTodayTxs')}
               </div>
               <div className="main-events-empty-desc">
-                سجّل ما صرفته وما قبضته لتتابع أموالك بدقة.
+                {t('onboarding.txHintDot')}
               </div>
               <button
                 type="button"
                 className="main-events-empty-btn"
                 onClick={onOpenAdd}
               >
-                + إضافة حركة
+                {t('events.addPlus')}
               </button>
             </div>
           )}
@@ -550,15 +549,15 @@ export function MainScreen({
                 const typeLabel = (() => {
                   if (event.type === 'ADJUSTMENT') {
                     return event.adjustmentDirection === 'INCREASE'
-                      ? 'تسوية زيادة'
-                      : 'تسوية نقصان';
+                      ? t('tx.adjustIncrease')
+                      : t('tx.adjustDecrease');
                   }
                   if (event.type === 'DEBT_CREATION') {
                     return event.debtType === 'PAYABLE'
-                      ? 'اقتراض'
-                      : 'إقراض';
+                      ? t('debt.borrowing')
+                      : t('debt.lending');
                   }
-                  return TYPE_LABELS[event.type];
+                  return TYPE_LABELS(event.type);
                 })();
 
                 return (
@@ -606,7 +605,7 @@ export function MainScreen({
       <button
         type="button"
         className="main-fab"
-        aria-label="إضافة حركة"
+        aria-label={t('events.addTx')}
         onClick={onOpenAdd}
       >
         <svg

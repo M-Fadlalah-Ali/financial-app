@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -70,7 +71,7 @@ export function PlanPaymentActionsDialog({
         let newDate: string;
         if (deferUnit === 'custom') {
           if (deferCustomDate === '') {
-            throw new Error('يجب اختيار تاريخ.');
+            throw new Error(t('plan.chooseDateDot'));
           }
           newDate = deferCustomDate;
         } else {
@@ -95,7 +96,7 @@ export function PlanPaymentActionsDialog({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ export function PlanPaymentActionsDialog({
       await deleteExecutedPayment(payment.id);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -122,22 +123,22 @@ export function PlanPaymentActionsDialog({
       await deletePlanPayment(payment.id);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="خيارات الدفعة">
+    <Modal open={open} onClose={onClose} title={t('plan.paymentOptions')}>
       <div className="modal-body">
         {error !== null && <InlineWarning>{error}</InlineWarning>}
 
         {isFrozen && (
           <InlineWarning>
             {plan.isArchived
-              ? 'الخطة مؤرشفة. لا يمكن إجراء أي عملية.'
-              : 'هذه الخطة مجمَّدة. للتعامل مع الدفعات، يُرجى إلغاء التجميد أولاً.'}
+              ? t('plan.archivedLockedDot')
+              : t('plan.frozenHintDot')}
           </InlineWarning>
         )}
 
@@ -148,21 +149,21 @@ export function PlanPaymentActionsDialog({
               className="modal-btn primary"
               onClick={() => onExecute(payment.id)}
             >
-              تنفيذ
+              {t('common.execute')}
             </button>
             <button
               type="button"
               className="modal-btn"
               onClick={() => setAction('deferring')}
             >
-              {payment.isDeferred ? 'إلغاء التأجيل' : 'تأجيل'}
+              {payment.isDeferred ? t('plan.undefer') : t('plan.defer')}
             </button>
             <button
               type="button"
               className="modal-btn"
               onClick={() => onEdit(payment.id)}
             >
-              تعديل
+              {t('common.edit')}
             </button>
             {/* 2.14.0 (ع2) — الحذف اليدوي للدفعات غير المنفَّذة
                 في الخطط اليدوية حصراً؛ التلقائية تجدولها بإعادة الجدولة. */}
@@ -172,7 +173,7 @@ export function PlanPaymentActionsDialog({
                 className="modal-btn"
                 onClick={() => setAction('confirming-manual-delete')}
               >
-                حذف الدفعة
+                {t('plan.deletePayment')}
               </button>
             )}
           </div>
@@ -183,9 +184,7 @@ export function PlanPaymentActionsDialog({
           action === 'confirming-manual-delete' && (
             <>
               <InlineWarning>
-                ستُحذف الدفعة غير المنفَّذة من الجدولة اليدوية،
-                ويصبح المبلغ الإجمالي مجموع الدفعات الباقية.
-                لا يمكن التراجع.
+                {t('plan.deleteUnexecutedLine')} {t('plan.deleteUnexecutedLine2')} {t('common.cannotUndo')}
               </InlineWarning>
               <div className="ppa-actions">
                 <button
@@ -194,7 +193,7 @@ export function PlanPaymentActionsDialog({
                   onClick={handleDeleteUnexecuted}
                   disabled={busy}
                 >
-                  {busy ? '...' : 'تأكيد الحذف'}
+                  {busy ? '...' : t('common.confirmDelete')}
                 </button>
                 <button
                   type="button"
@@ -205,7 +204,7 @@ export function PlanPaymentActionsDialog({
                   }}
                   disabled={busy}
                 >
-                  رجوع
+                  {t('common.back')}
                 </button>
               </div>
             </>
@@ -215,13 +214,13 @@ export function PlanPaymentActionsDialog({
           <>
             {!payment.isDeferred && (
               <InlineWarning>
-                {`التأجيل ينقل الدفعة إلى ما بعد آخر دفعة في الجدول، بمقدار إيقاع الخطة.`}
+                {t('plan.deferHintFull')}
               </InlineWarning>
             )}
             {payment.isDeferred && (
               <div className="form-select">
                 <label className="form-select-label">
-                  وحدة التأجيل
+                  {t('plan.deferUnit')}
                 </label>
                 <select
                   value={deferUnit}
@@ -236,11 +235,11 @@ export function PlanPaymentActionsDialog({
                     )
                   }
                 >
-                  <option value="day">يوم</option>
-                  <option value="week">أسبوع</option>
-                  <option value="month">شهر</option>
-                  <option value="quarter">ربع سنة</option>
-                  <option value="custom">تاريخ مخصص</option>
+                  <option value="day">{t('common.day')}</option>
+                  <option value="week">{t('common.week')}</option>
+                  <option value="month">{t('common.month')}</option>
+                  <option value="quarter">{t('common.quarter')}</option>
+                  <option value="custom">{t('common.customDate')}</option>
                 </select>
               </div>
             )}
@@ -248,7 +247,7 @@ export function PlanPaymentActionsDialog({
             {payment.isDeferred && deferUnit === 'custom' && (
               <div className="form-select">
                 <label className="form-select-label">
-                  التاريخ المخصص
+                  {t('common.customDate2')}
                 </label>
                 <input
                   type="date"
@@ -273,7 +272,7 @@ export function PlanPaymentActionsDialog({
                 onClick={handleDefer}
                 disabled={busy}
               >
-                {busy ? '...' : 'تنفيذ'}
+                {busy ? '...' : t('common.execute')}
               </button>
               <button
                 type="button"
@@ -284,7 +283,7 @@ export function PlanPaymentActionsDialog({
                 }}
                 disabled={busy}
               >
-                رجوع
+                {t('common.back')}
               </button>
             </div>
           </>
@@ -293,8 +292,7 @@ export function PlanPaymentActionsDialog({
         {!isFrozen && isExecuted && action === 'idle' && (
           <>
             <InlineWarning>
-              الدفعة منفَّذة. يمكنك تعديلها من شاشة الخطة، أو التراجع
-              عن التنفيذ بحذفها.
+              {t('plan.executedEditLine')} {t('plan.executedEditLine2')}
             </InlineWarning>
             <div className="ppa-actions">
               <button
@@ -302,7 +300,7 @@ export function PlanPaymentActionsDialog({
                 className="modal-btn"
                 onClick={() => onEdit(payment.id)}
               >
-                تعديل
+                {t('common.edit')}
               </button>
               <button
                 type="button"
@@ -311,7 +309,7 @@ export function PlanPaymentActionsDialog({
                   setAction('confirming-unexecute-delete')
                 }
               >
-                حذف الدفعة
+                {t('plan.deletePayment')}
               </button>
             </div>
           </>
@@ -322,7 +320,7 @@ export function PlanPaymentActionsDialog({
           action === 'confirming-unexecute-delete' && (
             <>
               <InlineWarning>
-                ستُلغى دفعة الخطة المرتبطة. لا يمكن التراجع.
+                {t('plan.paymentCancelledDot')}
               </InlineWarning>
               <div className="ppa-actions">
                 <button
@@ -331,7 +329,7 @@ export function PlanPaymentActionsDialog({
                   onClick={handleDeleteExecuted}
                   disabled={busy}
                 >
-                  {busy ? '...' : 'تأكيد الحذف'}
+                  {busy ? '...' : t('common.confirmDelete')}
                 </button>
                 <button
                   type="button"
@@ -342,7 +340,7 @@ export function PlanPaymentActionsDialog({
                   }}
                   disabled={busy}
                 >
-                  رجوع
+                  {t('common.back')}
                 </button>
               </div>
             </>

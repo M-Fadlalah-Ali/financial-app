@@ -3,6 +3,7 @@ import type { CategoryType } from '../db/types';
 import { ValidationError } from '../db/errors';
 import { runInTransaction } from '../db/transaction';
 import { createCategory } from './categoryService';
+import { getCurrentLanguage } from '../app/i18n';
 import { createCurrency } from './currencyService';
 import { createWallet } from './walletService';
 import { SETTINGS_KEYS } from './settingsService';
@@ -35,34 +36,33 @@ export interface CompleteOnboardingInput {
 
 /** التصنيفات الافتراضية الـ18: 5 إيراد، 12 مصروف، 1 مشترك (01 §11.1). */
 export const DEFAULT_CATEGORIES: Array<{
-  name: string;
+  name: { ar: string; en: string };
   type: CategoryType;
   icon: string;
+  fee?: boolean;
 }> = [
   // إيراد
-  { name: 'راتب', type: 'INCOME', icon: 'payments' },
-  { name: 'بيع', type: 'INCOME', icon: 'storefront' },
-  { name: 'مكافأة', type: 'INCOME', icon: 'emoji_events' },
-  { name: 'استثمار', type: 'INCOME', icon: 'trending_up' },
-  { name: 'إيرادات أخرى', type: 'INCOME', icon: 'add_circle_outline' },
+  { name: { ar: 'راتب', en: 'Salary' }, type: 'INCOME', icon: 'payments' },
+  { name: { ar: 'بيع', en: 'Sales' }, type: 'INCOME', icon: 'storefront' },
+  { name: { ar: 'مكافأة', en: 'Bonus' }, type: 'INCOME', icon: 'emoji_events' },
+  { name: { ar: 'استثمار', en: 'Investment' }, type: 'INCOME', icon: 'trending_up' },
+  { name: { ar: 'إيرادات أخرى', en: 'Other income' }, type: 'INCOME', icon: 'add_circle_outline' },
   // مصروف
-  { name: 'طعام', type: 'EXPENSE', icon: 'restaurant' },
-  { name: 'مواصلات', type: 'EXPENSE', icon: 'directions_car' },
-  { name: 'فواتير', type: 'EXPENSE', icon: 'receipt_long' },
-  { name: 'إيجار', type: 'EXPENSE', icon: 'home' },
-  { name: 'صحة', type: 'EXPENSE', icon: 'medical_services' },
-  { name: 'تعليم', type: 'EXPENSE', icon: 'school' },
-  { name: 'ترفيه', type: 'EXPENSE', icon: 'movie' },
-  { name: 'ملابس', type: 'EXPENSE', icon: 'checkroom' },
-  { name: 'صيانة', type: 'EXPENSE', icon: 'build' },
-  { name: 'تبرعات وصدقات', type: 'EXPENSE', icon: 'volunteer_activism' },
-  { name: 'رسوم تحويل/عمولات', type: 'EXPENSE', icon: 'swap_horiz' },
-  { name: 'مصاريف أخرى', type: 'EXPENSE', icon: 'more_horiz' },
+  { name: { ar: 'طعام', en: 'Food' }, type: 'EXPENSE', icon: 'restaurant' },
+  { name: { ar: 'مواصلات', en: 'Transport' }, type: 'EXPENSE', icon: 'directions_car' },
+  { name: { ar: 'فواتير', en: 'Bills' }, type: 'EXPENSE', icon: 'receipt_long' },
+  { name: { ar: 'إيجار', en: 'Rent' }, type: 'EXPENSE', icon: 'home' },
+  { name: { ar: 'صحة', en: 'Health' }, type: 'EXPENSE', icon: 'medical_services' },
+  { name: { ar: 'تعليم', en: 'Education' }, type: 'EXPENSE', icon: 'school' },
+  { name: { ar: 'ترفيه', en: 'Entertainment' }, type: 'EXPENSE', icon: 'movie' },
+  { name: { ar: 'ملابس', en: 'Clothing' }, type: 'EXPENSE', icon: 'checkroom' },
+  { name: { ar: 'صيانة', en: 'Maintenance' }, type: 'EXPENSE', icon: 'build' },
+  { name: { ar: 'تبرعات وصدقات', en: 'Donations' }, type: 'EXPENSE', icon: 'volunteer_activism' },
+  { name: { ar: 'رسوم تحويل/عمولات', en: 'Transfer fees' }, type: 'EXPENSE', icon: 'swap_horiz', fee: true },
+  { name: { ar: 'مصاريف أخرى', en: 'Other expenses' }, type: 'EXPENSE', icon: 'more_horiz' },
   // مشترك
-  { name: 'هدايا', type: 'BOTH', icon: 'redeem' },
+  { name: { ar: 'هدايا', en: 'Gifts' }, type: 'BOTH', icon: 'redeem' },
 ];
-
-const FEE_CATEGORY_NAME = 'رسوم تحويل/عمولات';
 
 function putSetting(key: string, value: string, now: number): void {
   void db.table('settings').put({ key, value, updatedAt: now });
@@ -130,13 +130,16 @@ export async function completeOnboarding(
 
     // 3) التصنيفات الافتراضية الـ18.
     let feeCategoryId: number | null = null;
+    // أسماء البذر تتبع لغة الواجهة لحظة الإعداد (استثناء طبقي موثق:
+    // الخدمة تقرأ اللغة الحالية لإنشاء بيانات بلغة المستخدم).
+    const lang = getCurrentLanguage();
     for (const cat of DEFAULT_CATEGORIES) {
       const id = await createCategory({
-        name: cat.name,
+        name: cat.name[lang],
         type: cat.type,
         icon: cat.icon,
       });
-      if (cat.name === FEE_CATEGORY_NAME) feeCategoryId = id;
+      if (cat.fee === true) feeCategoryId = id;
     }
 
     // 4) الإعدادات.

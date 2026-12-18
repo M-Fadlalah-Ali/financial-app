@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -51,32 +52,32 @@ function classify(type: EventType): Kind {
   return 'readonly';
 }
 
-const TYPE_LABEL_AR: Record<EventType, string> = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
-  TRANSFER: 'تحويل',
-  TRANSFER_FEE: 'رسوم تحويل',
-  DEBT_CREATION: 'دين',
-  DEBT_PAYMENT: 'سداد دين',
-  DEBT_RECEIPT: 'قبض دين',
-  RETURN_EXPENSE: 'مرتجع مصروف',
-  RETURN_INCOME: 'مرتجع إيراد',
-  ADJUSTMENT: 'تسوية',
-  INITIAL_BALANCE: 'رصيد بدئي',
-};
+const TYPE_LABEL_AR = (key: EventType): string => ({
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
+  TRANSFER: t('tx.type.transfer'),
+  TRANSFER_FEE: t('tx.type.transferFee'),
+  DEBT_CREATION: t('tx.type.debt'),
+  DEBT_PAYMENT: t('tx.type.debtPayment'),
+  DEBT_RECEIPT: t('tx.type.debtReceipt'),
+  RETURN_EXPENSE: t('tx.type.returnExpense'),
+  RETURN_INCOME: t('tx.type.returnIncome'),
+  ADJUSTMENT: t('tx.adjustment'),
+  INITIAL_BALANCE: t('tx.type.initialBalance'),
+})[key];
 
 function readOnlyMessage(type: EventType): string {
   switch (type) {
     case 'INITIAL_BALANCE':
-      return 'هذا الرصيد البدئي للعرض فقط. للتعديل، انتقل إلى إدارة المحفظة من الإعدادات.';
+      return t('wallet.openingReadOnlyDot');
     case 'DEBT_CREATION':
     case 'DEBT_PAYMENT':
     case 'DEBT_RECEIPT':
-      return 'حركات الديون تُعدَّل من شاشة الديون.';
+      return t('tx.debtTxsDot');
     case 'TRANSFER_FEE':
-      return 'رسوم التحويل تُعدَّل تلقائياً مع التحويل المرتبط بها.';
+      return t('tx.feeAutoAdjustedDot');
     default:
-      return 'لا يمكن تعديل هذا النوع من هنا.';
+      return t('plan.typeLockedHereDot');
   }
 }
 
@@ -240,16 +241,16 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     try {
       const cleanedAmount = parseAmountInput(amount).trim();
       if (cleanedAmount === '') {
-        throw new Error('يجب إدخال المبلغ.');
+        throw new Error(t('tx.enterAmountDot'));
       }
       const storedAmount = toStoredAmount(cleanedAmount);
       if (storedAmount <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
+        throw new Error(t('svc.recurring.amountPositive'));
       }
 
       if (kind === 'standard') {
         if (walletId === null) {
-          throw new Error('يجب اختيار محفظة.');
+          throw new Error(t('tx.chooseWalletDot'));
         }
         await updateStandardEvent(event.id, {
           walletId,
@@ -260,10 +261,10 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         });
       } else if (kind === 'adjustment') {
         if (walletId === null) {
-          throw new Error('يجب اختيار محفظة.');
+          throw new Error(t('tx.chooseWalletDot'));
         }
         if (!adjustmentNote.trim()) {
-          throw new Error('سبب التسوية مطلوب.');
+          throw new Error(t('tx.adjustReasonRequiredDot'));
         }
         await updateAdjustment(event.id, {
           walletId,
@@ -275,10 +276,10 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         });
       } else if (kind === 'transfer') {
         if (walletId === null || destWalletId === null) {
-          throw new Error('يجب اختيار المحفظتين.');
+          throw new Error(t('tx.chooseBothWalletsDot'));
         }
         if (walletId === destWalletId) {
-          throw new Error('المصدر والهدف يجب أن يكونا مختلفين.');
+          throw new Error(t('tx.sameWalletsDot'));
         }
 
         const input: Parameters<typeof updateTransfer>[1] = {
@@ -292,15 +293,15 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         if (!sameCurrency) {
           const cleanedDest = parseAmountInput(destAmount).trim();
           if (cleanedDest === '') {
-            throw new Error('يجب إدخال المبلغ المستلم.');
+            throw new Error(t('tx.enterReceivedDot'));
           }
           if (rate.trim() === '') {
-            throw new Error('يجب إدخال سعر الصرف.');
+            throw new Error(t('tx.enterRateDot'));
           }
           input.destinationAmountStored = toStoredAmount(cleanedDest);
           const r = Number(rate.trim());
           if (!Number.isFinite(r) || r <= 0) {
-            throw new Error('سعر الصرف غير صالح.');
+            throw new Error(t('tx.invalidRateDot'));
           }
           input.rateValue = Math.round(r * 100);
           input.rateScale = 2;
@@ -311,7 +312,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         if (feeEnabled) {
           const cleanedFee = parseAmountInput(feeAmount).trim();
           if (cleanedFee === '') {
-            throw new Error('يجب إدخال قيمة الرسوم.');
+            throw new Error(t('tx.enterFeeDot'));
           }
           input.feeStored = toStoredAmount(cleanedFee);
           input.feeCurrency = 'source';
@@ -327,7 +328,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -346,7 +347,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
       setConfirmDelete(false);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setConfirmDelete(false);
     } finally {
       setBusy(false);
@@ -356,10 +357,10 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
   if (!open || !event || !kind) return null;
 
   const titleMap: Record<Kind, string> = {
-    standard: 'تعديل حركة',
-    adjustment: 'تعديل تسوية',
-    transfer: 'تعديل تحويل',
-    readonly: 'تفاصيل الحركة',
+    standard: t('events.editTx'),
+    adjustment: t('plan.editSettlement'),
+    transfer: t('events.editTransfer'),
+    readonly: t('events.txDetails'),
   };
 
   const categoryFilter =
@@ -396,7 +397,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                     className="tx-tab active"
                     tabIndex={-1}
                   >
-                    {TYPE_LABEL_AR[event.type]}
+                    {TYPE_LABEL_AR(event.type)}
                   </button>
                 </div>
 
@@ -413,8 +414,8 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 {/* Source wallet */}
                 <div className="form-select">
                   <label className="form-select-label">
-                    {kind === 'transfer' ? 'من محفظة' : 'المحفظة'}
-                    {walletLocked && ' (مقفلة — مرتبطة بخطة)'}
+                    {kind === 'transfer' ? t('common.fromWalletShort') : t('common.wallet')}
+                    {walletLocked && t('wallet.lockedLinkedParen')}
                   </label>
                   <select
                     value={walletId ?? ''}
@@ -425,7 +426,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                     }
                     disabled={walletLocked}
                   >
-                    <option value="">— اختر —</option>
+                    <option value="">{t('common.chooseDash')}</option>
                     {(wallets ?? [])
                       .filter((w) => !w.isArchived)
                       .map((w) => (
@@ -439,7 +440,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 {/* Destination wallet (transfer only) */}
                 {kind === 'transfer' && (
                   <div className="form-select">
-                    <label className="form-select-label">إلى محفظة</label>
+                    <label className="form-select-label">{t('common.toWallet')}</label>
                     <select
                       value={destWalletId ?? ''}
                       onChange={(e) =>
@@ -450,7 +451,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         )
                       }
                     >
-                      <option value="">— اختر —</option>
+                      <option value="">{t('common.chooseDash')}</option>
                       {(wallets ?? [])
                         .filter((w) => !w.isArchived && w.id !== walletId)
                         .map((w) => (
@@ -466,7 +467,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 <div className="tx-amount-row">
                   <AmountField
                     id="edit-amount"
-                    label="المبلغ"
+                    label={t('common.amount')}
                     value={amount}
                     onValueChange={setAmount}
                   />
@@ -483,7 +484,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                     <div className="tx-amount-row">
                       <AmountField
                         id="edit-dest-amount"
-                        label="المبلغ المستلم"
+                        label={t('tx.receivedAmount')}
                         value={destAmount}
                         onValueChange={setDestAmount}
                       />
@@ -496,7 +497,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
                     <AmountField
                       id="edit-rate"
-                      label="سعر الصرف"
+                      label={t('tx.exchangeRate')}
                       value={rate}
                       onValueChange={setRate}
                       plain
@@ -515,7 +516,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         }`}
                         onClick={() => setDirection('INCREASE')}
                       >
-                        زيادة
+                        {t('tx.increase')}
                       </button>
                       <button
                         type="button"
@@ -524,7 +525,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         }`}
                         onClick={() => setDirection('DECREASE')}
                       >
-                        نقصان
+                        {t('tx.decrease')}
                       </button>
                     </div>
 
@@ -537,7 +538,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         placeholder=" "
                         autoComplete="off"
                       />
-                      <label htmlFor="edit-adj-note">سبب التسوية</label>
+                      <label htmlFor="edit-adj-note">{t('tx.adjustReason')}</label>
                     </div>
                   </>
                 )}
@@ -558,7 +559,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         checked={feeEnabled}
                         onChange={(e) => setFeeEnabled(e.target.checked)}
                       />
-                      <span style={{ fontSize: 14 }}>توجد رسوم تحويل</span>
+                      <span style={{ fontSize: 14 }}>{t('tx.hasFee')}</span>
                     </label>
 
                     {feeEnabled && (
@@ -566,7 +567,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         <div className="tx-amount-row">
                           <AmountField
                             id="edit-fee"
-                            label="قيمة الرسوم"
+                            label={t('tx.feeAmount')}
                             value={feeAmount}
                             onValueChange={setFeeAmount}
                           />
@@ -579,7 +580,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
                         <div className="form-select">
                           <label className="form-select-label">
-                            تصنيف الرسوم
+                            {t('tx.feeCategory')}
                           </label>
                           <select
                             value={feeCategoryId ?? ''}
@@ -591,7 +592,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                               )
                             }
                           >
-                            <option value="">— اختر —</option>
+                            <option value="">{t('common.chooseDash')}</option>
                             {(categories ?? [])
                               .filter(
                                 (c) =>
@@ -615,7 +616,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 {kind === 'standard' && (
                   <div className="form-select">
                     <label className="form-select-label">
-                      التصنيف (اختياري)
+                      {t('common.categoryOptional')}
                     </label>
                     <select
                       value={categoryId ?? ''}
@@ -627,7 +628,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                         )
                       }
                     >
-                      <option value="">— بدون —</option>
+                      <option value="">{t('common.none')}</option>
                       {filteredCategories.map((c) => (
                         <option key={c.id} value={String(c.id)}>
                           {c.name}
@@ -647,7 +648,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                     placeholder=" "
                     autoComplete="off"
                   />
-                  <label htmlFor="edit-notes">ملاحظات (اختياري)</label>
+                  <label htmlFor="edit-notes">{t('common.notesOptional')}</label>
                 </div>
               </>
             )}
@@ -663,7 +664,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 onClick={handleSave}
                 disabled={busy}
               >
-                {busy ? '...' : 'حفظ'}
+                {busy ? '...' : t('common.save')}
               </button>
               <button
                 type="button"
@@ -671,7 +672,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 onClick={() => setConfirmDelete(true)}
                 disabled={busy}
               >
-                حذف
+                {t('common.delete')}
               </button>
             </>
           )}
@@ -681,15 +682,15 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            {isEditable ? 'إلغاء' : 'إغلاق'}
+            {isEditable ? t('common.cancel') : t('common.close')}
           </button>
         </div>
       </Modal>
 
       <ConfirmDialog
         open={confirmDelete}
-        message="سيتم حذف هذه الحركة نهائياً. لا يمكن التراجع."
-        confirmLabel="حذف"
+        message={t('tx.deleteForeverDot2')}
+        confirmLabel={t('common.delete')}
         danger
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}

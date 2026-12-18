@@ -75,7 +75,7 @@ import { InlineWarning } from '../components/InlineWarning';
 import { Modal } from '../components/Modal';
 import { PersonDialog } from '../components/PersonDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { useT } from '../i18n';
+import {useT, resolveServiceError} from '../i18n';
 import { SortableItem } from '../components/SortableItem';
 import { SortableList } from '../components/SortableList';
 import { WalletDialog } from '../components/WalletDialog';
@@ -396,7 +396,7 @@ function GeneralTab() {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : t('common.unexpectedError'),
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     } finally {
       setBusy(null);
@@ -418,7 +418,7 @@ function GeneralTab() {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : t('common.unexpectedError'),
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     } finally {
       setBusy(null);
@@ -430,7 +430,7 @@ function GeneralTab() {
     try {
       await verifyBackupIntegrity(backup);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
+      const msg = e instanceof Error ? resolveServiceError(e.message) : '';
       if (msg.toLowerCase().includes('integrity')) {
         throw new Error(t('backup.integrity.mismatch'));
       }
@@ -504,7 +504,7 @@ function GeneralTab() {
       setImportPasswordOpen(false);
       setPendingEnvelope(null);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
+      const msg = e instanceof Error ? resolveServiceError(e.message) : '';
       if (msg.includes('Wrong password')) {
         await alert({ message: t('backup.enc.wrongPassword') });
       } else if (msg.toLowerCase().includes('integrity')) {
@@ -512,7 +512,7 @@ function GeneralTab() {
       } else {
         await alert({
           message:
-            e instanceof Error ? e.message : t('common.unexpectedError'),
+            e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
         });
       }
     } finally {
@@ -550,7 +550,7 @@ function GeneralTab() {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : t('common.unexpectedError'),
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
       setBusy(null);
     }
@@ -1145,7 +1145,7 @@ function WalletsTab() {
     try {
       await reorderWallets(orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 
@@ -1155,7 +1155,7 @@ function WalletsTab() {
       if (w.isArchived) await unarchiveWallet(w.id);
       else await archiveWallet(w.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 
@@ -1278,7 +1278,7 @@ function CurrenciesTab() {
     try {
       await reorderCurrencies(orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 
@@ -1288,7 +1288,7 @@ function CurrenciesTab() {
       if (c.isArchived) await unarchiveCurrency(c.id);
       else await archiveCurrency(c.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 
@@ -1411,7 +1411,7 @@ function CategoriesTab() {
     try {
       await reorderCategoriesByType(type, orderedIds, statusFilter);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 
@@ -1426,7 +1426,7 @@ function CategoriesTab() {
       if (c.isArchived) await unarchiveCategory(c.id);
       else await archiveCategory(c.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     }
   };
 

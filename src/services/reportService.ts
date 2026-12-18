@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { getCurrentLanguage } from '../app/i18n';
 import type {
   Category,
   Debt,
@@ -163,7 +164,12 @@ export async function getIncomeExpenseReport(
   for (const [key, amount] of incomeByCategory) {
     incomeRows.push({
       categoryId: key,
-      categoryName: key === null ? 'غير مصنف' : nameById.get(key) ?? '—',
+      categoryName:
+        key === null
+          ? getCurrentLanguage() === 'en'
+            ? 'Uncategorized'
+            : 'غير مصنف'
+          : nameById.get(key) ?? '—',
       amount,
       percentage: 0,
     });
@@ -174,7 +180,12 @@ export async function getIncomeExpenseReport(
     const percentage = netExpense > 0 ? (amount / netExpense) * 100 : 0;
     expenseRows.push({
       categoryId: key,
-      categoryName: key === null ? 'غير مصنف' : nameById.get(key) ?? '—',
+      categoryName:
+        key === null
+          ? getCurrentLanguage() === 'en'
+            ? 'Uncategorized'
+            : 'غير مصنف'
+          : nameById.get(key) ?? '—',
       amount,
       percentage,
     });
@@ -515,7 +526,7 @@ export async function getIncomeExpenseDetailedReport(
     event: e,
     categoryName:
       e.categoryId === undefined
-        ? 'غير مصنف'
+        ? getCurrentLanguage() === 'en' ? 'Uncategorized' : 'غير مصنف'
         : nameById.get(e.categoryId) ?? '—',
   }));
 

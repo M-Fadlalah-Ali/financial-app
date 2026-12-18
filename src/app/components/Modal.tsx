@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useBackHandler } from '../native/backButton';
@@ -69,7 +70,7 @@ export function Modal({
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-body">
               <p style={{ margin: 0, fontSize: 15 }}>
-                ستُفقد التغييرات التي أجريتها. متابعة الإغلاق؟
+                {t('plan.closeLoseChanges')}
               </p>
             </div>
             <div className="modal-footer">
@@ -81,14 +82,14 @@ export function Modal({
                   onClose();
                 }}
               >
-                متابعة الإغلاق
+                {t('plan.closeContinue')}
               </button>
               <button
                 type="button"
                 className="modal-btn secondary"
                 onClick={() => setConfirmClose(false)}
               >
-                إلغاء
+                {t('common.cancel')}
               </button>
             </div>
           </div>

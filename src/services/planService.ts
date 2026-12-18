@@ -963,9 +963,7 @@ export async function executePlanPayment(
     } else if (nature === 'transfer') {
       eventType = 'TRANSFER';
     } else {
-      throw new ValidationError(
-        `الطبيعة المحاسبية غير مدعومة: ${nature as string}`,
-      );
+      throw new ValidationError('الطبيعة المحاسبية غير مدعومة.');
     }
 
     const simulated: FinancialEvent = {

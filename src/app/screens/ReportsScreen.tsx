@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -33,10 +34,10 @@ interface Props {
 }
 
 const REPORTS: { kind: ReportKind; label: string }[] = [
-  { kind: 'incomeExpense', label: 'الإيرادات والمصروفات' },
-  { kind: 'walletMovement', label: 'حركة المحفظة' },
-  { kind: 'transfers', label: 'التحويلات' },
-  { kind: 'debts', label: 'الديون' },
+  { kind: 'incomeExpense', label: t('reports.incomeExpense') },
+  { kind: 'walletMovement', label: t('reports.walletMovement') },
+  { kind: 'transfers', label: t('reports.transfers') },
+  { kind: 'debts', label: t('reports.debts') },
 ];
 
 /* ---------- شريط التصدير — مواصفة 2.16.0 (بند 5.7) ---------- */
@@ -127,7 +128,7 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
   useEffect(() => {
     if (printBundle === null) return;
     const previousTitle = document.title;
-    document.title = 'تقرير التقارير الأربعة';
+    document.title = t('reports.fourReports');
     const restore = () => {
       document.title = previousTitle;
       window.removeEventListener('afterprint', restore);
@@ -142,14 +143,14 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
   return (
     <>
       <div className="main-screen">
-        <ScreenHeader title="التقارير" onBack={onBack} />
+        <ScreenHeader title={t('reports.title')} onBack={onBack} />
 
         <div className="main-body">
           {/* 2.16.0 (ع1) — زر واحد يخرج كل الأقسام معاً، بفترة واحدة
               يختارها المستخدم، ولا لكل عملة على حدة. */}
           <div className="reports-export-bar">
             <div className="form-select">
-              <label className="form-select-label">فترة التصدير</label>
+              <label className="form-select-label">{t('reports.exportPeriod')}</label>
               <select
                 value={range}
                 onChange={(e) => setRange(e.target.value as QuickDateRange)}
@@ -182,7 +183,7 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
                 onClick={handleExport}
                 disabled={busy}
               >
-                {busy ? 'جارٍ البناء…' : 'تصدير الكل (CSV)'}
+                {busy ? t('common.buildingEllipsis') : t('reports.exportAllCsv')}
               </button>
               <button
                 type="button"
@@ -190,7 +191,7 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
                 onClick={handlePrint}
                 disabled={busy}
               >
-                طباعة (PDF عبر النظام)
+                {t('reports.printPdfSystem')}
               </button>
             </div>
           </div>

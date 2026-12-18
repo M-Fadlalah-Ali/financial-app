@@ -8,7 +8,7 @@ import {
   setBudget,
 } from '../../services/budgetService';
 import { formatAmountInput, parseAmountInput } from '../utils/amountInput';
-import { useT } from '../i18n';
+import {useT, resolveServiceError} from '../i18n';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AmountField } from './AmountField';
 import { Modal } from './Modal';
@@ -138,7 +138,7 @@ export function BudgetDialog({ open, month, budget, onClose }: Props) {
       setConfirmKind(null);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -156,7 +156,7 @@ export function BudgetDialog({ open, month, budget, onClose }: Props) {
         setConfirmKind(null);
         onClose();
       } catch (e) {
-        setError(e instanceof Error ? e.message : t('common.unexpectedError'));
+        setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
         setConfirmKind(null);
       } finally {
         setBusy(false);

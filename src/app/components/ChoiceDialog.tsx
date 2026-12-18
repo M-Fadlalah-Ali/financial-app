@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Modal } from './Modal';
 
 export interface ChoiceOption {
@@ -19,7 +20,7 @@ export function ChoiceDialog({
   open,
   message,
   options,
-  cancelLabel = 'إلغاء',
+  cancelLabel = t('common.cancel'),
   onChoose,
   onCancel,
 }: Props) {

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Modal } from './Modal';
 
 interface Props {
@@ -13,8 +14,8 @@ interface Props {
 export function ConfirmDialog({
   open,
   message,
-  confirmLabel = 'تأكيد',
-  cancelLabel = 'إلغاء',
+  confirmLabel = t('common.confirm'),
+  cancelLabel = t('common.cancel'),
   danger = false,
   onConfirm,
   onCancel,

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { Modal } from './Modal';
 
 interface Props {
@@ -10,7 +11,7 @@ interface Props {
 export function AlertDialog({
   open,
   message,
-  confirmLabel = 'حسنًا',
+  confirmLabel = t('common.ok'),
   onConfirm,
 }: Props) {
   return (

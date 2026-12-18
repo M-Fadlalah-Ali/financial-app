@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -54,7 +55,7 @@ export function RecurringScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="التكرارات" onBack={onBack} />
+      <ScreenHeader title={t('recurring.title')} onBack={onBack} />
 
       <div className="main-body">
         <div className="rec-toolbar">
@@ -63,14 +64,13 @@ export function RecurringScreen({ onBack }: Props) {
             className="modal-btn primary"
             onClick={openCreate}
           >
-            + إضافة تكرار
+            {t('recurring.addPlus')}
           </button>
         </div>
 
         {(rules ?? []).length === 0 && (
           <div className="event-empty">
-            لا قواعد تكرار بعد — أنشئ راتبك أو إيجارك أو اشتراكك المتكرر
-            ويسجّله التطبيق بنفسه في موعده عند كل فتح.
+            {t('recurring.noneFull')}
           </div>
         )}
 
@@ -102,16 +102,16 @@ export function RecurringScreen({ onBack }: Props) {
                       r.isActive ? '' : ' rec-inactive'
                     }`}
                   >
-                    {r.isActive ? 'نشطة' : 'موقوفة'}
+                    {r.isActive ? t('common.activeF') : t('recurring.suspendedF')}
                   </span>
                 </div>
                 <div className="rec-row-summary">
                   {formatAmount(r.amount, dp)} {sym} —{' '}
-                  {FREQUENCY_LABELS[r.frequency]} —{' '}
-                  {POSITION_LABELS[r.position]}
+                  {FREQUENCY_LABELS(r.frequency)} —{' '}
+                  {POSITION_LABELS(r.position)}
                 </div>
                 <div className="rec-row-summary">
-                  التالي: {formatDateDisplay(r.nextDate)}
+                  {t('recurring.nextColon')}{formatDateDisplay(r.nextDate)}
                 </div>
               </div>
             );

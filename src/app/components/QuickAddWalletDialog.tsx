@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -56,8 +57,8 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
     setError(null);
     try {
       const trimmed = name.trim();
-      if (trimmed === '') throw new Error('الاسم مطلوب.');
-      if (currencyId === null) throw new Error('يجب اختيار عملة.');
+      if (trimmed === '') throw new Error(t('common.nameRequiredDot'));
+      if (currencyId === null) throw new Error(t('tx.chooseCurrencyDot'));
 
       const cleanedBalance = parseAmountInput(initialBalance).trim();
       const initial: number | string | undefined =
@@ -74,31 +75,31 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
       });
       onCreated(id);
       setSuccess(
-        'تمت الإضافة. يمكنك تعديل التفاصيل لاحقاً من الإعدادات.',
+        t('common.addedEditLater'),
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="إضافة محفظة">
+    <Modal open={open} onClose={onClose} title={t('wallet.add')}>
       <div className="modal-body">
         {success !== null && <div className="tx-success">{success}</div>}
         {error !== null && <div className="form-error">{error}</div>}
 
         <FloatingInput
           id="qa-wallet-name"
-          label="الاسم"
+          label={t('common.name')}
           value={name}
           onChange={setName}
         />
 
         <div className="form-select">
           <label className="form-select-label" htmlFor="qa-wallet-currency">
-            العملة
+            {t('common.currency')}
           </label>
           <select
             id="qa-wallet-currency"
@@ -109,7 +110,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
               )
             }
           >
-            <option value="">— اختر —</option>
+            <option value="">{t('common.chooseDash')}</option>
             {(currencies ?? []).map((c) => (
               <option key={c.id} value={String(c.id)}>
                 {c.name}
@@ -120,7 +121,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
 
         <AmountField
           id="qa-wallet-initial"
-          label="الرصيد البدئي (اختياري)"
+          label={t('wallet.openingBalanceOptional')}
           value={initialBalance}
           onValueChange={setInitialBalance}
         />
@@ -132,13 +133,13 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
               checked={allowNegative}
               onChange={(e) => setAllowNegative(e.target.checked)}
             />{' '}
-            السماح بالرصيد السالب
+            {t('wallet.allowNegativeLabel')}
           </label>
         </div>
 
         <FloatingInput
           id="qa-wallet-notes"
-          label="ملاحظات (اختياري)"
+          label={t('common.notesOptional')}
           value={notes}
           onChange={setNotes}
         />
@@ -151,7 +152,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
           onClick={handleSave}
           disabled={busy}
         >
-          {busy ? '...' : 'حفظ'}
+          {busy ? '...' : t('common.save')}
         </button>
         <button
           type="button"
@@ -159,7 +160,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
           onClick={onClose}
           disabled={busy}
         >
-          إلغاء
+          {t('common.cancel')}
         </button>
       </div>
     </Modal>

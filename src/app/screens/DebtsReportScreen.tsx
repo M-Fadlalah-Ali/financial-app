@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -29,18 +30,18 @@ interface Props {
 type StatusFilter = 'all' | 'active' | 'settled' | 'archived';
 type TypeFilter = 'all' | DebtType;
 
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: 'الكل',
-  active: 'نشط',
-  settled: 'مسدَّد',
-  archived: 'مؤرشف',
-};
+const STATUS_LABELS = (key: StatusFilter): string => ({
+  all: t('common.all'),
+  active: t('common.activeM'),
+  settled: t('debt.settled'),
+  archived: t('common.archivedM'),
+})[key];
 
-const TYPE_LABELS: Record<TypeFilter, string> = {
-  all: 'الكل',
-  PAYABLE: 'عليّ',
-  RECEIVABLE: 'لي',
-};
+const TYPE_LABELS = (key: TypeFilter): string => ({
+  all: t('common.all'),
+  PAYABLE: t('debt.payable'),
+  RECEIVABLE: t('debt.receivable'),
+})[key];
 
 export function DebtsReportScreen({ onBack }: Props) {
   const [dateRange, setDateRange] = useState<QuickDateRange>('year');
@@ -100,13 +101,13 @@ export function DebtsReportScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="الديون" onBack={onBack} />
+      <ScreenHeader title={t('reports.debts')} onBack={onBack} />
 
       <div className="main-body">
         <div className="report-toolbar">
           <div className="filters-row">
             <div className="filter-cell">
-              <span className="filter-label">العملة</span>
+              <span className="filter-label">{t('common.currency')}</span>
               <select
                 className={`filter-select${
                   currencyFilter !== 'all' ? ' selected' : ''
@@ -122,7 +123,7 @@ export function DebtsReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeCurrencies.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -132,7 +133,7 @@ export function DebtsReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">الحالة</span>
+              <span className="filter-label">{t('common.status')}</span>
               <select
                 className={`filter-select${
                   statusFilter !== 'all' ? ' selected' : ''
@@ -144,14 +145,14 @@ export function DebtsReportScreen({ onBack }: Props) {
               >
                 {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
                   <option key={k} value={k}>
-                    {STATUS_LABELS[k]}
+                    {STATUS_LABELS(k)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">النوع</span>
+              <span className="filter-label">{t('common.type')}</span>
               <select
                 className={`filter-select${
                   typeFilter !== 'all' ? ' selected' : ''
@@ -163,14 +164,14 @@ export function DebtsReportScreen({ onBack }: Props) {
               >
                 {(Object.keys(TYPE_LABELS) as TypeFilter[]).map((k) => (
                   <option key={k} value={k}>
-                    {TYPE_LABELS[k]}
+                    {TYPE_LABELS(k)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">الشخص</span>
+              <span className="filter-label">{t('common.person')}</span>
               <select
                 className={`filter-select${
                   personFilter !== 'all' ? ' selected' : ''
@@ -184,7 +185,7 @@ export function DebtsReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activePeople.map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.name}
@@ -194,7 +195,7 @@ export function DebtsReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">التاريخ</span>
+              <span className="filter-label">{t('common.date')}</span>
               <select
                 className={`filter-select${
                   dateRange !== 'all' ? ' selected' : ''
@@ -204,12 +205,12 @@ export function DebtsReportScreen({ onBack }: Props) {
                   setDateRange(e.target.value as QuickDateRange)
                 }
               >
-                <option value="all">الكل</option>
-                <option value="today">هذا اليوم</option>
-                <option value="week">هذا الأسبوع</option>
-                <option value="month">هذا الشهر</option>
-                <option value="year">هذا العام</option>
-                <option value="custom">مخصص</option>
+                <option value="all">{t('common.all')}</option>
+                <option value="today">{t('common.today')}</option>
+                <option value="week">{t('common.thisWeek')}</option>
+                <option value="month">{t('common.thisMonth')}</option>
+                <option value="year">{t('common.thisYear')}</option>
+                <option value="custom">{t('common.custom')}</option>
               </select>
             </div>
           </div>
@@ -234,7 +235,7 @@ export function DebtsReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customFrom ? formatDateDisplay(customFrom) : 'من'}
+                  {customFrom ? formatDateDisplay(customFrom) : t('common.from')}
                 </span>
               </div>
 
@@ -256,21 +257,21 @@ export function DebtsReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customTo ? formatDateDisplay(customTo) : 'إلى'}
+                  {customTo ? formatDateDisplay(customTo) : t('common.to')}
                 </span>
               </div>
             </div>
           )}
         </div>
 
-        {loading && <div className="event-empty">جارٍ التحميل…</div>}
+        {loading && <div className="event-empty">{t('common.loadingEllipsis')}</div>}
 
         {!loading && rows === undefined && (
-          <div className="event-empty">جارٍ الحساب…</div>
+          <div className="event-empty">{t('common.calculatingEllipsis')}</div>
         )}
 
         {!loading && rows !== undefined && rows.length === 0 && (
-          <div className="event-empty">لا توجد ديون مطابقة.</div>
+          <div className="event-empty">{t('debt.noneMatchingDot')}</div>
         )}
 
         {!loading && rows !== undefined && rows.length > 0 && (
@@ -286,10 +287,10 @@ export function DebtsReportScreen({ onBack }: Props) {
                     <div className="dr-row-header-right">
                       <span className="dr-person">{row.personName}</span>
                       <span className="dr-type-badge">
-                        {d.type === 'PAYABLE' ? 'عليّ' : 'لي'}
+                        {d.type === 'PAYABLE' ? t('debt.payable') : t('debt.receivable')}
                       </span>
                       {d.isArchived && (
-                        <span className="dr-type-badge">مؤرشف</span>
+                        <span className="dr-type-badge">{t('common.archivedM')}</span>
                       )}
                     </div>
                     <span className="dr-remaining">
@@ -298,15 +299,15 @@ export function DebtsReportScreen({ onBack }: Props) {
                   </div>
 
                   <div className="dr-row-line">
-                    أصل الدين: {formatAmount(d.originalAmount, dp)} {sym}
+                    {t('debt.principalColon')} {formatAmount(d.originalAmount, dp)} {sym}
                   </div>
 
                   <div className="dr-row-line">
-                    المسدَّد: {formatAmount(row.paid, dp)} {sym}
+                    {t('debt.paidColon')} {formatAmount(row.paid, dp)} {sym}
                   </div>
 
                   <div className="dr-row-line">
-                    الاستحقاق:{' '}
+                    {t('debt.dueColon')}{' '}
                     {d.dueDate ? formatDateDisplay(d.dueDate) : '—'}
                   </div>
                 </div>

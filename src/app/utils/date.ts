@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // src/app/utils/date.ts
 //
 // Unified date helpers.
@@ -12,7 +13,7 @@ import type { AppLanguage } from '../../services/settingsService';
 import { getCurrentLanguage, toDisplayDigits } from '../i18n';
 
 const DAY_NAMES: Record<AppLanguage, string[]> = {
-  ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'],
+  ar: [t('common.daySun'), t('common.dayMon'), t('common.dayTue'), t('common.dayWed'), t('common.dayThu'), t('common.dayFri'), t('common.daySat')],
   en: [
     'Sunday',
     'Monday',

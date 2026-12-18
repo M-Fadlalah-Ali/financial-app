@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -163,7 +164,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
   const locked = editing && hasPayments === true;
 
   const amountLabel =
-    type === 'PAYABLE' ? 'المبلغ المقبوض' : 'المبلغ المدفوع';
+    type === 'PAYABLE' ? t('tx.receivedAmount2') : t('tx.paidAmount');
 
   const walletOptionLabel = (w: Wallet): string => {
     const cur = currencyById.get(w.currencyId);
@@ -203,14 +204,14 @@ export function DebtDialog({ open, debt, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      if (personId === null) throw new Error('يجب اختيار شخص.');
-      if (walletId === null) throw new Error('يجب اختيار محفظة.');
+      if (personId === null) throw new Error(t('tx.choosePersonDot'));
+      if (walletId === null) throw new Error(t('tx.chooseWalletDot'));
 
       const cleanedAmount = parseAmountInput(amount).trim();
-      if (cleanedAmount === '') throw new Error('يجب إدخال المبلغ.');
+      if (cleanedAmount === '') throw new Error(t('tx.enterAmountDot'));
       const storedAmount = toStoredAmount(cleanedAmount);
       if (storedAmount <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
+        throw new Error(t('svc.recurring.amountPositive'));
       }
 
       if (editing && debt) {
@@ -236,14 +237,14 @@ export function DebtDialog({ open, debt, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   const isToday = date === todayISO();
-  const toggleLabel = isToday ? 'أمس' : 'اليوم';
+  const toggleLabel = isToday ? t('common.yesterday') : t('common.todayShort');
   const handleToggleDate = () => {
     setDate(isToday ? addDays(todayISO(), -1) : todayISO());
   };
@@ -255,7 +256,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل دين' : 'إضافة دين'}
+        title={editing ? t('debt.edit') : t('debt.add')}
       >
         <div className="modal-body">
           <div className="tx-form">
@@ -266,7 +267,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
                 onClick={() => setType('PAYABLE')}
                 disabled={locked}
               >
-                عليّ (اقتراض)
+                {t('debt.payableBorrow')}
               </button>
               <button
                 type="button"
@@ -276,31 +277,31 @@ export function DebtDialog({ open, debt, onClose }: Props) {
                 onClick={() => setType('RECEIVABLE')}
                 disabled={locked}
               >
-                لي (إقراض)
+                {t('debt.receivableLend')}
               </button>
             </div>
 
             <div className="form-select">
-              <label className="form-select-label">الشخص</label>
+              <label className="form-select-label">{t('common.person')}</label>
               <select
                 value={personId ?? ''}
                 onChange={(e) => handlePersonChange(e.target.value)}
               >
-                <option value="">— اختر —</option>
+                <option value="">{t('common.chooseDash')}</option>
                 {(people ?? []).map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.name}
                   </option>
                 ))}
                 <option disabled>──────────</option>
-                <option value={ADD_PERSON_VALUE}>+ إضافة شخص جديد</option>
+                <option value={ADD_PERSON_VALUE}>{t('people.addNewPlus')}</option>
               </select>
             </div>
 
             <div className="form-select">
               <label className="form-select-label">
-                المحفظة
-                {locked && ' (مقفلة — هناك دفعات)'}
+{t('common.wallet')}
+$1{locked && t('wallet.lockedHasPaymentsParen')}
               </label>
               <select
                 value={walletId ?? ''}
@@ -320,7 +321,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
             </div>
 
             {walletId === null && (
-              <InlineWarning>يجب اختيار محفظة.</InlineWarning>
+              <InlineWarning>{t('tx.chooseWalletDot')}</InlineWarning>
             )}
 
             <div className="tx-amount-row">
@@ -339,7 +340,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
 
             {exceedsBalance && selectedCurrency && (
               <InlineWarning>
-                المبلغ يتجاوز رصيد المحفظة الحالي (
+                {t('tx.exceedsBalanceParen')}
                 {formatAmount(
                   walletBalance,
                   selectedCurrency.decimalPlaces,
@@ -383,26 +384,26 @@ export function DebtDialog({ open, debt, onClose }: Props) {
 
             <FloatingInput
               id="debt-due"
-              label="تاريخ الاستحقاق (اختياري، YYYY-MM-DD)"
+              label={t('debt.dueDateOptional')}
               value={dueDate}
               onChange={setDueDate}
             />
 
             <FloatingInput
               id="debt-notes"
-              label="ملاحظات (اختياري)"
+              label={t('common.notesOptional')}
               value={notes}
               onChange={setNotes}
             />
 
             {locked && (
               <div className="tx-success">
-                المحفظة والنوع مقفلان بعد وجود دفعات.
+                {t('plan.walletTypeLockedDot')}
               </div>
             )}
 
             {selectedWallet === undefined && walletId !== null && (
-              <InlineWarning>المحفظة غير موجودة.</InlineWarning>
+              <InlineWarning>{t('wallet.notFoundDot')}</InlineWarning>
             )}
           </div>
         </div>
@@ -420,7 +421,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
             onClick={handleSave}
             disabled={cannotSave}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -428,7 +429,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

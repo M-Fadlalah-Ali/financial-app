@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -129,7 +130,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
         }
       } else {
         if (currencyId === null) {
-          throw new Error('يجب اختيار عملة.');
+          throw new Error(t('tx.chooseCurrencyDot'));
         }
         await createWallet({
           name: name.trim(),
@@ -141,7 +142,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -162,7 +163,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
       setConfirmKind(null);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setConfirmKind(null);
     } finally {
       setBusy(false);
@@ -174,21 +175,21 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل محفظة' : 'إضافة محفظة'}
+        title={editing ? t('wallet.edit') : t('wallet.add')}
       >
         <div className="modal-body">
           {error !== null && <div className="form-error">{error}</div>}
 
           <FloatingInput
             id="wal-name"
-            label="الاسم"
+            label={t('common.name')}
             value={name}
             onChange={setName}
           />
 
           <div className="form-select">
             <label className="form-select-label" htmlFor="wal-currency">
-              العملة
+              {t('common.currency')}
             </label>
             <select
               id="wal-currency"
@@ -200,7 +201,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
               }
               disabled={editing}
             >
-              <option value="">— اختر —</option>
+              <option value="">{t('common.chooseDash')}</option>
               {(currencies ?? []).map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}
@@ -211,7 +212,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
 
           <AmountField
             id="wal-initial"
-            label="الرصيد البدئي"
+            label={t('wallet.openingBalance')}
             value={initialBalance}
             onValueChange={setInitialBalance}
           />
@@ -223,13 +224,13 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
                 checked={allowNegative}
                 onChange={(e) => setAllowNegative(e.target.checked)}
               />{' '}
-              السماح بالرصيد السالب
+              {t('wallet.allowNegativeLabel')}
             </label>
           </div>
 
           <FloatingInput
             id="wal-notes"
-            label="ملاحظات (اختياري)"
+            label={t('common.notesOptional')}
             value={notes}
             onChange={setNotes}
           />
@@ -245,7 +246,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
                 }
                 disabled={busy}
               >
-                {wallet.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'}
+                {wallet.isArchived ? t('common.unarchive') : t('common.archive')}
               </button>
               <button
                 type="button"
@@ -254,7 +255,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
                 onClick={() => setConfirmKind('delete')}
                 disabled={busy}
               >
-                حذف
+                {t('common.delete')}
               </button>
             </div>
           )}
@@ -267,7 +268,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
             onClick={handleSave}
             disabled={busy}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -275,7 +276,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>
@@ -284,17 +285,17 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? 'سيُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.'
+            ? t('common.hideHint')
             : confirmKind === 'unarchive'
-            ? 'سيعود هذا العنصر إلى العرض الافتراضي.'
-            : 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.'
+            ? t('common.restoreHint')
+            : t('common.deleteForeverHint')
         }
         confirmLabel={
           confirmKind === 'archive'
-            ? 'أرشفة'
+            ? t('common.archive')
             : confirmKind === 'unarchive'
-            ? 'إلغاء الأرشفة'
-            : 'حذف'
+            ? t('common.unarchive')
+            : t('common.delete')
         }
         danger={confirmKind === 'delete'}
         onConfirm={handleConfirmAction}

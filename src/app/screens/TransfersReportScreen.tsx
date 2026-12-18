@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -80,13 +81,13 @@ export function TransfersReportScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="التحويلات" onBack={onBack} />
+      <ScreenHeader title={t('reports.transfers')} onBack={onBack} />
 
       <div className="main-body">
         <div className="report-toolbar">
           <div className="filters-row">
             <div className="filter-cell">
-              <span className="filter-label">التاريخ</span>
+              <span className="filter-label">{t('common.date')}</span>
               <select
                 className={`filter-select${
                   dateRange !== 'all' ? ' selected' : ''
@@ -96,17 +97,17 @@ export function TransfersReportScreen({ onBack }: Props) {
                   setDateRange(e.target.value as QuickDateRange)
                 }
               >
-                <option value="all">الكل</option>
-                <option value="today">هذا اليوم</option>
-                <option value="week">هذا الأسبوع</option>
-                <option value="month">هذا الشهر</option>
-                <option value="year">هذا العام</option>
-                <option value="custom">مخصص</option>
+                <option value="all">{t('common.all')}</option>
+                <option value="today">{t('common.today')}</option>
+                <option value="week">{t('common.thisWeek')}</option>
+                <option value="month">{t('common.thisMonth')}</option>
+                <option value="year">{t('common.thisYear')}</option>
+                <option value="custom">{t('common.custom')}</option>
               </select>
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">المحفظة</span>
+              <span className="filter-label">{t('common.wallet')}</span>
               <select
                 className={`filter-select${
                   walletFilter !== 'all' ? ' selected' : ''
@@ -120,7 +121,7 @@ export function TransfersReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeWallets.map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {w.name}
@@ -130,7 +131,7 @@ export function TransfersReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">العملة</span>
+              <span className="filter-label">{t('common.currency')}</span>
               <select
                 className={`filter-select${
                   currencyFilter !== 'all' ? ' selected' : ''
@@ -146,7 +147,7 @@ export function TransfersReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeCurrencies.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -176,7 +177,7 @@ export function TransfersReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customFrom ? formatDateDisplay(customFrom) : 'من'}
+                  {customFrom ? formatDateDisplay(customFrom) : t('common.from')}
                 </span>
               </div>
 
@@ -198,33 +199,33 @@ export function TransfersReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customTo ? formatDateDisplay(customTo) : 'إلى'}
+                  {customTo ? formatDateDisplay(customTo) : t('common.to')}
                 </span>
               </div>
             </div>
           )}
         </div>
 
-        {loading && <div className="event-empty">جارٍ التحميل…</div>}
+        {loading && <div className="event-empty">{t('common.loadingEllipsis')}</div>}
 
         {!loading && rows === undefined && (
-          <div className="event-empty">جارٍ الحساب…</div>
+          <div className="event-empty">{t('common.calculatingEllipsis')}</div>
         )}
 
         {!loading && rows !== undefined && rows.length === 0 && (
           <div className="event-empty">
-            لا توجد تحويلات في هذه الفترة.
+            {t('reports.noTransfersPeriodDot')}
           </div>
         )}
 
         {!loading && rows !== undefined && rows.length > 0 && (
           <div className="tr-list">
             {rows.map((row) => {
-              const t = row.transfer;
-              const src = walletById.get(t.sourceWalletId);
+              const tr = row.transfer;
+              const src = walletById.get(tr.sourceWalletId);
               const dst =
-                t.destinationWalletId !== undefined
-                  ? walletById.get(t.destinationWalletId)
+                tr.destinationWalletId !== undefined
+                  ? walletById.get(tr.destinationWalletId)
                   : undefined;
 
               const srcCur = src
@@ -244,22 +245,22 @@ export function TransfersReportScreen({ onBack }: Props) {
                 dstCur !== undefined &&
                 srcCur.id === dstCur.id;
 
-              const dateStr = t.date
-                ? formatDateDisplay(t.date)
+              const dateStr = tr.date
+                ? formatDateDisplay(tr.date)
                 : '—';
 
               return (
-                <div key={t.id} className="tr-row">
+                <div key={tr.id} className="tr-row">
                   <div className="tr-row-header">
                     <span className="tr-row-date">{dateStr}</span>
                     <div className="tr-row-amounts amount-transfer">
                       <span className="tr-row-source">
-                        −{formatAmount(t.amount, srcDp)} {srcSym}
+                        −{formatAmount(tr.amount, srcDp)} {srcSym}
                       </span>
                       {!sameCurrency &&
-                        t.destinationAmount !== undefined && (
+                        tr.destinationAmount !== undefined && (
                           <span className="tr-row-dest">
-                            +{formatAmount(t.destinationAmount, dstDp)}{' '}
+                            +{formatAmount(tr.destinationAmount, dstDp)}{' '}
                             {dstSym}
                           </span>
                         )}
@@ -273,21 +274,21 @@ export function TransfersReportScreen({ onBack }: Props) {
                   </div>
 
                   {!sameCurrency &&
-                    t.exchangeRateValue !== undefined &&
-                    t.exchangeRateScale !== undefined && (
+                    tr.exchangeRateValue !== undefined &&
+                    tr.exchangeRateScale !== undefined && (
                       <div className="tr-row-fee">
-                        سعر الصرف:{' '}
+                        {t('tx.rateColon')}{' '}
                         {/* ع5 (مواصفة 2.13.0 §3.3): عبر الأنبوب الموحد. */}
                         {formatRate(
-                          t.exchangeRateValue / 10 ** t.exchangeRateScale,
-                          t.exchangeRateScale,
+                          tr.exchangeRateValue / 10 ** tr.exchangeRateScale,
+                          tr.exchangeRateScale,
                         )}
                       </div>
                     )}
 
                   {row.feeAmount > 0 && (
                     <div className="tr-row-fee">
-                      {`رسوم التحويل جزء من المبلغ الصادر، ولا تُخصم مرة ثانية من الرصيد.`}
+                      {t('tx.feePartOfOutgoingDot')}
                     </div>
                   )}
                 </div>

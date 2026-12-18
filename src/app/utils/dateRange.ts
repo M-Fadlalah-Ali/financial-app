@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 export type QuickDateRange =
   | 'all'
   | 'today'
@@ -23,17 +24,17 @@ export const QUICK_DATE_RANGE_ORDER: QuickDateRange[] = [
 export function quickRangeFullLabel(r: QuickDateRange): string {
   switch (r) {
     case 'today':
-      return 'هذا اليوم';
+      return t('common.today');
     case 'week':
-      return 'هذا الأسبوع';
+      return t('common.thisWeek');
     case 'month':
-      return 'هذا الشهر';
+      return t('common.thisMonth');
     case 'year':
-      return 'هذا العام';
+      return t('common.thisYear');
     case 'custom':
-      return 'مخصص';
+      return t('common.custom');
     default:
-      return 'الكل';
+      return t('common.all');
   }
 }
 

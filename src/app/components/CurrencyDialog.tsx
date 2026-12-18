@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import type { Currency } from '../../db/types';
 import {
@@ -70,7 +71,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -88,7 +89,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
       setConfirmKind(null);
@@ -100,14 +101,14 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل عملة' : 'إضافة عملة'}
+        title={editing ? t('currency.edit') : t('currency.add')}
       >
         <div className="modal-body">
           {error !== null && <div className="form-error">{error}</div>}
 
           <FloatingInput
             id="cur-name"
-            label="الاسم"
+            label={t('common.name')}
             value={name}
             onChange={setName}
           />
@@ -115,7 +116,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
           {!editing && (
             <FloatingInput
               id="cur-code"
-              label="الكود (مثال: USD)"
+              label={t('currency.codeLabel')}
               value={code}
               onChange={setCode}
             />
@@ -123,21 +124,21 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
 
           <FloatingInput
             id="cur-symbol"
-            label="الرمز (اختياري)"
+            label={t('currency.symbolOptional')}
             value={symbol}
             onChange={setSymbol}
           />
 
           <FloatingInput
             id="cur-fraction"
-            label="اسم الجزء الكسري (اختياري)"
+            label={t('currency.fractionOptional')}
             value={fractionName}
             onChange={setFractionName}
           />
 
           <div className="form-select">
             <label className="form-select-label" htmlFor="cur-decimals">
-              الخانات العشرية للعرض
+              {t('currency.decimals')}
             </label>
             <select
               id="cur-decimals"
@@ -161,7 +162,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
               }
               disabled={busy}
             >
-              {currency.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'}
+              {currency.isArchived ? t('common.unarchive') : t('common.archive')}
             </button>
           )}
         </div>
@@ -173,7 +174,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
             onClick={handleSave}
             disabled={busy}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -181,7 +182,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>
@@ -190,10 +191,10 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? 'سيُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.'
-            : 'سيعود هذا العنصر إلى العرض الافتراضي.'
+            ? t('common.hideHint')
+            : t('common.restoreHint')
         }
-        confirmLabel={confirmKind === 'archive' ? 'أرشفة' : 'إلغاء الأرشفة'}
+        confirmLabel={confirmKind === 'archive' ? t('common.archive') : t('common.unarchive')}
         onConfirm={handleArchiveToggle}
         onCancel={() => setConfirmKind(null)}
       />

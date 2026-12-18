@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import {
   formatAmountInput,
   formatPlainInput,
@@ -54,8 +55,8 @@ export function AmountField({
         className="amount-clear"
         onClick={() => onValueChange('')}
         disabled={disabled || value === ''}
-        aria-label="مسح المبلغ"
-        title="مسح المبلغ"
+        aria-label={t('common.clearAmount')}
+        title={t('common.clearAmount')}
       >
         ×
       </button>

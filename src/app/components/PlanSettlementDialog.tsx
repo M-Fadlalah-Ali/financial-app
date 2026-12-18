@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { settlePlan } from '../../services/planService';
 import { FloatingInput } from './FloatingInput';
@@ -49,19 +50,19 @@ export function PlanSettlementDialog({
       );
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="تسوية الخطة">
+    <Modal open={open} onClose={onClose} title={t('plan.settle')}>
       <div className="modal-body">
         <div className="tx-form">
           <div className="pp-summary">
             <span className="pp-summary-label">
-              {isShortfall ? 'حسم (نقصان):' : 'زيادة (فائض):'}
+              {isShortfall ? t('plan.shortfallLabel') : t('plan.surplusLabel')}
             </span>
             <span className="pp-summary-value">
               {formatAmount(absAmount, currencyDecimalPlaces)}{' '}
@@ -71,7 +72,7 @@ export function PlanSettlementDialog({
 
           <FloatingInput
             id="settlement-note"
-            label="ملاحظة (اختياري)"
+            label={t('common.noteOptional')}
             value={note}
             onChange={setNote}
           />
@@ -91,7 +92,7 @@ export function PlanSettlementDialog({
           onClick={handleSave}
           disabled={busy}
         >
-          {busy ? '...' : 'تسوية'}
+          {busy ? '...' : t('tx.adjustment')}
         </button>
         <button
           type="button"
@@ -99,7 +100,7 @@ export function PlanSettlementDialog({
           onClick={onClose}
           disabled={busy}
         >
-          إلغاء
+          {t('common.cancel')}
         </button>
       </div>
     </Modal>

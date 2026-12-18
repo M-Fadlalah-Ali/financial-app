@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -103,8 +104,8 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
   const handleArchive = async () => {
     const ok = await confirm({
       message:
-        'سيُوضع هذا الدين في الأرشيف، يمكنك مراجعته هناك.',
-      confirmLabel: 'أرشفة',
+        t('debt.archiveHintDot'),
+      confirmLabel: t('common.archive'),
     });
     if (!ok) return;
     try {
@@ -112,7 +113,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -123,7 +124,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -134,14 +135,14 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
     if (data.payments.length > 0) {
       await alert({
         message:
-          'لا يمكن حذف دين مرتبط بدفعات. يمكنك أرشفته بدلاً من ذلك، أو حذف الدفعات أولًا.',
+          t('debt.cannotDeleteWithPaymentsDot'),
       });
       return;
     }
 
     const ok = await confirm({
-      message: 'سيُحذف هذا الدين نهائياً، هل تريد المتابعة؟',
-      confirmLabel: 'حذف',
+      message: t('debt.deleteConfirm'),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -152,7 +153,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -160,9 +161,9 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
   if (!data || !data.debt) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="تفاصيل الدين" onBack={onBack} />
+        <ScreenHeader title={t('debt.details')} onBack={onBack} />
         <div className="main-body">
-          <div className="event-empty">الدين غير موجود.</div>
+          <div className="event-empty">{t('debt.notFoundDot')}</div>
         </div>
       </div>
     );
@@ -187,7 +188,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
   return (
     <>
       <div className="main-screen">
-        <ScreenHeader title="تفاصيل الدين" onBack={onBack} />
+        <ScreenHeader title={t('debt.details')} onBack={onBack} />
 
         <div className="main-body">
           <div className="debt-details-card">
@@ -196,32 +197,32 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
                 {person?.name ?? '—'}
               </span>
               <span className="debt-type-badge">
-                {debt.type === 'PAYABLE' ? 'عليّ' : 'لي'}
+                {debt.type === 'PAYABLE' ? t('debt.payable') : t('debt.receivable')}
               </span>
               {debt.isArchived && (
-                <span className="debt-status-tag">مؤرشف</span>
+                <span className="debt-status-tag">{t('common.archivedM')}</span>
               )}
               {debt.status === 'settled' && !debt.isArchived && (
-                <span className="debt-status-tag">مسدَّد</span>
+                <span className="debt-status-tag">{t('debt.settled')}</span>
               )}
             </div>
 
             <div className="debt-details-row">
-              <span className="debt-details-label">أصل الدين</span>
+              <span className="debt-details-label">{t('debt.principal')}</span>
               <span className="debt-details-value">
                 {formatAmount(debt.originalAmount, dp)} {symbol}
               </span>
             </div>
 
             <div className="debt-details-row">
-              <span className="debt-details-label">المسدَّد</span>
+              <span className="debt-details-label">{t('debt.paidThe')}</span>
               <span className="debt-details-value">
                 {formatAmount(paid, dp)} {symbol}
               </span>
             </div>
 
             <div className="debt-details-row debt-details-row-emphasis">
-              <span className="debt-details-label">المتبقي</span>
+              <span className="debt-details-label">{t('debt.remaining')}</span>
               <span className="debt-details-value">
                 {formatAmount(debt.remainingAmount, dp)} {symbol}
               </span>
@@ -229,7 +230,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
 
             <div className="debt-details-row">
               <span className="debt-details-label">
-                تاريخ الاستحقاق
+                {t('debt.dueDate')}
               </span>
               <span className="debt-details-value">
                 {debt.dueDate ? formatDateDisplay(debt.dueDate) : '—'}
@@ -238,7 +239,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
 
             {debt.notes && (
               <div className="debt-details-row">
-                <span className="debt-details-label">ملاحظات</span>
+                <span className="debt-details-label">{t('common.notes')}</span>
                 <span className="debt-details-value debt-details-notes">
                   {debt.notes}
                 </span>
@@ -246,10 +247,10 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
             )}
           </div>
 
-          <div className="settings-section-title">الدفعات</div>
+          <div className="settings-section-title">{t('plan.payments')}</div>
 
           {sortedPayments.length === 0 ? (
-            <div className="event-empty">لا توجد دفعات بعد.</div>
+            <div className="event-empty">{t('plan.noPaymentsDot')}</div>
           ) : (
             <div className="payments-list">
               {sortedPayments.map((p) => {
@@ -293,7 +294,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
                     </div>
                     {showWalletLine && (
                       <div className="payment-row-sub">
-                        من المحفظة: {formatAmount(walletAmount, walletDp)}{' '}
+                        {t('debt.fromWalletColon')} {formatAmount(walletAmount, walletDp)}{' '}
                         {walletSymbol}
                       </div>
                     )}
@@ -311,7 +312,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
                 disabled={debt.status === 'settled'}
                 onClick={handleOpenAddPayment}
               >
-                + إضافة دفعة
+                {t('plan.addPaymentPlus')}
               </button>
             </div>
           )}
@@ -323,14 +324,14 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
                 className="modal-btn"
                 onClick={() => setDebtDialogOpen(true)}
               >
-                تعديل الدين
+                {t('debt.editThe')}
               </button>
               <button
                 type="button"
                 className="modal-btn"
                 onClick={handleArchive}
               >
-                أرشفة
+                {t('common.archive')}
               </button>
             </div>
           )}
@@ -342,7 +343,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleUnarchive}
               >
-                إلغاء الأرشفة
+                {t('common.unarchive')}
               </button>
             </div>
           )}
@@ -353,7 +354,7 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
               className="modal-btn"
               onClick={handleDelete}
             >
-              حذف الدين
+              {t('debt.deleteThe')}
             </button>
           </div>
         </div>

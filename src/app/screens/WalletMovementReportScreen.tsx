@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -28,19 +29,19 @@ interface Props {
   onBack?: () => void;
 }
 
-const TYPE_LABELS: Record<EventType, string> = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
-  TRANSFER: 'تحويل',
-  TRANSFER_FEE: 'رسوم تحويل',
-  DEBT_CREATION: 'دين',
-  DEBT_PAYMENT: 'سداد دين',
-  DEBT_RECEIPT: 'قبض دين',
-  RETURN_EXPENSE: 'مرتجع مصروف',
-  RETURN_INCOME: 'مرتجع إيراد',
-  ADJUSTMENT: 'تسوية',
-  INITIAL_BALANCE: 'رصيد بدئي',
-};
+const TYPE_LABELS = (key: EventType): string => ({
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
+  TRANSFER: t('tx.type.transfer'),
+  TRANSFER_FEE: t('tx.type.transferFee'),
+  DEBT_CREATION: t('tx.type.debt'),
+  DEBT_PAYMENT: t('tx.type.debtPayment'),
+  DEBT_RECEIPT: t('tx.type.debtReceipt'),
+  RETURN_EXPENSE: t('tx.type.returnExpense'),
+  RETURN_INCOME: t('tx.type.returnIncome'),
+  ADJUSTMENT: t('tx.adjustment'),
+  INITIAL_BALANCE: t('tx.type.initialBalance'),
+})[key];
 
 // Types visible in this report. TRANSFER_FEE is excluded by the
 // service (see 01 §10.2).
@@ -58,10 +59,10 @@ const VISIBLE_TYPES: EventType[] = [
 ];
 
 const ADJUSTMENT_NOTES = [
-  'تصحيح خطأ إدخال',
-  'فرق جرد المحفظة',
-  'ضياع أو فقدان',
-  'استرداد غير متوقع',
+  t('tx.fixEntry'),
+  t('tx.countDifference'),
+  t('tx.lossOrMissing'),
+  t('debt.unexpectedReclaim'),
 ];
 
 export function WalletMovementReportScreen({ onBack }: Props) {
@@ -152,14 +153,14 @@ export function WalletMovementReportScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="حركة المحفظة" onBack={onBack} />
+      <ScreenHeader title={t('reports.walletMovement')} onBack={onBack} />
 
       <div className="main-body">
         <div className="report-toolbar">
           {/* Wallet (mandatory) */}
           <div className="filters-row">
             <div className="filter-cell" style={{ flex: 1 }}>
-              <span className="filter-label">المحفظة</span>
+              <span className="filter-label">{t('common.wallet')}</span>
               <select
                 className="filter-select selected"
                 value={walletId ?? ''}
@@ -181,7 +182,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">التاريخ</span>
+              <span className="filter-label">{t('common.date')}</span>
               <select
                 className={`filter-select${
                   dateRange !== 'all' ? ' selected' : ''
@@ -191,17 +192,17 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   setDateRange(e.target.value as QuickDateRange)
                 }
               >
-                <option value="all">الكل</option>
-                <option value="today">هذا اليوم</option>
-                <option value="week">هذا الأسبوع</option>
-                <option value="month">هذا الشهر</option>
-                <option value="year">هذا العام</option>
-                <option value="custom">مخصص</option>
+                <option value="all">{t('common.all')}</option>
+                <option value="today">{t('common.today')}</option>
+                <option value="week">{t('common.thisWeek')}</option>
+                <option value="month">{t('common.thisMonth')}</option>
+                <option value="year">{t('common.thisYear')}</option>
+                <option value="custom">{t('common.custom')}</option>
               </select>
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">النوع</span>
+              <span className="filter-label">{t('common.type')}</span>
               <select
                 className={`filter-select${
                   typeFilter !== 'all' ? ' selected' : ''
@@ -211,17 +212,17 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   setTypeFilter(e.target.value as EventType | 'all')
                 }
               >
-                <option value="all">الكل</option>
+                <option value="all">{t('common.all')}</option>
                 {VISIBLE_TYPES.map((t) => (
                   <option key={t} value={t}>
-                    {TYPE_LABELS[t]}
+                    {TYPE_LABELS(t)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">التصنيف</span>
+              <span className="filter-label">{t('common.category')}</span>
               <select
                 className={`filter-select${
                   categoryFilter !== 'all' ? ' selected' : ''
@@ -237,7 +238,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeCategories.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -251,7 +252,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
           {typeFilter === 'ADJUSTMENT' && (
             <div className="filters-row">
               <div className="filter-cell" style={{ flex: 1 }}>
-                <span className="filter-label">ملاحظة التسوية</span>
+                <span className="filter-label">{t('tx.adjustNote')}</span>
                 <select
                   className={`filter-select${
                     adjustmentNote !== 'all' ? ' selected' : ''
@@ -259,7 +260,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   value={adjustmentNote}
                   onChange={(e) => setAdjustmentNote(e.target.value)}
                 >
-                  <option value="all">الكل</option>
+                  <option value="all">{t('common.all')}</option>
                   {ADJUSTMENT_NOTES.map((n) => (
                     <option key={n} value={n}>
                       {n}
@@ -290,7 +291,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customFrom ? formatDateDisplay(customFrom) : 'من'}
+                  {customFrom ? formatDateDisplay(customFrom) : t('common.from')}
                 </span>
               </div>
 
@@ -312,7 +313,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customTo ? formatDateDisplay(customTo) : 'إلى'}
+                  {customTo ? formatDateDisplay(customTo) : t('common.to')}
                 </span>
               </div>
             </div>
@@ -325,30 +326,30 @@ export function WalletMovementReportScreen({ onBack }: Props) {
               onClick={() => setShowBalance((v) => !v)}
             >
               {showBalance
-                ? 'إخفاء الرصيد التراكمي'
-                : 'إظهار الرصيد التراكمي'}
+                ? t('reports.hideRunning')
+                : t('reports.showRunning')}
             </button>
           </div>
         </div>
 
         {loading && (
-          <div className="event-empty">جارٍ التحميل…</div>
+          <div className="event-empty">{t('common.loadingEllipsis')}</div>
         )}
 
         {!loading && activeWallets.length === 0 && (
-          <div className="event-empty">لا توجد محافظ نشطة.</div>
+          <div className="event-empty">{t('wallet.noneActiveDot')}</div>
         )}
 
         {!loading && activeWallets.length > 0 && walletId === null && (
-          <div className="event-empty">اختر محفظة لعرض حركاتها.</div>
+          <div className="event-empty">{t('wallet.chooseToViewDot')}</div>
         )}
 
         {!loading && walletId !== null && rows === undefined && (
-          <div className="event-empty">جارٍ الحساب…</div>
+          <div className="event-empty">{t('common.calculatingEllipsis')}</div>
         )}
 
         {!loading && walletId !== null && rows !== undefined && rows.length === 0 && (
-          <div className="event-empty">لا توجد حركات في هذه الفترة.</div>
+          <div className="event-empty">{t('events.nonePeriodDot')}</div>
         )}
 
         {!loading && walletId !== null && rows !== undefined && rows.length > 0 && (
@@ -379,7 +380,7 @@ export function WalletMovementReportScreen({ onBack }: Props) {
                 <div key={ev.id} className="wm-row">
                   <div className="wm-row-main">
                     <div className="wm-row-title">
-                      <span>{TYPE_LABELS[ev.type]}</span>
+                      <span>{TYPE_LABELS(ev.type)}</span>
                       {!isInitial && (
                         <span className="wm-row-date">{dateStr}</span>
                       )}

@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -16,18 +17,18 @@ interface Props {
 type StatusFilter = 'all' | 'active' | 'settled' | 'archived';
 type TypeFilter = 'all' | DebtType;
 
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: 'الكل',
-  active: 'نشط',
-  settled: 'مسدَّد',
-  archived: 'مؤرشف',
-};
+const STATUS_LABELS = (key: StatusFilter): string => ({
+  all: t('common.all'),
+  active: t('common.activeM'),
+  settled: t('debt.settled'),
+  archived: t('common.archivedM'),
+})[key];
 
-const TYPE_LABELS: Record<TypeFilter, string> = {
-  all: 'الكل',
-  PAYABLE: 'عليّ',
-  RECEIVABLE: 'لي',
-};
+const TYPE_LABELS = (key: TypeFilter): string => ({
+  all: t('common.all'),
+  PAYABLE: t('debt.payable'),
+  RECEIVABLE: t('debt.receivable'),
+})[key];
 
 export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('active');
@@ -71,7 +72,7 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
   if (!data) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="الديون" onBack={onBack} />
+        <ScreenHeader title={t('reports.debts')} onBack={onBack} />
       </div>
     );
   }
@@ -94,12 +95,12 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="الديون" onBack={onBack} />
+      <ScreenHeader title={t('reports.debts')} onBack={onBack} />
 
       <div className="main-body">
         <div className="filters-row">
           <div className="filter-cell">
-            <span className="filter-label">الحالة</span>
+            <span className="filter-label">{t('common.status')}</span>
             <select
               className={`filter-select${
                 statusFilter !== 'all' ? ' selected' : ''
@@ -111,14 +112,14 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
             >
               {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
                 <option key={k} value={k}>
-                  {STATUS_LABELS[k]}
+                  {STATUS_LABELS(k)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">النوع</span>
+            <span className="filter-label">{t('common.type')}</span>
             <select
               className={`filter-select${
                 typeFilter !== 'all' ? ' selected' : ''
@@ -130,14 +131,14 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
             >
               {(Object.keys(TYPE_LABELS) as TypeFilter[]).map((k) => (
                 <option key={k} value={k}>
-                  {TYPE_LABELS[k]}
+                  {TYPE_LABELS(k)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">العملة</span>
+            <span className="filter-label">{t('common.currency')}</span>
             <select
               className={`filter-select${
                 currencyFilter !== 'all' ? ' selected' : ''
@@ -149,7 +150,7 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
                 )
               }
             >
-              <option value="">الكل</option>
+              <option value="">{t('common.all')}</option>
               {activeCurrencies.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}
@@ -162,10 +163,10 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
         {sortedDebts.length === 0 ? (
           <div className="event-empty">
             {statusFilter === 'archived'
-              ? 'لا توجد ديون مؤرشفة.'
+              ? t('debt.noneArchivedDot')
               : statusFilter === 'settled'
-              ? 'لا توجد ديون مسدَّدة.'
-              : 'لا توجد ديون.'}
+              ? t('debt.noneSettledDot')
+              : t('debt.noneDot')}
           </div>
         ) : (
           <div className="debts-list">
@@ -193,13 +194,13 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
                         {person?.name ?? '—'}
                       </span>
                       <span className="debt-type-badge">
-                        {debt.type === 'PAYABLE' ? 'عليّ' : 'لي'}
+                        {debt.type === 'PAYABLE' ? t('debt.payable') : t('debt.receivable')}
                       </span>
                       {debt.isArchived && (
-                        <span className="debt-status-tag">مؤرشف</span>
+                        <span className="debt-status-tag">{t('common.archivedM')}</span>
                       )}
                       {debt.status === 'settled' && !debt.isArchived && (
-                        <span className="debt-status-tag">مسدَّد</span>
+                        <span className="debt-status-tag">{t('debt.settled')}</span>
                       )}
                     </div>
                     <span className="debt-row-header-amount">
@@ -208,15 +209,15 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
                   </div>
 
                   <div className="debt-row-line">
-                    أصل الدين: {formatAmount(debt.originalAmount, dp)} {sym}
+                    {t('debt.principalColon')} {formatAmount(debt.originalAmount, dp)} {sym}
                   </div>
 
                   <div className="debt-row-line">
-                    المسدَّد: {formatAmount(paid, dp)} {sym}
+                    {t('debt.paidColon')} {formatAmount(paid, dp)} {sym}
                   </div>
 
                   <div className="debt-row-line">
-                    الاستحقاق:{' '}
+                    {t('debt.dueColon')}{' '}
                     {debt.dueDate
                       ? formatDateDisplay(debt.dueDate)
                       : '—'}
@@ -232,7 +233,7 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
           className="settings-add-button"
           onClick={openAdd}
         >
-          + إضافة دين
+          {t('debt.addPlus')}
         </button>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import type { Person } from '../../db/types';
 import {
@@ -44,7 +45,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -65,7 +66,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
       setConfirmKind(null);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setConfirmKind(null);
     } finally {
       setBusy(false);
@@ -77,14 +78,14 @@ export function PersonDialog({ open, person, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل شخص' : 'إضافة شخص'}
+        title={editing ? t('people.edit') : t('people.add')}
       >
         <div className="modal-body">
           {error !== null && <div className="form-error">{error}</div>}
 
           <FloatingInput
             id="per-name"
-            label="الاسم"
+            label={t('common.name')}
             value={name}
             onChange={setName}
           />
@@ -100,7 +101,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
                 }
                 disabled={busy}
               >
-                {person.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'}
+                {person.isArchived ? t('common.unarchive') : t('common.archive')}
               </button>
               <button
                 type="button"
@@ -109,7 +110,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
                 onClick={() => setConfirmKind('delete')}
                 disabled={busy}
               >
-                حذف
+                {t('common.delete')}
               </button>
             </div>
           )}
@@ -122,7 +123,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
             onClick={handleSave}
             disabled={busy}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -130,7 +131,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>
@@ -139,17 +140,17 @@ export function PersonDialog({ open, person, onClose }: Props) {
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? 'سيُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.'
+            ? t('common.hideHint')
             : confirmKind === 'unarchive'
-            ? 'سيعود هذا العنصر إلى العرض الافتراضي.'
-            : 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.'
+            ? t('common.restoreHint')
+            : t('common.deleteForeverHint')
         }
         confirmLabel={
           confirmKind === 'archive'
-            ? 'أرشفة'
+            ? t('common.archive')
             : confirmKind === 'unarchive'
-            ? 'إلغاء الأرشفة'
-            : 'حذف'
+            ? t('common.unarchive')
+            : t('common.delete')
         }
         danger={confirmKind === 'delete'}
         onConfirm={handleConfirmAction}

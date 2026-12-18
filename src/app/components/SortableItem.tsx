@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { CSSProperties, ReactNode } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -43,7 +44,7 @@ export function SortableItem({
         type="button"
         ref={setActivatorNodeRef}
         className="sortable-handle"
-        aria-label="ترتيب"
+        aria-label={t('common.sortOrderShort')}
         {...attributes}
         {...listeners}
         onClick={(e) => e.stopPropagation()}

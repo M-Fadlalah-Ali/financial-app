@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
@@ -13,7 +14,7 @@ export function WalletsOverviewScreen({ onBack }: Props) {
   if (data === undefined) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="المحافظ" onBack={onBack} />
+        <ScreenHeader title={t('common.wallets')} onBack={onBack} />
         <div className="main-body" />
       </div>
     );
@@ -23,16 +24,16 @@ export function WalletsOverviewScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="المحافظ" onBack={onBack} />
+      <ScreenHeader title={t('common.wallets')} onBack={onBack} />
 
       <div className="main-body">
         {!hasActiveCurrency ? (
           <div className="empty-state">
-            <p>لا توجد عملة نشطة. يُرجى تفعيل عملة واحدة على الأقل.</p>
+            <p>{t('currency.noneActiveHint')}</p>
           </div>
         ) : wallets.length === 0 ? (
           <div className="empty-state">
-            <p>لا توجد محافظ. يُرجى إنشاء محفظة أولاً.</p>
+            <p>{t('wallet.noneHint')}</p>
           </div>
         ) : (
           <>

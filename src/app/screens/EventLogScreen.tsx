@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -28,19 +29,19 @@ interface Props {
   onOpenRecurring?: () => void;
 }
 
-const TYPE_LABELS: Record<EventType, string> = {
-  INCOME: 'إيراد',
-  EXPENSE: 'مصروف',
-  TRANSFER: 'تحويل',
-  TRANSFER_FEE: 'رسوم تحويل',
-  DEBT_CREATION: 'دين',
-  DEBT_PAYMENT: 'سداد دين',
-  DEBT_RECEIPT: 'قبض دين',
-  RETURN_EXPENSE: 'مرتجع مصروف',
-  RETURN_INCOME: 'مرتجع إيراد',
-  ADJUSTMENT: 'تسوية',
-  INITIAL_BALANCE: 'رصيد بدئي',
-};
+const TYPE_LABELS = (key: EventType): string => ({
+  INCOME: t('tx.type.income'),
+  EXPENSE: t('tx.type.expense'),
+  TRANSFER: t('tx.type.transfer'),
+  TRANSFER_FEE: t('tx.type.transferFee'),
+  DEBT_CREATION: t('tx.type.debt'),
+  DEBT_PAYMENT: t('tx.type.debtPayment'),
+  DEBT_RECEIPT: t('tx.type.debtReceipt'),
+  RETURN_EXPENSE: t('tx.type.returnExpense'),
+  RETURN_INCOME: t('tx.type.returnIncome'),
+  ADJUSTMENT: t('tx.adjustment'),
+  INITIAL_BALANCE: t('tx.type.initialBalance'),
+})[key];
 
 export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [dateKind, setDateKind] = useState<QuickDateRange>('month');
@@ -136,7 +137,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   if (!data) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="سجل الحركات" onBack={onBack} />
+        <ScreenHeader title={t('events.title')} onBack={onBack} />
       </div>
     );
   }
@@ -152,7 +153,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="سجل الحركات" onBack={onBack} />
+      <ScreenHeader title={t('events.title')} onBack={onBack} />
 
       <div className="main-body">
         {/* 2.17.0 — مدخل التكرارات: القواعد المجدولة تُموَّل آلياً عند
@@ -167,7 +168,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
               if (e.key === 'Enter') onOpenRecurring();
             }}
           >
-            <span className="recurring-entry-label">التكرارات</span>
+            <span className="recurring-entry-label">{t('recurring.title')}</span>
             <span className="recurring-entry-chevron" aria-hidden="true">
               <svg
                 viewBox="0 0 24 24"
@@ -186,7 +187,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
         )}
         <div className="filters-row">
           <div className="filter-cell">
-            <span className="filter-label">التاريخ</span>
+            <span className="filter-label">{t('common.date')}</span>
             <select
               className={`filter-select${
                 dateKind !== 'all' ? ' selected' : ''
@@ -205,7 +206,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">العملة</span>
+            <span className="filter-label">{t('common.currency')}</span>
             <select
               className={`filter-select${
                 currencyId !== 'all' ? ' selected' : ''
@@ -217,7 +218,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 )
               }
             >
-              <option value="">الكل</option>
+              <option value="">{t('common.all')}</option>
               {data.currencies.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}
@@ -227,7 +228,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">المحفظة</span>
+            <span className="filter-label">{t('common.wallet')}</span>
             <select
               className={`filter-select${
                 walletId !== 'all' ? ' selected' : ''
@@ -239,7 +240,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 )
               }
             >
-              <option value="">الكل</option>
+              <option value="">{t('common.all')}</option>
               {data.wallets.map((w) => (
                 <option key={w.id} value={String(w.id)}>
                   {w.name}
@@ -249,7 +250,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">النوع</span>
+            <span className="filter-label">{t('common.type')}</span>
             <select
               className={`filter-select${
                 typeFilter !== 'all' ? ' selected' : ''
@@ -259,17 +260,17 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 setTypeFilter(e.target.value as EventType | 'all')
               }
             >
-              <option value="all">الكل</option>
+              <option value="all">{t('common.all')}</option>
               {(Object.keys(TYPE_LABELS) as EventType[]).map((k) => (
                 <option key={k} value={k}>
-                  {TYPE_LABELS[k]}
+                  {TYPE_LABELS(k)}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="filter-cell">
-            <span className="filter-label">التصنيف</span>
+            <span className="filter-label">{t('common.category')}</span>
             <select
               className={`filter-select${
                 categoryId !== 'all' ? ' selected' : ''
@@ -281,7 +282,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 )
               }
             >
-              <option value="">الكل</option>
+              <option value="">{t('common.all')}</option>
               {data.categories.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}
@@ -312,12 +313,12 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
             className="event-sort-btn"
             onClick={() => setSortDesc((v) => !v)}
           >
-            {sortDesc ? 'الأحدث أولاً ↓' : 'الأقدم أولاً ↑'}
+            {sortDesc ? t('common.newestFirstDown') : t('common.oldestFirstUp')}
           </button>
         </div>
 
         {sortedEvents.length === 0 ? (
-          <div className="event-empty">لا توجد حركات.</div>
+          <div className="event-empty">{t('events.noneDot')}</div>
         ) : (
           <div className="event-list">
             {sortedEvents.map((event) => (
@@ -387,13 +388,13 @@ function EventRow({
   const typeLabel = (() => {
     if (event.type === 'ADJUSTMENT') {
       return event.adjustmentDirection === 'INCREASE'
-        ? 'تسوية زيادة'
-        : 'تسوية نقصان';
+        ? t('tx.adjustIncrease')
+        : t('tx.adjustDecrease');
     }
     if (event.type === 'DEBT_CREATION') {
-      return event.debtType === 'PAYABLE' ? 'اقتراض' : 'إقراض';
+      return event.debtType === 'PAYABLE' ? t('debt.borrowing') : t('debt.lending');
     }
-    return TYPE_LABELS[event.type];
+    return TYPE_LABELS(event.type);
   })();
 
   const walletDisplay = (() => {

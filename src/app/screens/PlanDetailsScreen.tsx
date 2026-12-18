@@ -1,3 +1,4 @@
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -45,22 +46,21 @@ interface Props {
   onBack?: () => void;
 }
 
-const TYPE_LABELS: Record<FinancialPlan['type'], string> = {
-  installment: 'تقسيط',
-  association: 'جمعية',
-  project: 'مشروع',
-  rent: 'إيجار',
-  saving: 'ادخار',
-};
+const TYPE_LABELS = (key: FinancialPlan['type']): string => ({
+  installment: t('templates.installment'),
+  association: t('templates.association'),
+  project: t('templates.project'),
+  rent: t('templates.rent'),
+  saving: t('templates.saving'),
+})[key];
 
-const STATUS_LABELS: Record<
-  'active' | 'frozen' | 'completed',
-  string
-> = {
-  active: 'نشطة',
-  frozen: 'مجمَّدة',
-  completed: 'مكتملة',
-};
+const STATUS_LABELS = (
+  key: 'active' | 'frozen' | 'completed',
+): string => ({
+  active: t('common.activeF'),
+  frozen: t('plan.frozenF'),
+  completed: t('plan.completedF'),
+})[key];
 
 type PaymentDisplayStatus =
   | 'executed'
@@ -78,12 +78,12 @@ function paymentStatus(
   return 'expected';
 }
 
-const PAYMENT_STATUS_LABELS: Record<PaymentDisplayStatus, string> = {
-  executed: 'منفَّذة',
-  deferred: 'مؤجَّلة',
-  overdue: 'متأخرة',
-  expected: 'متوقَّعة',
-};
+const PAYMENT_STATUS_LABELS = (key: PaymentDisplayStatus): string => ({
+  executed: t('plan.executedF'),
+  deferred: t('plan.deferredF'),
+  overdue: t('plan.overdueF'),
+  expected: t('plan.expectedF'),
+})[key];
 
 function todayISO(): string {
   const d = new Date();
@@ -186,15 +186,15 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     if (data.plan.status === 'active') {
       const ok = await confirm({
         message:
-          'أرشفة خطة نشطة ستؤدي إلى تجميدها تلقائياً. هل تريد المتابعة؟',
-        confirmLabel: 'أرشفة',
+          t('plan.archiveFreezes'),
+        confirmLabel: t('common.archive'),
       });
       if (!ok) return;
     } else {
       const ok = await confirm({
         message:
-          'ستُوضع هذه الخطة في الأرشيف، يمكنك مراجعتها هناك.',
-        confirmLabel: 'أرشفة',
+          t('plan.archiveHintDot'),
+        confirmLabel: t('common.archive'),
       });
       if (!ok) return;
     }
@@ -203,7 +203,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -214,7 +214,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -225,21 +225,21 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
 
   const handleUnfreeze = async () => {
     const choice = await choose({
-      message: 'اختر طريقة التعامل مع الدفعات:',
+      message: t('plan.choosePaymentAction'),
       options: [
         {
-          label: 'الحفاظ على التواريخ الأصلية',
+          label: t('plan.keepDates'),
           value: 'keep-dates',
         },
         {
-          label: 'زحزحة التواريخ',
+          label: t('plan.dateShift'),
           value: 'shift-dates',
         },
       ],
@@ -253,7 +253,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -262,8 +262,8 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     if (!data?.plan) return;
     const ok = await confirm({
       message:
-        'سيعاد جدولة الدفعات غير المنفَّذة فقط وفق الإعداد الجديد، هل تريد المتابعة؟',
-      confirmLabel: 'إعادة الجدولة',
+        t('plan.rescheduleConfirmQ'),
+      confirmLabel: t('plan.reschedule'),
       danger: true,
     });
     if (!ok) return;
@@ -272,7 +272,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -284,11 +284,11 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     try {
       const cleaned = parseAmountInput(addPayAmount).trim();
       if (addPayDate === '' || cleaned === '') {
-        throw new Error('كل دفعة تحتاج تاريخاً ومبلغاً.');
+        throw new Error(t('plan.eachNeedsDot'));
       }
       const stored = toStoredAmount(cleaned);
       if (stored <= 0) {
-        throw new Error('مبلغ الدفعة يجب أن يكون موجباً.');
+        throw new Error(t('plan.paymentAmountPositiveDot'));
       }
       await addPlanPayment(planId, {
         expectedDate: addPayDate,
@@ -299,7 +299,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
       setAddPayDate(todayISO());
     } catch (e) {
       setAddPayError(
-        e instanceof Error ? e.message : 'خطأ غير متوقع.',
+        e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       );
     } finally {
       setAddPayBusy(false);
@@ -309,8 +309,8 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   const handleClose = async () => {
     const ok = await confirm({
       message:
-        'ستُغلق الخطة فقط دون تسوية لها أو تنفيذ للدفعات المتبقية، هل تريد المتابعة؟',
-      confirmLabel: 'إغلاق الخطة',
+        t('plan.closeConfirm'),
+      confirmLabel: t('plan.close'),
     });
     if (!ok) return;
     try {
@@ -318,7 +318,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -326,8 +326,8 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   const handleCancelSettlement = async () => {
     const ok = await confirm({
       message:
-        'ستُلغى التسوية، وتصبح الخطة نشطة، هل تريد المتابعة؟',
-      confirmLabel: 'إلغاء التسوية',
+        t('plan.unsettleConfirm'),
+      confirmLabel: t('plan.unsettle'),
     });
     if (!ok) return;
     try {
@@ -335,7 +335,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -343,8 +343,8 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   const handleCancelClosure = async () => {
     const ok = await confirm({
       message:
-        'سيُلغى الإغلاق، وتصبح الخطة نشطة، هل تريد المتابعة؟',
-      confirmLabel: 'إلغاء الإغلاق',
+        t('plan.reopenConfirm'),
+      confirmLabel: t('plan.reopen'),
     });
     if (!ok) return;
     try {
@@ -352,15 +352,15 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
 
   const handleDelete = async () => {
     const ok = await confirm({
-      message: 'ستُحذف هذه الخطة نهائياً، هل تريد المتابعة؟',
-      confirmLabel: 'حذف',
+      message: t('plan.deleteConfirm'),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -370,7 +370,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -378,9 +378,9 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   if (!data || !data.plan) {
     return (
       <div className="main-screen">
-        <ScreenHeader title="تفاصيل الخطة" onBack={onBack} />
+        <ScreenHeader title={t('plan.details')} onBack={onBack} />
         <div className="main-body">
-          <div className="event-empty">الخطة غير موجودة.</div>
+          <div className="event-empty">{t('plan.notFoundDot')}</div>
         </div>
       </div>
     );
@@ -474,10 +474,12 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
 
   const handlePayRemaining = async () => {
     const ok = await confirm({
-      message: `سيُسدَّد المتبقي كاملاً: ${pendingCount} ${
-        pendingCount === 1 ? 'دفعة' : 'دفعات'
-      } بإجمالي ${formatAmount(pendingSum, dp)} ${sym} من محفظة الخطة، وتُعلَّم الخطة مكتملةً. هل تريد المتابعة؟`,
-      confirmLabel: 'سداد المتبقي',
+      message: tParams('plan.payRestConfirm', {
+                count: pendingCount,
+                sum: formatAmount(pendingSum, dp),
+                sym,
+              }),
+      confirmLabel: t('plan.payRest'),
     });
     if (!ok) return;
     try {
@@ -486,13 +488,13 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
       await alert({
         message:
           updated?.status === 'completed'
-            ? 'تم سداد المتبقي، وأصبحت الخطة مكتملة.'
-            : 'تم سداد المتبقي.',
+            ? t('plan.restPaidCompletedDot')
+            : t('plan.restPaidDot'),
       });
     } catch (e) {
       await alert({
         message:
-          e instanceof Error ? e.message : 'خطأ غير متوقع.',
+          e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'),
       });
     }
   };
@@ -505,44 +507,44 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
   return (
     <>
       <div className="main-screen">
-        <ScreenHeader title="تفاصيل الخطة" onBack={onBack} />
+        <ScreenHeader title={t('plan.details')} onBack={onBack} />
 
         <div className="main-body">
           <div className="debt-details-card">
             <div className="debt-details-header">
               <span className="debt-person-name">{plan.name}</span>
               <span className="debt-type-badge">
-                {TYPE_LABELS[plan.type]}
+                {TYPE_LABELS(plan.type)}
               </span>
               {plan.isArchived ? (
-                <span className="debt-status-tag">مؤرشف</span>
+                <span className="debt-status-tag">{t('common.archivedM')}</span>
               ) : (
                 <span className="debt-status-tag">
-                  {STATUS_LABELS[plan.status]}
+                  {STATUS_LABELS(plan.status)}
                 </span>
               )}
               {hasDeviation && (
                 <span className="plan-settlement-badge">
-                  بحاجة إلى تسوية
+                  {t('plan.needsSettlement')}
                 </span>
               )}
             </div>
 
             {plan.scheduleMethod === 'manual' && (
               <div className="plan-manual-hint">
-                جدولة يدوية — الدفعات تُدار يدوياً والإجمالي محسوب من مجموعها
+                {t('plan.manualFull2')}
               </div>
             )}
 
             <div className="debt-details-row">
-              <span className="debt-details-label">المبلغ الإجمالي</span>
+              <span className="debt-details-label">{t('common.totalAmount')}</span>
               <span className="debt-details-value">
                 {formatAmount(plan.totalAmount, dp)} {sym}
               </span>
             </div>
 
             <div className="debt-details-row">
-              <span className="debt-details-label">المنفَّذ</span>
+              <span className="debt-details-label">{t('plan.executed')}</span>
               <span className="debt-details-value">
                 {formatAmount(executedAmount, dp)} {sym}
               </span>
@@ -556,14 +558,14 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 />
               </div>
               <span className="plan-progress-text">
-                {executedCount} من {payments.length}
+                {tParams('common.xOfY', { x: executedCount, y: payments.length })}
               </span>
             </div>
 
             {hasSettlement && plan.settlementAmount !== undefined && (
               <div className="debt-details-row">
                 <span className="debt-details-label">
-                  مبلغ التسوية
+                  {t('tx.adjustAmount')}
                 </span>
                 <span className="debt-details-value">
                   {formatAmount(
@@ -571,7 +573,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                     dp,
                   )}{' '}
                   {sym}
-                  {plan.settlementAmount > 0 ? ' (حسم)' : ' (زيادة)'}
+                  {plan.settlementAmount > 0 ? t('plan.writeOffSuffix') : t('plan.surplusSuffix')}
                 </span>
               </div>
             )}
@@ -579,7 +581,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             {hasSettlement && plan.settlementNote && (
               <div className="debt-details-row">
                 <span className="debt-details-label">
-                  ملاحظة التسوية
+                  {t('tx.adjustNote')}
                 </span>
                 <span className="debt-details-value debt-details-notes">
                   {plan.settlementNote}
@@ -590,7 +592,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             {srcWallet && (
               <div className="debt-details-row">
                 <span className="debt-details-label">
-                  محفظة المصدر
+                  {t('tx.sourceWallet')}
                 </span>
                 <span className="debt-details-value">
                   {srcWallet.name}
@@ -601,7 +603,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             {dstWallet && (
               <div className="debt-details-row">
                 <span className="debt-details-label">
-                  محفظة الهدف
+                  {t('tx.targetWallet')}
                 </span>
                 <span className="debt-details-value">
                   {dstWallet.name}
@@ -612,7 +614,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             {person && (
               <div className="debt-details-row">
                 <span className="debt-details-label">
-                  الشخص / الجهة
+                  {t('common.personOrEntity')}
                 </span>
                 <span className="debt-details-value">{person.name}</span>
               </div>
@@ -620,7 +622,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
 
             {plan.notes && (
               <div className="debt-details-row">
-                <span className="debt-details-label">ملاحظات</span>
+                <span className="debt-details-label">{t('common.notes')}</span>
                 <span className="debt-details-value debt-details-notes">
                   {plan.notes}
                 </span>
@@ -628,10 +630,10 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             )}
           </div>
 
-          <div className="settings-section-title">الدفعات</div>
+          <div className="settings-section-title">{t('plan.payments')}</div>
 
           {sortedPayments.length === 0 ? (
-            <div className="event-empty">لا توجد دفعات بعد.</div>
+            <div className="event-empty">{t('plan.noPaymentsDot')}</div>
           ) : (
             <div className="payments-list">
               {sortedPayments.map((p) => {
@@ -660,7 +662,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                       </div>
                     </div>
                     <div className="payment-row-sub">
-                      <span>{PAYMENT_STATUS_LABELS[status]}</span>
+                      <span>{PAYMENT_STATUS_LABELS(status)}</span>
                       {ev && actualAmount !== undefined && (
                         <span>
                           {' '}
@@ -681,7 +683,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={() => setPlanDialogOpen(true)}
               >
-                تعديل الخطة
+                {t('plan.editThe')}
               </button>
             </div>
           )}
@@ -696,7 +698,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                   className="modal-btn"
                   onClick={handleRegenerate}
                 >
-                  إعادة الجدولة
+                  {t('plan.reschedule')}
                 </button>
               </div>
             )}
@@ -712,7 +714,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                   className="modal-btn"
                   onClick={() => setAddPayOpen(true)}
                 >
-                  إضافة دفعة
+                  {t('plan.addPayment')}
                 </button>
               </div>
             )}
@@ -724,14 +726,14 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={() => setSettlementOpen(true)}
               >
-                تسوية
+                {t('tx.adjustment')}
               </button>
               <button
                 type="button"
                 className="modal-btn"
                 onClick={handleClose}
               >
-                إغلاق
+                {t('common.close')}
               </button>
             </div>
           )}
@@ -743,7 +745,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handlePayRemaining}
               >
-                سداد المتبقي وإتمام الخطة
+                {t('plan.payRestComplete')}
               </button>
             </div>
           )}
@@ -755,14 +757,14 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleFreeze}
               >
-                تجميد
+                {t('plan.freeze')}
               </button>
               <button
                 type="button"
                 className="modal-btn"
                 onClick={handleArchive}
               >
-                أرشفة
+                {t('common.archive')}
               </button>
             </div>
           )}
@@ -774,14 +776,14 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleUnfreeze}
               >
-                إلغاء التجميد
+                {t('plan.unfreeze')}
               </button>
               <button
                 type="button"
                 className="modal-btn"
                 onClick={handleArchive}
               >
-                أرشفة
+                {t('common.archive')}
               </button>
             </div>
           )}
@@ -794,7 +796,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                   className="modal-btn"
                   onClick={handleCancelSettlement}
                 >
-                  إلغاء التسوية
+                  {t('plan.unsettle')}
                 </button>
               )}
               {hasClosure && (
@@ -803,7 +805,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                   className="modal-btn"
                   onClick={handleCancelClosure}
                 >
-                  إلغاء الإغلاق
+                  {t('plan.reopen')}
                 </button>
               )}
             </div>
@@ -816,7 +818,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleArchive}
               >
-                أرشفة
+                {t('common.archive')}
               </button>
             </div>
           )}
@@ -828,7 +830,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleUnarchive}
               >
-                إلغاء الأرشفة
+                {t('common.unarchive')}
               </button>
             </div>
           )}
@@ -840,7 +842,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
                 className="modal-btn"
                 onClick={handleDelete}
               >
-                حذف الخطة
+                {t('plan.deleteThe')}
               </button>
             </div>
           )}
@@ -882,7 +884,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
       <Modal
         open={addPayOpen}
         onClose={() => setAddPayOpen(false)}
-        title="إضافة دفعة"
+        title={t('plan.addPayment')}
       >
         <div className="modal-body">
           <div className="tx-form">
@@ -890,8 +892,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
               <InlineWarning>{addPayError}</InlineWarning>
             )}
             <InlineWarning>
-              تُلحق الدفعة بالخطة اليدوية، ويصبح المبلغ الإجمالي
-              مجموع دفعاتها بعد الإضافة.
+              {t('plan.appendLine')} {t('plan.appendLine2')}
             </InlineWarning>
             <div className="tx-date-row">
               <div className="tx-date-input-wrapper">
@@ -921,7 +922,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             <div className="tx-amount-row">
               <AmountField
                 id="plan-add-payment-amount"
-                label="مبلغ الدفعة"
+                label={t('plan.paymentAmount')}
                 value={addPayAmount}
                 onValueChange={setAddPayAmount}
               />
@@ -943,7 +944,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             onClick={handleAddPayment}
             disabled={addPayBusy}
           >
-            {addPayBusy ? '...' : 'حفظ'}
+            {addPayBusy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -951,7 +952,7 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
             onClick={() => setAddPayOpen(false)}
             disabled={addPayBusy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

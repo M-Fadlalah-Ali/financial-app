@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import type { Category, CategoryType } from '../../db/types';
 import {
@@ -77,7 +78,7 @@ export function CategoryDialog({
           // النص 24: لا يُسمح بتغيير نوع تصنيف الرسوم الافتراضي إلى إيراد.
           if (type === 'INCOME' && isDefaultFeeCategory) {
             setError(
-              'لا يمكن تغيير نوع التصنيف الافتراضي للرسوم إلى إيراد. غيِّر التصنيف الافتراضي من الإعدادات أولاً.',
+              t('category.feeDefaultTypeDot'),
             );
             return;
           }
@@ -103,7 +104,7 @@ export function CategoryDialog({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -118,7 +119,7 @@ export function CategoryDialog({
         // النص 25: تصنيف رسوم افتراضي لا يُحذف/يُحذف من الواجهة.
         if (isDefaultFeeCategory) {
           setError(
-            'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
+            t('category.feeDefaultArchiveDot'),
           );
           setConfirmKind(null);
           return;
@@ -144,7 +145,7 @@ export function CategoryDialog({
       setConfirmKind(null);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
       setConfirmKind(null);
     } finally {
       setBusy(false);
@@ -153,15 +154,15 @@ export function CategoryDialog({
 
   const typeOptions: { value: CategoryType; label: string }[] = editing && category
     ? category.type === 'BOTH'
-      ? [{ value: 'BOTH', label: 'مشترك (لا يمكن تغييره)' }]
+      ? [{ value: 'BOTH', label: t('category.sharedLocked') }]
       : [
-          { value: category.type, label: category.type === 'INCOME' ? 'إيراد' : 'مصروف' },
-          { value: 'BOTH', label: 'مشترك (توسيع)' },
+          { value: category.type, label: category.type === 'INCOME' ? t('tx.type.income') : t('tx.type.expense') },
+          { value: 'BOTH', label: t('category.sharedExpand') },
         ]
     : [
-        { value: 'EXPENSE', label: 'مصروف' },
-        { value: 'INCOME', label: 'إيراد' },
-        { value: 'BOTH', label: 'مشترك' },
+        { value: 'EXPENSE', label: t('tx.type.expense') },
+        { value: 'INCOME', label: t('tx.type.income') },
+        { value: 'BOTH', label: t('category.shared') },
       ];
 
   return (
@@ -169,21 +170,21 @@ export function CategoryDialog({
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل تصنيف' : 'إضافة تصنيف'}
+        title={editing ? t('category.edit') : t('category.add')}
       >
         <div className="modal-body">
           {error !== null && <div className="form-error">{error}</div>}
 
           <FloatingInput
             id="cat-name"
-            label="الاسم"
+            label={t('common.name')}
             value={name}
             onChange={setName}
           />
 
           <div className="form-select">
             <label className="form-select-label" htmlFor="cat-type">
-              النوع
+              {t('common.type')}
             </label>
             <select
               id="cat-type"
@@ -201,14 +202,14 @@ export function CategoryDialog({
 
           <FloatingInput
             id="cat-icon"
-            label="الأيقونة (اسم Material Icons)"
+            label={t('category.iconLabel')}
             value={icon}
             onChange={setIcon}
           />
 
           <FloatingInput
             id="cat-color"
-            label="اللون (hex, اختياري)"
+            label={t('category.colorLabel')}
             value={color}
             onChange={setColor}
           />
@@ -223,7 +224,7 @@ export function CategoryDialog({
                   // النص 25: تصنيف الرسوم الافتراضي لا يُرشف قبل تحديد بديل.
                   if (isDefaultFeeCategory) {
                     setError(
-                      'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. اختر تصنيفاً بديلاً من الإعدادات قبل الأرشفة.',
+                      t('category.feeDefaultArchiveDot'),
                     );
                     return;
                   }
@@ -233,7 +234,7 @@ export function CategoryDialog({
                 }}
                 disabled={busy}
               >
-                {category.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'}
+                {category.isArchived ? t('common.unarchive') : t('common.archive')}
               </button>
               <button
                 type="button"
@@ -246,7 +247,7 @@ export function CategoryDialog({
                 }
                 disabled={busy}
               >
-                حذف
+                {t('common.delete')}
               </button>
             </div>
           )}
@@ -259,7 +260,7 @@ export function CategoryDialog({
             onClick={handleSave}
             disabled={busy}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -267,7 +268,7 @@ export function CategoryDialog({
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>
@@ -276,25 +277,25 @@ export function CategoryDialog({
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? 'سيُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.'
+            ? t('common.hideHint')
             : confirmKind === 'unarchive'
-            ? 'سيعود هذا العنصر إلى العرض الافتراضي.'
+            ? t('common.restoreHint')
             : confirmKind === 'fee-rename'
-            ? 'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. إذا غيَّرت اسمه، سيظهر تحت الاسم الجديد في التقارير. هل تريد المتابعة؟'
+            ? t('category.feeDefaultRename')
             : confirmKind === 'fee-delete'
-            ? 'هذا التصنيف معيَّن كتصنيف افتراضي لرسوم التحويل. إن حذفته، يجب عليك تحديد بديل من الإعدادات.'
-            : 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.'
+            ? t('category.feeDefaultDeleteDot')
+            : t('common.deleteForeverHint')
         }
         confirmLabel={
           confirmKind === 'archive'
-            ? 'أرشفة'
+            ? t('common.archive')
             : confirmKind === 'unarchive'
-            ? 'إلغاء الأرشفة'
+            ? t('common.unarchive')
             : confirmKind === 'fee-rename'
-            ? 'متابعة'
+            ? t('common.continue')
             : confirmKind === 'fee-delete'
-            ? 'حذف'
-            : 'حذف'
+            ? t('common.delete')
+            : t('common.delete')
         }
         danger={confirmKind === 'delete' || confirmKind === 'fee-delete'}
         onConfirm={handleConfirmAction}

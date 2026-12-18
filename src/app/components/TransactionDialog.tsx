@@ -1,3 +1,4 @@
+import {t, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -186,11 +187,11 @@ export function TransactionDialog({ open, onClose }: Props) {
   }, [categories, tab, currentType]);
 
   const amountLabel = (() => {
-    if (tab === 'EXPENSE') return 'دفع مبلغ';
-    if (tab === 'INCOME') return 'قبض مبلغ';
-    if (tab === 'TRANSFER') return 'المبلغ الصادر';
-    if (returnKind === 'EXPENSE') return 'استرداد مبلغ';
-    return 'ردّ مبلغ';
+    if (tab === 'EXPENSE') return t('debt.payAmount');
+    if (tab === 'INCOME') return t('debt.receiveAmount');
+    if (tab === 'TRANSFER') return t('tx.outgoingAmount');
+    if (returnKind === 'EXPENSE') return t('debt.reclaimAmount');
+    return t('debt.returnAmount');
   })();
 
   const sourceWallet = walletId !== null ? walletById.get(walletId) : undefined;
@@ -246,23 +247,23 @@ export function TransactionDialog({ open, onClose }: Props) {
     setBusy(true);
     try {
       if (walletId === null) {
-        throw new Error('يجب اختيار محفظة.');
+        throw new Error(t('tx.chooseWalletDot'));
       }
       const cleanedAmount = parseAmountInput(amount).trim();
       if (cleanedAmount === '') {
-        throw new Error('يجب إدخال المبلغ.');
+        throw new Error(t('tx.enterAmountDot'));
       }
       const storedAmount = toStoredAmount(cleanedAmount);
       if (storedAmount <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
+        throw new Error(t('svc.recurring.amountPositive'));
       }
 
       if (tab === 'TRANSFER') {
         if (destWalletId === null) {
-          throw new Error('يجب اختيار محفظة الهدف.');
+          throw new Error(t('tx.chooseTargetDot'));
         }
         if (destWalletId === walletId) {
-          throw new Error('المصدر والهدف يجب أن يكونا مختلفين.');
+          throw new Error(t('tx.sameWalletsDot'));
         }
 
         const input: Parameters<typeof createTransfer>[0] = {
@@ -276,10 +277,10 @@ export function TransactionDialog({ open, onClose }: Props) {
         if (!sameCurrency) {
           const cleanedDest = parseAmountInput(destAmount).trim();
           if (cleanedDest === '') {
-            throw new Error('يجب إدخال المبلغ المستلم.');
+            throw new Error(t('tx.enterReceivedDot'));
           }
           if (rate.trim() === '') {
-            throw new Error('يجب إدخال سعر الصرف.');
+            throw new Error(t('tx.enterRateDot'));
           }
           input.destinationAmountStored = toStoredAmount(cleanedDest);
           const parsed = parseExchangeRate(
@@ -294,12 +295,12 @@ export function TransactionDialog({ open, onClose }: Props) {
         if (feeEnabled) {
           const cleanedFee = parseAmountInput(feeAmount).trim();
           if (cleanedFee === '') {
-            throw new Error('يجب إدخال قيمة الرسوم.');
+            throw new Error(t('tx.enterFeeDot'));
           }
           input.feeStored = toStoredAmount(cleanedFee);
           input.feeCurrency = feeCurrency;
           if (feeCategoryId === null) {
-            throw new Error('يجب اختيار تصنيف للرسوم.');
+            throw new Error(t('tx.chooseFeeCategoryDot'));
           }
           input.feeCategoryId = feeCategoryId;
         }
@@ -329,7 +330,7 @@ export function TransactionDialog({ open, onClose }: Props) {
         });
       }
 
-      setSuccess('تم الحفظ بنجاح.');
+      setSuccess(t('common.savedOkDot'));
       setAmount('');
       setNotes('');
       setDestAmount('');
@@ -341,20 +342,20 @@ export function TransactionDialog({ open, onClose }: Props) {
         setTimeout(() => setSuccess(null), 1500);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
   };
 
   const isToday = date === todayISO();
-  const toggleLabel = isToday ? 'أمس' : 'اليوم';
+  const toggleLabel = isToday ? t('common.yesterday') : t('common.todayShort');
   const handleToggleDate = () => {
     setDate(isToday ? addDays(todayISO(), -1) : todayISO());
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="تسجيل حركة">
+    <Modal open={open} onClose={onClose} title={t('events.recordTx')}>
       <div className="modal-body">
         <div className="tx-form">
           <div className="tx-tabs">
@@ -363,28 +364,28 @@ export function TransactionDialog({ open, onClose }: Props) {
               className={`tx-tab${tab === 'EXPENSE' ? ' active' : ''}`}
               onClick={() => setTab('EXPENSE')}
             >
-              مصروف
+              {t('tx.type.expense')}
             </button>
             <button
               type="button"
               className={`tx-tab${tab === 'INCOME' ? ' active' : ''}`}
               onClick={() => setTab('INCOME')}
             >
-              إيراد
+              {t('tx.type.income')}
             </button>
             <button
               type="button"
               className={`tx-tab${tab === 'TRANSFER' ? ' active' : ''}`}
               onClick={() => setTab('TRANSFER')}
             >
-              تحويل
+              {t('tx.type.transfer')}
             </button>
             <button
               type="button"
               className={`tx-tab${tab === 'RETURN' ? ' active' : ''}`}
               onClick={() => setTab('RETURN')}
             >
-              مرتجع
+              {t('tx.returnShort')}
             </button>
           </div>
 
@@ -397,7 +398,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                 }`}
                 onClick={() => setReturnKind('EXPENSE')}
               >
-                مرتجع مصروف
+                {t('tx.type.returnExpense')}
               </button>
               <button
                 type="button"
@@ -406,7 +407,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                 }`}
                 onClick={() => setReturnKind('INCOME')}
               >
-                مرتجع إيراد
+                {t('tx.type.returnIncome')}
               </button>
             </div>
           )}
@@ -450,7 +451,7 @@ export function TransactionDialog({ open, onClose }: Props) {
 
           <div className="form-select">
             <label className="form-select-label">
-              {tab === 'TRANSFER' ? 'من محفظة' : 'المحفظة'}
+              {tab === 'TRANSFER' ? t('common.fromWalletShort') : t('common.wallet')}
             </label>
             <select
               value={walletId ?? ''}
@@ -470,7 +471,7 @@ export function TransactionDialog({ open, onClose }: Props) {
 
           {tab === 'TRANSFER' && (
             <div className="form-select">
-              <label className="form-select-label">إلى محفظة</label>
+              <label className="form-select-label">{t('common.toWallet')}</label>
               <select
                 value={destWalletId ?? ''}
                 onChange={(e) =>
@@ -479,7 +480,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                   )
                 }
               >
-                <option value="">— اختر —</option>
+                <option value="">{t('common.chooseDash')}</option>
                 {(wallets ?? [])
                   .filter((w) => w.id !== walletId)
                   .map((w) => (
@@ -506,18 +507,18 @@ export function TransactionDialog({ open, onClose }: Props) {
           </div>
 
           {exceedsBalance && sourceCurrency && (
-            <InlineWarning>المبلغ يتجاوز الرصيد المتاح.</InlineWarning>
+            <InlineWarning>{t('tx.exceedsAvailableDot')}</InlineWarning>
           )}
 
           {tab === 'TRANSFER' && !sameCurrency && (
             <>
               <div className="tx-transfer-hint">
-                {`املأ ما تعرفه. سيُحسب الباقي.`}
+                {t('tx.fillComputed')}
               </div>
               <div className="tx-amount-row">
                 <AmountField
                   id="tx-dest-amount"
-                  label="المبلغ المستلم"
+                  label={t('tx.receivedAmount')}
                   value={destAmount}
                   onValueChange={setDestAmount}
                 />
@@ -530,7 +531,7 @@ export function TransactionDialog({ open, onClose }: Props) {
 
               <AmountField
                 id="tx-rate"
-                label="سعر الصرف"
+                label={t('tx.exchangeRate')}
                 value={rate}
                 onValueChange={setRate}
               />
@@ -552,7 +553,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                   checked={feeEnabled}
                   onChange={(e) => setFeeEnabled(e.target.checked)}
                 />
-                <span style={{ fontSize: 14 }}>توجد رسوم تحويل</span>
+                <span style={{ fontSize: 14 }}>{t('tx.hasFee')}</span>
               </label>
 
               {feeEnabled && (
@@ -560,7 +561,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                   <div className="tx-amount-row">
                     <AmountField
                       id="tx-fee"
-                      label="قيمة الرسوم"
+                      label={t('tx.feeAmount')}
                       value={feeAmount}
                       onValueChange={setFeeAmount}
                     />
@@ -581,16 +582,16 @@ export function TransactionDialog({ open, onClose }: Props) {
                       }}
                     >
                       <option value="source">
-                        {sourceCurrency?.symbol ?? 'عملة المصدر'}
+                        {sourceCurrency?.symbol ?? t('tx.sourceCurrency')}
                       </option>
                       <option value="destination">
-                        {destCurrency?.symbol ?? 'عملة الهدف'}
+                        {destCurrency?.symbol ?? t('tx.targetCurrency')}
                       </option>
                     </select>
                   </div>
 
                   <div className="form-select">
-                    <label className="form-select-label">تصنيف الرسوم</label>
+                    <label className="form-select-label">{t('tx.feeCategory')}</label>
                     <select
                       value={feeCategoryId ?? ''}
                       onChange={(e) =>
@@ -601,7 +602,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                         )
                       }
                     >
-                      <option value="">— اختر —</option>
+                      <option value="">{t('common.chooseDash')}</option>
                       {(categories ?? [])
                         .filter(
                           (c) => c.type === 'EXPENSE' || c.type === 'BOTH',
@@ -620,7 +621,7 @@ export function TransactionDialog({ open, onClose }: Props) {
 
           {tab !== 'TRANSFER' && (
             <div className="form-select">
-              <label className="form-select-label">التصنيف (اختياري)</label>
+              <label className="form-select-label">{t('common.categoryOptional')}</label>
               <select
                 value={categoryId ?? ''}
                 onChange={(e) =>
@@ -629,7 +630,7 @@ export function TransactionDialog({ open, onClose }: Props) {
                   )
                 }
               >
-                <option value="">— بدون —</option>
+                <option value="">{t('common.none')}</option>
                 {filteredCategories.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -648,7 +649,7 @@ export function TransactionDialog({ open, onClose }: Props) {
               placeholder=" "
               autoComplete="off"
             />
-            <label htmlFor="tx-notes">ملاحظات (اختياري)</label>
+            <label htmlFor="tx-notes">{t('common.notesOptional')}</label>
           </div>
         </div>
       </div>
@@ -666,7 +667,7 @@ export function TransactionDialog({ open, onClose }: Props) {
           onClick={() => handleSave(false)}
           disabled={busy || exceedsBalance}
         >
-          {busy ? '...' : 'حفظ ومتابعة'}
+          {busy ? '...' : t('common.saveContinue')}
         </button>
         <button
           type="button"
@@ -674,7 +675,7 @@ export function TransactionDialog({ open, onClose }: Props) {
           onClick={() => handleSave(true)}
           disabled={busy || exceedsBalance}
         >
-          حفظ وخروج
+          {t('common.saveExit')}
         </button>
       </div>
     </Modal>

@@ -121,7 +121,8 @@ describe('شاشة الدخول الأولى — ب5 (02 §4.0 / 01 §11.1)', ()
 
   it('التصنيفات الافتراضية 18 بالضبط وهي مشكلة من الوثائق', () => {
     expect(DEFAULT_CATEGORIES).toHaveLength(18);
-    const names = new Set(DEFAULT_CATEGORIES.map((c) => c.name));
+    // البذر ثنائي اللغة (2.19.0): الاسم كائن {ar, en} — والافتراضي عربي.
+    const names = new Set(DEFAULT_CATEGORIES.map((c) => c.name.ar));
     ['راتب', 'بيع', 'مكافأة', 'استثمار', 'إيرادات أخرى'].forEach((n) =>
       expect(names.has(n)).toBe(true),
     );
@@ -131,6 +132,7 @@ describe('شاشة الدخول الأولى — ب5 (02 §4.0 / 01 §11.1)', ()
       expect(names.has(n)).toBe(true),
     );
     expect(names.has('هدايا')).toBe(true);
+    expect(DEFAULT_CATEGORIES.map((c) => c.name.en)).toContain('Food');
   });
 
   it('isOnboardingDone ينجز بالنظر إلى العملات عند غياب العلم', async () => {

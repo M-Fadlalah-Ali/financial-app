@@ -1,3 +1,4 @@
+import {t, tParams, toDisplayDigits, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -51,35 +52,35 @@ interface Props {
 
 const ADD_PERSON_VALUE = '__ADD_PERSON__';
 
-const TYPE_LABELS: Record<PlanType, string> = {
-  installment: 'تقسيط',
-  association: 'جمعية',
-  project: 'مشروع',
-  rent: 'إيجار',
-  saving: 'ادخار',
-};
+const TYPE_LABELS = (key: PlanType): string => ({
+  installment: t('templates.installment'),
+  association: t('templates.association'),
+  project: t('templates.project'),
+  rent: t('templates.rent'),
+  saving: t('templates.saving'),
+})[key];
 
-const FREQUENCY_LABELS: Record<ScheduleFrequency, string> = {
-  daily: 'يومي',
-  weekly: 'أسبوعي',
-  semi_monthly: 'نصف شهري',
-  monthly: 'شهري',
-  quarterly: 'ربع سنوي',
-};
+const FREQUENCY_LABELS = (key: ScheduleFrequency): string => ({
+  daily: t('plan.daily'),
+  weekly: t('plan.weekly'),
+  semi_monthly: t('plan.semiMonthly'),
+  monthly: t('plan.monthly'),
+  quarterly: t('plan.quarterly'),
+})[key];
 
-const POSITION_LABELS: Record<SchedulePosition, string> = {
-  first: 'أول المدة',
-  last: 'آخر المدة',
-};
+const POSITION_LABELS = (key: SchedulePosition): string => ({
+  first: t('plan.positionFirst'),
+  last: t('plan.positionLast'),
+})[key];
 
 const DAY_NAMES_AR = [
-  'الأحد',
-  'الاثنين',
-  'الثلاثاء',
-  'الأربعاء',
-  'الخميس',
-  'الجمعة',
-  'السبت',
+  t('common.daySun'),
+  t('common.dayMon'),
+  t('common.dayTue'),
+  t('common.dayWed'),
+  t('common.dayThu'),
+  t('common.dayFri'),
+  t('common.daySat'),
 ];
 
 function todayISO(): string {
@@ -399,15 +400,15 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     setRegenerateHint(false);
     try {
       const trimmedName = name.trim();
-      if (trimmedName === '') throw new Error('اسم الخطة مطلوب.');
-      if (currencyId === null) throw new Error('يجب اختيار عملة.');
+      if (trimmedName === '') throw new Error(t('plan.nameRequiredDot'));
+      if (currencyId === null) throw new Error(t('tx.chooseCurrencyDot'));
 
       if (
         walletSourceId !== null &&
         walletTargetId !== null &&
         walletSourceId === walletTargetId
       ) {
-        throw new Error('محفظة المصدر والهدف يجب أن تكونا مختلفتين.');
+        throw new Error(t('plan.sameWalletsDot'));
       }
 
       const sharedFields = {
@@ -435,16 +436,16 @@ export function PlanDialog({ open, planId, onClose }: Props) {
         } else {
           const cleanedTotal = parseAmountInput(totalAmount).trim();
           if (cleanedTotal === '') {
-            throw new Error('يجب إدخال المبلغ الإجمالي.');
+            throw new Error(t('plan.enterTotalDot'));
           }
           const storedTotal = toStoredAmount(cleanedTotal);
           if (storedTotal <= 0) {
-            throw new Error('المبلغ يجب أن يكون موجباً.');
+            throw new Error(t('svc.recurring.amountPositive'));
           }
 
           const count = Number.parseInt(scheduleCount, 10);
           if (!Number.isFinite(count) || count <= 0) {
-            throw new Error('عدد الدفعات يجب أن يكون موجباً.');
+            throw new Error(t('plan.paymentsCountPositiveDot'));
           }
 
           await updatePlan(planId, {
@@ -483,13 +484,13 @@ export function PlanDialog({ open, planId, onClose }: Props) {
         // 2.15.0 §3.4 (قرار المالك): الحفظ الفارغ مشروع — خطة تبدأ
         // بلا دفعات وتنتقل إلى التنفيذ لاحقاً، وتنبيه الحوار يوضحه.
         if (manualDraft === null) {
-          throw new Error('خطأ غير متوقع.');
+          throw new Error(t('common.unexpectedError'));
         }
         if (manualDraft.missingField) {
-          throw new Error('كل دفعة تحتاج تاريخاً ومبلغاً.');
+          throw new Error(t('plan.eachNeedsDot'));
         }
         if (manualDraft.invalidAmount) {
-          throw new Error('مبلغ الدفعة يجب أن يكون موجباً.');
+          throw new Error(t('plan.paymentAmountPositiveDot'));
         }
 
         await createPlan({
@@ -504,16 +505,16 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       } else {
         const cleanedTotal = parseAmountInput(totalAmount).trim();
         if (cleanedTotal === '') {
-          throw new Error('يجب إدخال المبلغ الإجمالي.');
+          throw new Error(t('plan.enterTotalDot'));
         }
         const storedTotal = toStoredAmount(cleanedTotal);
         if (storedTotal <= 0) {
-          throw new Error('المبلغ يجب أن يكون موجباً.');
+          throw new Error(t('svc.recurring.amountPositive'));
         }
 
         const count = Number.parseInt(scheduleCount, 10);
         if (!Number.isFinite(count) || count <= 0) {
-          throw new Error('عدد الدفعات يجب أن يكون موجباً.');
+          throw new Error(t('plan.paymentsCountPositiveDot'));
         }
 
         await createPlan({
@@ -533,7 +534,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -556,13 +557,13 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل خطة' : 'إضافة خطة'}
+        title={editing ? t('plan.edit') : t('plan.add')}
       >
         <div className="modal-body">
           <div className="tx-form">
             <FloatingInput
               id="plan-name"
-              label="اسم الخطة"
+              label={t('plan.name')}
               value={name}
               onChange={setName}
             />
@@ -572,7 +573,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             {!editing && (
               <div className="form-select">
                 <label className="form-select-label">
-                  القالب (اختياري)
+                  {t('templates.optional')}
                 </label>
                 <select
                   value={templateSelect}
@@ -580,33 +581,33 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                     handleTemplateChange(e.target.value)
                   }
                 >
-                  <option value="">بدون قالب</option>
+                  <option value="">{t('templates.none')}</option>
                   {(templates ?? []).map((t) => (
                     <option key={String(t.id)} value={String(t.id)}>
                       {t.name}
                     </option>
                   ))}
-                  <option value={MANAGE_VALUE}>إدارة القوالب…</option>
+                  <option value={MANAGE_VALUE}>{t('templates.manageEllipsis')}</option>
                 </select>
               </div>
             )}
 
             <div className="form-select">
-              <label className="form-select-label">النوع</label>
+              <label className="form-select-label">{t('common.type')}</label>
               <select
                 value={type}
                 onChange={(e) => setType(e.target.value as PlanType)}
               >
                 {(Object.keys(TYPE_LABELS) as PlanType[]).map((k) => (
                   <option key={k} value={k}>
-                    {TYPE_LABELS[k]}
+                    {TYPE_LABELS(k)}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="form-select">
-              <label className="form-select-label">العملة</label>
+              <label className="form-select-label">{t('common.currency')}</label>
               <select
                 value={currencyId ?? ''}
                 onChange={(e) =>
@@ -615,7 +616,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   )
                 }
               >
-                <option value="">— اختر —</option>
+                <option value="">{t('common.chooseDash')}</option>
                 {(currencies ?? []).map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -626,14 +627,14 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
             {manualContext && !editing ? (
               <div className="plan-manual-total">
-                <span>المبلغ الإجمالي (محسوب من الدفعات)</span>
+                <span>{t('plan.totalComputed')}</span>
                 <span>
                   {formatAmount(manualDraft?.total ?? 0, dp)} {sym}
                 </span>
               </div>
             ) : manualContext && editing ? (
               <div className="plan-manual-total">
-                <span>المبلغ الإجمالي (محسوب من الدفعات)</span>
+                <span>{t('plan.totalComputed')}</span>
                 <span>
                   {formatAmount(manualTotalDisplay ?? 0, dp)} {sym}
                 </span>
@@ -642,7 +643,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
               <div className="tx-amount-row">
                 <AmountField
                   id="plan-total"
-                  label="المبلغ الإجمالي"
+                  label={t('common.totalAmount')}
                   value={totalAmount}
                   onValueChange={setTotalAmount}
                 />
@@ -652,7 +653,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
             <div className="form-select">
               <label className="form-select-label">
-                محفظة المصدر (اختياري)
+                {t('plan.sourceWalletOptional')}
               </label>
               <select
                 value={walletSourceId ?? ''}
@@ -662,7 +663,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   )
                 }
               >
-                <option value="">— بدون —</option>
+                <option value="">{t('common.none')}</option>
                 {walletOptions(walletTargetId).map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {w.name}
@@ -673,7 +674,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
             <div className="form-select">
               <label className="form-select-label">
-                محفظة الهدف (اختياري)
+                {t('plan.targetWalletOptional')}
               </label>
               <select
                 value={walletTargetId ?? ''}
@@ -683,7 +684,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   )
                 }
               >
-                <option value="">— بدون —</option>
+                <option value="">{t('common.none')}</option>
                 {walletOptions(walletSourceId).map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {w.name}
@@ -694,13 +695,13 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
             <div className="form-select">
               <label className="form-select-label">
-                الشخص / الجهة (اختياري)
+                {t('plan.personOptional')}
               </label>
               <select
                 value={personId ?? ''}
                 onChange={(e) => handlePersonChange(e.target.value)}
               >
-                <option value="">— بدون —</option>
+                <option value="">{t('common.none')}</option>
                 {(people ?? []).map((p) => (
                   <option key={p.id} value={String(p.id)}>
                     {p.name}
@@ -708,14 +709,14 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                 ))}
                 <option disabled>──────────</option>
                 <option value={ADD_PERSON_VALUE}>
-                  + إضافة شخص جديد
+                  {t('people.addNewPlus')}
                 </option>
               </select>
             </div>
 
             <FloatingInput
               id="plan-notes"
-              label="ملاحظات (اختياري)"
+              label={t('common.notesOptional')}
               value={notes}
               onChange={setNotes}
             />
@@ -723,7 +724,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             {/* 2.14.0 (ع1) — منتقي طريقة الجدولة الفعّال بدل «تلقائية»
                 المثبَّتة التي كانت توثق العلة (05_backlog §2.2). */}
             <div className="form-select">
-              <label className="form-select-label">طريقة الجدولة</label>
+              <label className="form-select-label">{t('plan.scheduleMethod')}</label>
               <select
                 value={scheduleMethod}
                 onChange={(e) =>
@@ -732,24 +733,22 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   )
                 }
               >
-                <option value="auto">تلقائية</option>
-                <option value="manual">يدوية</option>
+                <option value="auto">{t('plan.auto')}</option>
+                <option value="manual">{t('plan.manual')}</option>
               </select>
             </div>
 
             {manualContext && !editing && (
               <>
                 <InlineWarning>
-                  الجدولة اليدوية: أدخل كل دفعة بتاريخها ومبلغها،
-                  والمبلغ الإجمالي يُحسب من مجموعها.
+                  {t('plan.manualIntroLine')} {t('plan.manualIntroLine2')}
                 </InlineWarning>
                 {manualDraft !== null &&
                   manualDraft.payments.length === 0 &&
                   !manualDraft.missingField &&
                   !manualDraft.invalidAmount && (
                     <InlineWarning>
-                      ستُنشأ الخطة بلا دفعات — أضفها من شاشة تفاصيل
-                      الخطة بعد الحفظ.
+                      {t('plan.createdNoPaymentsLine')} {t('plan.createdNoPaymentsLine2')}
                     </InlineWarning>
                   )}
                 {manualRows.map((row, idx) => (
@@ -761,11 +760,11 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                         updateManualRow(idx, { date: e.target.value })
                       }
                       className="plan-manual-date"
-                      aria-label={`تاريخ الدفعة ${idx + 1}`}
+                      aria-label={tParams('plan.paymentDateN', { n: idx + 1 })}
                     />
                     <AmountField
                       id={`plan-manual-amount-${idx}`}
-                      label={`مبلغ الدفعة ${idx + 1}`}
+                      label={tParams('plan.paymentAmountN', { n: idx + 1 })}
                       value={row.amount}
                       onValueChange={(v) =>
                         updateManualRow(idx, { amount: v })
@@ -780,8 +779,8 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                         )
                       }
                       disabled={manualRows.length === 1}
-                      aria-label={`حذف الدفعة ${idx + 1}`}
-                      title="حذف الصف"
+                      aria-label={tParams('plan.deletePaymentN', { n: idx + 1 })}
+                      title={t('tx.deleteRow')}
                     >
                       ×
                     </button>
@@ -797,30 +796,27 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                     ])
                   }
                 >
-                  إضافة دفعة
+                  {t('plan.addPayment')}
                 </button>
               </>
             )}
 
             {convertingToManual && (
               <InlineWarning>
-                التحويل إلى الجدولة اليدوية يحفظ الدفعات كما هي،
-                وتصير غير المنفَّذة قابلة للتحرير والحذف من شاشة
-                التفاصيل. المبلغ الإجمالي لا يتغير بالتحويل.
+                {t('plan.toManualLine1')} {t('plan.toManualLine2')} {t('plan.toManualLine3')}
               </InlineWarning>
             )}
 
             {editingManual && (
               <InlineWarning>
-                الخطة يدوية الجدولة — تُدار الدفعات من شاشة تفاصيل
-                الخطة، والمبلغ الإجمالي محسوب من مجموعها.
+                {t('plan.manualLine1')} {t('plan.manualLine2')}
               </InlineWarning>
             )}
 
             {scheduleMethod === 'auto' && (
               <>
                 <div className="form-select">
-                  <label className="form-select-label">الفاصل</label>
+                  <label className="form-select-label">{t('plan.frequency')}</label>
                   <select
                     value={scheduleFrequency}
                     onChange={(e) =>
@@ -832,7 +828,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                     {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
                       (k) => (
                         <option key={k} value={k}>
-                          {FREQUENCY_LABELS[k]}
+                          {FREQUENCY_LABELS(k)}
                         </option>
                       ),
                     )}
@@ -840,7 +836,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                 </div>
 
                 <div className="form-select">
-                  <label className="form-select-label">الموضع</label>
+                  <label className="form-select-label">{t('plan.position')}</label>
                   <select
                     value={schedulePosition}
                     onChange={(e) =>
@@ -852,7 +848,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                     {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
                       (k) => (
                         <option key={k} value={k}>
-                          {POSITION_LABELS[k]}
+                          {POSITION_LABELS(k)}
                         </option>
                       ),
                     )}
@@ -861,7 +857,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
                 <FloatingInput
                   id="plan-count"
-                  label="عدد الدفعات"
+                  label={t('plan.paymentsCount')}
                   value={scheduleCount}
                   onChange={(v) => setScheduleCount(v.replace(/[^\d]/g, ''))}
                 />
@@ -895,7 +891,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                 {scheduleFrequency === 'weekly' && (
                   <div className="form-select">
                     <label className="form-select-label">
-                      أول يوم من الأسبوع
+                      {t('common.weekStart')}
                     </label>
                     <select
                       value={scheduleWeekStart}
@@ -917,14 +913,11 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             {editing && executedCount !== undefined && executedCount > 0 && (
               <>
                 <InlineWarning>
-                  {`هذه الخطة لها دفعات منفَّذة. بعض الحقول قد تكون مقفلة.`}
+                  {t('plan.executedLockedDot')}
                 </InlineWarning>
                 {!editingManual && !convertingToManual && (
                   <InlineWarning>
-                    تعديل إعدادات الجدولة لا يُعيد توليد الدفعات تلقائياً.
-                    لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم
-                    «إعادة الجدولة» من شاشة التفاصيل. الدفعات المنفَّذة
-                    ({executedCount}) لن تتأثر.
+                    {t('plan.rescheduleHintLine')} {t('plan.applyViaLine')} {t('plan.applyViaLine2')} ({toDisplayDigits(String(executedCount))}) {t('plan.applyViaLine3')}
                   </InlineWarning>
                 )}
               </>
@@ -933,7 +926,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             {preview && (
               <div className="plan-preview">
                 <div className="plan-preview-title">
-                  معاينة أول {Math.min(3, preview.dates.length)} من{' '}
+                  {tParams('plan.previewFirstN', { n: Math.min(3, preview.dates.length), total: preview.dates.length })}
                   {preview.dates.length}
                 </div>
                 {preview.dates.slice(0, 3).map((d, i) => (
@@ -945,7 +938,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   </div>
                 ))}
                 <div className="plan-preview-total">
-                  المجموع:{' '}
+                  {t('common.sumColon')} 
                   {formatAmount(
                     preview.amounts.reduce((a, b) => a + b, 0),
                     dp,
@@ -957,8 +950,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
             {regenerateHint && (
               <InlineWarning>
-                حُفِظت التعديلات. لتطبيقها على الدفعات غير المنفَّذة،
-                استخدم «إعادة الجدولة» من شاشة التفاصيل.
+                {t('plan.savedLine')} {t('plan.savedLine2')}
               </InlineWarning>
             )}
           </div>
@@ -977,7 +969,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             onClick={handleSave}
             disabled={busy}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -985,7 +977,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

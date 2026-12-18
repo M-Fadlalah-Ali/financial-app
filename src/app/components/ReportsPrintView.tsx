@@ -1,3 +1,4 @@
+import {t, tParams} from '../i18n';
 import { createPortal } from 'react-dom';
 import {
   formatCsvAmount,
@@ -16,10 +17,12 @@ interface Props {
 function periodLabel(bundle: ReportsExportBundle | null): string {
   if (!bundle) return '';
   const { from, to } = bundle.dateRange ?? {};
-  if (from === undefined && to === undefined) return 'كل الفترات';
+  if (from === undefined && to === undefined) return t('common.allPeriods');
   const parts: string[] = [];
-  if (from !== undefined) parts.push(`من ${formatDateDisplay(from)}`);
-  if (to !== undefined) parts.push(`إلى ${formatDateDisplay(to)}`);
+  if (from !== undefined)
+      parts.push(tParams('reports.fromDate', { d: formatDateDisplay(from) }));
+  if (to !== undefined)
+      parts.push(tParams('reports.toDate', { d: formatDateDisplay(to) }));
   return parts.join(' ');
 }
 
@@ -37,29 +40,30 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
   return createPortal(
     <div className="reports-print-view">
       <div className="rpv-header">
-        <div className="rpv-title">تقرير التقارير الأربعة</div>
+        <div className="rpv-title">{t('reports.fourReports')}</div>
         <div className="rpv-meta">{periodLabel(bundle)}</div>
         <div className="rpv-meta">
-          طُبع في {formatDateDisplay(new Date(bundle.exportedAt).toISOString())}
+          {t('reports.printedAt')}{' '}
+          {formatDateDisplay(new Date(bundle.exportedAt).toISOString())}
         </div>
       </div>
 
       {bundle.incomeExpense.map((s) => (
         <section key={`ie-${s.currencyCode}`}>
-          <h2>الإيرادات والمصروفات — {s.currencyCode}</h2>
-          <h3>الإيرادات</h3>
+          <h2>{t('reports.incomeExpense')} — {s.currencyCode}</h2>
+          <h3>{t('reports.incomeThe')}</h3>
           <table>
             <thead>
               <tr>
-                <th>التصنيف</th>
-                <th>المبلغ</th>
-                <th>النسبة %</th>
+                <th>{t('common.category')}</th>
+                <th>{t('common.amount')}</th>
+                <th>{t('reports.pctHeader')}</th>
               </tr>
             </thead>
             <tbody>
               {s.report.incomeRows.length === 0 && (
                 <tr>
-                  <td colSpan={3}>لا بيانات في هذه الفترة</td>
+                  <td colSpan={3}>{t('reports.noDataPeriod')}</td>
                 </tr>
               )}
               {s.report.incomeRows.map((r) => (
@@ -74,7 +78,7 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
                 </tr>
               ))}
               <tr className="rpv-total">
-                <td>الصافي (إيرادات)</td>
+                <td>{t('reports.netIncomeRow')}</td>
                 <td>
                   {formatCsvAmount(
                     s.report.netIncome,
@@ -85,19 +89,19 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
               </tr>
             </tbody>
           </table>
-          <h3>المصروفات</h3>
+          <h3>{t('reports.expenseThe')}</h3>
           <table>
             <thead>
               <tr>
-                <th>التصنيف</th>
-                <th>المبلغ</th>
-                <th>النسبة %</th>
+                <th>{t('common.category')}</th>
+                <th>{t('common.amount')}</th>
+                <th>{t('reports.pctHeader')}</th>
               </tr>
             </thead>
             <tbody>
               {s.report.expenseRows.length === 0 && (
                 <tr>
-                  <td colSpan={3}>لا بيانات في هذه الفترة</td>
+                  <td colSpan={3}>{t('reports.noDataPeriod')}</td>
                 </tr>
               )}
               {s.report.expenseRows.map((r) => (
@@ -112,7 +116,7 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
                 </tr>
               ))}
               <tr className="rpv-total">
-                <td>الصافي (مصروفات)</td>
+                <td>{t('reports.netExpenseRow')}</td>
                 <td>
                   {formatCsvAmount(
                     s.report.netExpense,
@@ -129,22 +133,22 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
       {bundle.walletMovements.map((s) => (
         <section key={`wm-${s.walletId}`}>
           <h2>
-            حركة المحفظة — {s.walletName} ({s.currencyCode})
+            {t('reports.walletMovement')} — {s.walletName} ({s.currencyCode})
           </h2>
           <table>
             <thead>
               <tr>
-                <th>التاريخ</th>
-                <th>البيان</th>
-                <th>النوع</th>
-                <th>المبلغ</th>
-                <th>الرصيد بعد</th>
+                <th>{t('common.date')}</th>
+                <th>{t('common.description')}</th>
+                <th>{t('common.type')}</th>
+                <th>{t('common.amount')}</th>
+                <th>{t('common.balanceAfter')}</th>
               </tr>
             </thead>
             <tbody>
               {s.rows.length === 0 && (
                 <tr>
-                  <td colSpan={5}>لا بيانات في هذه الفترة</td>
+                  <td colSpan={5}>{t('reports.noDataPeriod')}</td>
                 </tr>
               )}
               {s.rows.map((r, i) => {
@@ -178,21 +182,21 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
 
       {bundle.transfers.map((s) => (
         <section key={`tr-${s.currencyCode}`}>
-          <h2>التحويلات — {s.currencyCode}</h2>
+          <h2>{t('reports.transfers')} — {s.currencyCode}</h2>
           <table>
             <thead>
               <tr>
-                <th>التاريخ</th>
-                <th>من</th>
-                <th>إلى</th>
-                <th>المبلغ</th>
-                <th>الرسوم</th>
+                <th>{t('common.date')}</th>
+                <th>{t('common.from')}</th>
+                <th>{t('common.to')}</th>
+                <th>{t('common.amount')}</th>
+                <th>{t('common.fee')}</th>
               </tr>
             </thead>
             <tbody>
               {s.rows.length === 0 && (
                 <tr>
-                  <td colSpan={5}>لا بيانات في هذه الفترة</td>
+                  <td colSpan={5}>{t('reports.noDataPeriod')}</td>
                 </tr>
               )}
               {s.rows.map((r, i) => (
@@ -219,24 +223,24 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
       ))}
 
       <section>
-        <h2>الديون (كل الحالات)</h2>
+        <h2>{t('reports.debtsAllStatuses')}</h2>
         <table>
           <thead>
             <tr>
-              <th>الشخص</th>
-              <th>النوع</th>
-              <th>الحالة</th>
-              <th>الأصل</th>
-              <th>المسدد</th>
-              <th>المتبقي</th>
-              <th>الاستحقاق</th>
-              <th>العملة</th>
+              <th>{t('common.person')}</th>
+              <th>{t('common.type')}</th>
+              <th>{t('common.status')}</th>
+              <th>{t('debt.principalShort')}</th>
+              <th>{t('debt.paidShort')}</th>
+              <th>{t('debt.remaining')}</th>
+              <th>{t('debt.dueDateCol')}</th>
+              <th>{t('common.currency')}</th>
             </tr>
           </thead>
           <tbody>
             {bundle.debts.length === 0 && (
               <tr>
-                <td colSpan={8}>لا بيانات</td>
+                <td colSpan={8}>{t('reports.noData')}</td>
               </tr>
             )}
             {bundle.debts.map((r) => (
@@ -248,7 +252,7 @@ export function ReportsPrintView({ bundle, decimalsByCode }: Props) {
                 </td>
                 <td>
                   {r.debt.isArchived
-                    ? 'مؤرشف'
+                    ? t('common.archivedM')
                     : (EXPORT_DEBT_STATUS_LABELS[r.debt.status] ??
                       r.debt.status)}
                 </td>

@@ -1,3 +1,4 @@
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -46,9 +47,9 @@ interface Props {
 function warningLabel(code: string): string {
   switch (code) {
     case 'FEE_ROUNDED_TO_ZERO':
-      return 'الرسوم قُرِّبت إلى صفر — سُجِّلت الحركة بلا رسوم.';
+      return t('tx.feeRoundedZeroFull');
     case 'RATE_RECOMPUTED':
-      return 'سعر الصرف أُعيد احتسابه لأن الأرقام لا تتفق تماماً.';
+      return t('tx.rateRecomputedDot');
     default:
       return code;
   }
@@ -313,22 +314,22 @@ export function PaymentDialog({
     setError(null);
     setBusy(true);
     try {
-      if (!debt) throw new Error('الدين غير موجود.');
-      if (walletId === null) throw new Error('يجب اختيار محفظة.');
-      if (!wallet) throw new Error('المحفظة غير موجودة.');
+      if (!debt) throw new Error(t('debt.notFoundDot'));
+      if (walletId === null) throw new Error(t('tx.chooseWalletDot'));
+      if (!wallet) throw new Error(t('wallet.notFoundDot'));
 
       const destStr = parseAmountInput(destAmount).trim();
-      if (destStr === '') throw new Error('يجب إدخال المبلغ.');
+      if (destStr === '') throw new Error(t('tx.enterAmountDot'));
       const destStored = toStoredAmount(destStr);
       if (destStored <= 0) {
-        throw new Error('المبلغ يجب أن يكون موجباً.');
+        throw new Error(t('svc.recurring.amountPositive'));
       }
 
       let rateValue: number | undefined;
       let rateScale: number | undefined;
       if (!sameCurrency) {
         if (rateInput.trim() === '') {
-          throw new Error('يجب إدخال سعر الصرف.');
+          throw new Error(t('tx.enterRateDot'));
         }
         const parsed = parseExchangeRate(
           parseAmountInput(rateInput).trim(),
@@ -340,13 +341,13 @@ export function PaymentDialog({
       let feeStored: number | undefined;
       if (feeEnabled) {
         const feeStr = parseAmountInput(feeAmount).trim();
-        if (feeStr === '') throw new Error('يجب إدخال قيمة الرسوم.');
+        if (feeStr === '') throw new Error(t('tx.enterFeeDot'));
         feeStored = toStoredAmount(feeStr);
         if (feeStored < 0) {
-          throw new Error('الرسوم لا تكون سالبة.');
+          throw new Error(t('tx.feeNotNegativeDot'));
         }
         if (feeCategoryId === null) {
-          throw new Error('يجب اختيار تصنيف للرسوم.');
+          throw new Error(t('tx.chooseFeeCategoryDot'));
         }
       }
 
@@ -388,7 +389,7 @@ export function PaymentDialog({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -397,8 +398,8 @@ export function PaymentDialog({
   const handleDelete = async () => {
     if (!editing || paymentId === undefined) return;
     const ok = await confirm({
-      message: 'ستُحذف هذه الدفعة وحركتها المالية. لا يمكن التراجع.',
-      confirmLabel: 'حذف',
+      message: t('plan.paymentDeletedDot'),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (!ok) return;
@@ -407,7 +408,7 @@ export function PaymentDialog({
       await deletePayment(paymentId);
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
       setBusy(false);
     }
@@ -423,8 +424,8 @@ export function PaymentDialog({
   const personName = person?.name ?? '—';
   const amountLabel =
     debt.type === 'PAYABLE'
-      ? `المبلغ الذي سيصل إلى ${personName}`
-      : `المبلغ الذي سيصل من ${personName}`;
+      ? tParams('debt.arriveTo', { name: personName })
+      : tParams('debt.arriveFrom', { name: personName });
 
   const cannotSave = busy || exceedsBalance;
 
@@ -433,20 +434,20 @@ export function PaymentDialog({
       <Modal
         open={open}
         onClose={onClose}
-        title={editing ? 'تعديل دفعة' : 'إضافة دفعة'}
+        title={editing ? t('tx.editPayment') : t('plan.addPayment')}
       >
         <div className="modal-body">
           <div className="tx-form payment-form">
             <div className="payment-header">
               <span className="payment-person">{personName}</span>
               <span className="payment-remaining">
-                المتبقي: {formatAmount(debt.remainingAmount, debtDp)}{' '}
+                {t('debt.remainingColon')}{formatAmount(debt.remainingAmount, debtDp)}{' '}
                 {debtSymbol}
               </span>
             </div>
 
             <div className="form-select">
-              <label className="form-select-label">المحفظة</label>
+              <label className="form-select-label">{t('common.wallet')}</label>
               <select
                 value={walletId ?? ''}
                 onChange={(e) =>
@@ -476,13 +477,13 @@ export function PaymentDialog({
             </div>
 
             {exceedsBalance && (
-              <InlineWarning>المبلغ يتجاوز الرصيد المتاح.</InlineWarning>
+              <InlineWarning>{t('tx.exceedsAvailableDot')}</InlineWarning>
             )}
 
             {!sameCurrency && (
               <AmountField
                 id="payment-rate"
-                label="سعر الصرف"
+                label={t('tx.exchangeRate')}
                 value={rateInput}
                 onValueChange={setRateInput}
                 plain
@@ -496,7 +497,7 @@ export function PaymentDialog({
                   checked={feeEnabled}
                   onChange={(e) => setFeeEnabled(e.target.checked)}
                 />
-                <span>توجد رسوم تحويل</span>
+                <span>{t('tx.hasFee')}</span>
               </label>
 
               {feeEnabled && (
@@ -504,7 +505,7 @@ export function PaymentDialog({
                   <div className="tx-amount-row">
                     <AmountField
                       id="payment-fee"
-                      label="قيمة الرسوم"
+                      label={t('tx.feeAmount')}
                       value={feeAmount}
                       onValueChange={setFeeAmount}
                     />
@@ -518,17 +519,17 @@ export function PaymentDialog({
                       className="payment-fee-currency"
                     >
                       <option value="source">
-                        {walletSymbol || 'عملة المصدر'}
+                        {walletSymbol || t('tx.sourceCurrency')}
                       </option>
                       <option value="destination">
-                        {debtSymbol || 'عملة الهدف'}
+                        {debtSymbol || t('tx.targetCurrency')}
                       </option>
                     </select>
                   </div>
 
                   <div className="form-select">
                     <label className="form-select-label">
-                      تصنيف الرسوم
+                      {t('tx.feeCategory')}
                     </label>
                     <select
                       value={feeCategoryId ?? ''}
@@ -540,7 +541,7 @@ export function PaymentDialog({
                         )
                       }
                     >
-                      <option value="">— اختر —</option>
+                      <option value="">{t('common.chooseDash')}</option>
                       {(categories ?? [])
                         .filter(
                           (c) =>
@@ -560,7 +561,7 @@ export function PaymentDialog({
             {resolvedPreview && (
               <div className="payment-total-out">
                 <span className="payment-total-out-label">
-                  سيخرج من المحفظة:
+                  {t('tx.willLeaveColon')}
                 </span>
                 <span className="payment-total-out-value">
                   {formatAmount(
@@ -612,7 +613,7 @@ export function PaymentDialog({
                 className="tx-date-toggle"
                 onClick={handleToggleDate}
               >
-                {isToday ? 'أمس' : 'اليوم'}
+                {isToday ? t('common.yesterday') : t('common.todayShort')}
               </button>
             </div>
 
@@ -625,7 +626,7 @@ export function PaymentDialog({
                 placeholder=" "
                 autoComplete="off"
               />
-              <label htmlFor="payment-notes">ملاحظات (اختياري)</label>
+              <label htmlFor="payment-notes">{t('common.notesOptional')}</label>
             </div>
           </div>
         </div>
@@ -644,7 +645,7 @@ export function PaymentDialog({
               onClick={handleDelete}
               disabled={busy}
             >
-              حذف
+              {t('common.delete')}
             </button>
           )}
           <button
@@ -653,7 +654,7 @@ export function PaymentDialog({
             onClick={handleSave}
             disabled={cannotSave}
           >
-            {busy ? '...' : 'حفظ'}
+            {busy ? '...' : t('common.save')}
           </button>
           <button
             type="button"
@@ -661,7 +662,7 @@ export function PaymentDialog({
             onClick={onClose}
             disabled={busy}
           >
-            إلغاء
+            {t('common.cancel')}
           </button>
         </div>
       </Modal>

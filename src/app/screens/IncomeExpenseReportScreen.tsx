@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -241,13 +242,13 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
 
   return (
     <div className="main-screen">
-      <ScreenHeader title="الإيرادات والمصروفات" onBack={onBack} />
+      <ScreenHeader title={t('reports.incomeExpense')} onBack={onBack} />
 
       <div className="main-body">
         <div className="report-toolbar">
           <div className="filters-row">
             <div className="filter-cell">
-              <span className="filter-label">التاريخ</span>
+              <span className="filter-label">{t('common.date')}</span>
               <select
                 className={`filter-select${
                   dateRange !== 'all' ? ' selected' : ''
@@ -266,7 +267,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">العملة</span>
+              <span className="filter-label">{t('common.currency')}</span>
               <select
                 className={`filter-select${
                   currencyFilter !== 'all' ? ' selected' : ''
@@ -282,7 +283,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeCurrencies.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -292,7 +293,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">المحفظة</span>
+              <span className="filter-label">{t('common.wallet')}</span>
               <select
                 className={`filter-select${
                   walletFilter !== 'all' ? ' selected' : ''
@@ -306,7 +307,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeWallets.map((w) => (
                   <option key={w.id} value={String(w.id)}>
                     {w.name}
@@ -316,7 +317,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
             </div>
 
             <div className="filter-cell">
-              <span className="filter-label">التصنيف</span>
+              <span className="filter-label">{t('common.category')}</span>
               <select
                 className={`filter-select${
                   categoryFilter !== 'all' ? ' selected' : ''
@@ -332,7 +333,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                   )
                 }
               >
-                <option value="">الكل</option>
+                <option value="">{t('common.all')}</option>
                 {activeCategories.map((c) => (
                   <option key={c.id} value={String(c.id)}>
                     {c.name}
@@ -362,7 +363,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customFrom ? formatDateDisplay(customFrom) : 'من'}
+                  {customFrom ? formatDateDisplay(customFrom) : t('common.from')}
                 </span>
               </div>
 
@@ -384,7 +385,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                   }}
                 />
                 <span className="tx-date-input-label">
-                  {customTo ? formatDateDisplay(customTo) : 'إلى'}
+                  {customTo ? formatDateDisplay(customTo) : t('common.to')}
                 </span>
               </div>
             </div>
@@ -398,7 +399,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
               }`}
               onClick={() => setMode('summary')}
             >
-              مجمل
+              {t('reports.summaryMode')}
             </button>
             <button
               type="button"
@@ -407,25 +408,25 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
               }`}
               onClick={() => setMode('detail')}
             >
-              مفصَّل
+              {t('reports.detailedMode')}
             </button>
           </div>
         </div>
 
         {noCurrencies && (
-          <div className="event-empty">لا توجد عملات نشطة.</div>
+          <div className="event-empty">{t('currency.noneActiveDot')}</div>
         )}
 
         {!noCurrencies && mode === 'summary' && (
           <>
             {summaryBlocks === undefined && (
-              <div className="event-empty">جارٍ الحساب…</div>
+              <div className="event-empty">{t('common.calculatingEllipsis')}</div>
             )}
 
             {summaryBlocks !== undefined &&
               summaryBlocks.length === 0 && (
                 <div className="event-empty">
-                  لا توجد بيانات في هذه الفترة.
+                  {t('reports.noDataPeriodDot')}
                 </div>
               )}
 
@@ -443,11 +444,11 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                       {currency.name}
                     </div>
 
-                    <div className="report-section-title">الإيرادات</div>
+                    <div className="report-section-title">{t('reports.incomeThe')}</div>
                     <div className="report-summary-table">
                       {report.incomeRows.length === 0 ? (
                         <div className="event-empty">
-                          لا توجد إيرادات في هذه الفترة.
+                          {t('reports.noIncomePeriodDot')}
                         </div>
                       ) : (
                         <>
@@ -463,7 +464,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                           ))}
                           <div className="report-table-row total">
                             <span className="report-table-row-name">
-                              إجمالي الإيرادات
+                              {t('reports.totalIncome')}
                             </span>
                             <span className="report-table-row-amount amount-income">
                               {formatAmount(report.totalIncome, dp)} {sym}
@@ -473,7 +474,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <>
                               <div className="report-table-row">
                                 <span className="report-table-row-name">
-                                  مرتجعات الإيرادات
+                                  {t('reports.returnIncomes')}
                                 </span>
                                 <span className="report-table-row-amount">
                                   −
@@ -486,7 +487,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               </div>
                               <div className="report-table-row total">
                                 <span className="report-table-row-name">
-                                  صافي الإيرادات
+                                  {t('reports.netIncome')}
                                 </span>
                                 <span className="report-table-row-amount amount-income">
                                   {formatAmount(report.netIncome, dp)}{' '}
@@ -500,12 +501,12 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                     </div>
 
                     <div className="report-section-title">
-                      المصروفات
+                      {t('reports.expenseThe')}
                     </div>
                     <div className="report-summary-table">
                       {report.expenseRows.length === 0 ? (
                         <div className="event-empty">
-                          لا توجد مصروفات في هذه الفترة.
+                          {t('reports.noExpensePeriodDot')}
                         </div>
                       ) : (
                         <>
@@ -524,7 +525,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                           ))}
                           <div className="report-table-row total">
                             <span className="report-table-row-name">
-                              إجمالي المصروفات
+                              {t('reports.totalExpense')}
                             </span>
                             <span className="report-table-row-amount amount-expense">
                               {formatAmount(report.totalExpense, dp)}{' '}
@@ -536,7 +537,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <>
                               <div className="report-table-row">
                                 <span className="report-table-row-name">
-                                  مرتجعات المصروفات
+                                  {t('reports.returnExpenses')}
                                 </span>
                                 <span className="report-table-row-amount">
                                   −
@@ -550,7 +551,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               </div>
                               <div className="report-table-row total">
                                 <span className="report-table-row-name">
-                                  صافي المصروفات
+                                  {t('reports.netExpense')}
                                 </span>
                                 <span className="report-table-row-amount amount-expense">
                                   {formatAmount(report.netExpense, dp)}{' '}
@@ -572,12 +573,12 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
         {!noCurrencies && mode === 'detail' && (
           <>
             {detailBlocks === undefined && (
-              <div className="event-empty">جارٍ الحساب…</div>
+              <div className="event-empty">{t('common.calculatingEllipsis')}</div>
             )}
 
             {detailBlocks !== undefined && detailBlocks.length === 0 && (
               <div className="event-empty">
-                لا توجد بيانات في هذه الفترة.
+                {t('reports.noDataPeriodDot')}
               </div>
             )}
 
@@ -595,11 +596,11 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                       {currency.name}
                     </div>
 
-                    <div className="report-section-title">الإيرادات</div>
+                    <div className="report-section-title">{t('reports.incomeThe')}</div>
 
                     {report.incomeRows.length === 0 ? (
                       <div className="event-empty">
-                        لا توجد إيرادات في هذه الفترة.
+                        {t('reports.noIncomePeriodDot')}
                       </div>
                     ) : (
                       <>
@@ -609,7 +610,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                         <div className="report-summary-table">
                           <div className="report-table-row total">
                             <span className="report-table-row-name">
-                              إجمالي الإيرادات
+                              {t('reports.totalIncome')}
                             </span>
                             <span className="report-table-row-amount amount-income">
                               {formatAmount(report.totalIncome, dp)} {sym}
@@ -619,7 +620,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <>
                               <div className="report-table-row">
                                 <span className="report-table-row-name">
-                                  مرتجعات الإيرادات
+                                  {t('reports.returnIncomes')}
                                 </span>
                                 <span className="report-table-row-amount">
                                   −
@@ -632,7 +633,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               </div>
                               <div className="report-table-row total">
                                 <span className="report-table-row-name">
-                                  صافي الإيرادات
+                                  {t('reports.netIncome')}
                                 </span>
                                 <span className="report-table-row-amount amount-income">
                                   {formatAmount(report.netIncome, dp)}{' '}
@@ -646,12 +647,12 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                     )}
 
                     <div className="report-section-title">
-                      المصروفات
+                      {t('reports.expenseThe')}
                     </div>
 
                     {report.expenseRows.length === 0 ? (
                       <div className="event-empty">
-                        لا توجد مصروفات في هذه الفترة.
+                        {t('reports.noExpensePeriodDot')}
                       </div>
                     ) : (
                       <>
@@ -661,7 +662,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                         <div className="report-summary-table">
                           <div className="report-table-row total">
                             <span className="report-table-row-name">
-                              إجمالي المصروفات
+                              {t('reports.totalExpense')}
                             </span>
                             <span className="report-table-row-amount amount-expense">
                               {formatAmount(report.totalExpense, dp)}{' '}
@@ -672,7 +673,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                             <>
                               <div className="report-table-row">
                                 <span className="report-table-row-name">
-                                  مرتجعات المصروفات
+                                  {t('reports.returnExpenses')}
                                 </span>
                                 <span className="report-table-row-amount">
                                   −
@@ -685,7 +686,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                               </div>
                               <div className="report-table-row total">
                                 <span className="report-table-row-name">
-                                  صافي المصروفات
+                                  {t('reports.netExpense')}
                                 </span>
                                 <span className="report-table-row-amount amount-expense">
                                   {formatAmount(report.netExpense, dp)}{' '}
