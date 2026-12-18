@@ -92,7 +92,7 @@ describe('createPlan manual — 2.14.0 §3.2', () => {
     expect(payments.every((p) => p.isDeferred === false)).toBe(true);
   });
 
-  it('rejects a manual plan without payments', async () => {
+  it('rejects an empty manual plan with a non-zero total (2.15.0 §3.4)', async () => {
     const f = await setupFixture();
     await expect(
       createPlan({
@@ -102,7 +102,7 @@ describe('createPlan manual — 2.14.0 §3.2', () => {
         totalAmountStored: 300_000,
         scheduleMethod: 'manual',
       }),
-    ).rejects.toThrow('الخطة اليدوية تحتاج دفعة واحدة على الأقل.');
+    ).rejects.toThrow('المبلغ الإجمالي لا يطابق مجموع الدفعات.');
   });
 
   it('rejects a non-positive payment amount', async () => {
@@ -479,5 +479,63 @@ describe('manual plan lifecycle — 2.14.0 §3.3-§3.4', () => {
     const after = await listPlanPayments(id);
     expect(after[0].expectedDate).toBe('2026-10-11');
     expect(after[0].isDeferred).toBe(true);
+  });
+});
+
+/* ---------- الخطة اليدوية الفارغة — مواصفة 2.15.0 §3.4 (قرار المالك) ---------- */
+
+describe('empty manual plans — 2.15.0 §3.4 (قرار المالك)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('creates an empty manual plan with a zero total', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'تبدأ فارغة',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 0,
+      scheduleMethod: 'manual',
+    });
+    const plan = await getPlan(id);
+    expect(plan?.scheduleMethod).toBe('manual');
+    expect(plan?.totalAmount).toBe(0);
+    expect(plan?.status).toBe('active');
+    expect(await listPlanPayments(id)).toHaveLength(0);
+  });
+
+  it('moves from empty to execution: add payments, then back to empty', async () => {
+    const f = await setupFixture();
+    const id = await createPlan({
+      name: 'تبدأ فارغة',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 0,
+      scheduleMethod: 'manual',
+    });
+
+    await addPlanPayment(id, {
+      expectedDate: '2026-10-10',
+      expectedAmountStored: 100_000,
+    });
+    await addPlanPayment(id, {
+      expectedDate: '2026-11-10',
+      expectedAmountStored: 150_000,
+    });
+    let plan = await getPlan(id);
+    expect(plan?.totalAmount).toBe(250_000);
+
+    // العودة إلى الفارغة بقانونية: لا منفَّذ فعلياً بعد.
+    const payments = await listPlanPayments(id);
+    await deletePlanPayment(payments[0].id);
+    await deletePlanPayment(payments[1].id);
+    plan = await getPlan(id);
+    expect(plan?.totalAmount).toBe(0);
+    expect(await listPlanPayments(id)).toHaveLength(0);
   });
 });

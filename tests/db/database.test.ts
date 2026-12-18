@@ -12,7 +12,7 @@ describe('database schema', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('contains the eleven tables defined by version 6 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1', async () => {
+  it('contains the twelve tables defined by version 7 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1 + 2.15.0 §3.2', async () => {
     const expectedTables = [
       'currencies',
       'wallets',
@@ -25,13 +25,33 @@ describe('database schema', () => {
       'financialPlans',
       'planPayments',
       'budgets',
+      'planTemplates',
     ];
 
-    expect(db.verno).toBe(6);
+    expect(db.verno).toBe(7);
     expect(db.tables.map((table) => table.name)).toEqual(
       expect.arrayContaining(expectedTables),
     );
-    expect(db.tables).toHaveLength(11);
+    expect(db.tables).toHaveLength(12);
+  });
+
+  it('keeps version 7 additive: planTemplates joins without touching existing tables — 2.15.0 §3.2', async () => {
+    // الإضافة الصرفة: الجدول الجديد بجدوله وحذف الجداول القائمة لا
+    // يمسّها — بيانات الإصدارات السابقة قائمة كما هي.
+    const names = db.tables.map((table) => table.name);
+    expect(names).toContain('planTemplates');
+    expect(db.verno).toBe(7);
+    const now = Date.now();
+    const id = await db.table('planTemplates').add({
+      name: 'قالب',
+      planType: 'installment',
+      frequency: 'monthly',
+      position: 'first',
+      count: 12,
+      createdAt: now,
+      updatedAt: now,
+    });
+    expect(Number.isInteger(id)).toBe(true);
   });
 
   it('enforces the unique (categoryId, month) constraint on budgets — 2.11.0 §1', async () => {

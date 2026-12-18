@@ -20,3 +20,10 @@ export const schemaV6 = {
   ...schemaV1,
   budgets: '++id, categoryId, month, currencyId, &[categoryId+month]',
 };
+
+// 2.15.0 §3.2 — إضافة صرفة: جدول القوالب الخاصة للخطط (ع2).
+// لا جداول قائمة تُعدّل مخططها ولا هجرة صفوف — الإصدار 7 إضافي صرف.
+export const schemaV7 = {
+  ...schemaV6,
+  planTemplates: '++id, name',
+};

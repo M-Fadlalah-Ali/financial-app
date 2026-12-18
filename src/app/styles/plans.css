@@ -178,6 +178,50 @@
   margin-top: -6px;
 }
 
+/* PlanTemplatesDialog (2.15.0) */
+
+.pt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+  align-items: flex-start;
+}
+
+.pt-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pt-row-name {
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pt-row-summary {
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+
+.pt-row-delete {
+  width: auto;
+  min-width: 72px;
+}
+
+.pt-row-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
 /* PlanPaymentDialog */
 
 .pp-header {

@@ -263,7 +263,9 @@ export async function createPlan(input: CreatePlanInput): Promise<number> {
   if (!input.name.trim()) {
     throw new ValidationError('اسم الخطة مطلوب.');
   }
-  if (input.totalAmountStored <= 0) {
+  // 2.15.0 §3.4 (قرار المالك): الخطة اليدوية قد تبدأ فارغة بإجمالي 0 —
+  // فحصر الموجب على التلقائية (واليدوية بدفعات تُحصى في المطابقة أدناه).
+  if (input.scheduleMethod !== 'manual' && input.totalAmountStored <= 0) {
     throw new ValidationError('المبلغ الإجمالي يجب أن يكون موجباً.');
   }
   if (
@@ -276,16 +278,25 @@ export async function createPlan(input: CreatePlanInput): Promise<number> {
     );
   }
 
-  // 2.14.0 §3.2: الخطة اليدوية تولد مع دفعاتها — لا خطة يدوية بلا دفعات
-  // (كانت العلة الموثقة: خطة manual فارغة لا يُنفَّذ فيها شيء).
+  // 2.14.0 §3.2 + تعديل 2.15.0 §3.4: الخطة اليدوية تولد مع دفعاتها
+  // إن دخلت — وقد تبدأ فارغة بلا دفعات (قرار المالك: «خطط» تنتقل إلى
+  // التنفيذ لاحقاً). وبالدفعات تبقى صرامة المطابقة كما هي.
   let manualPayments: ManualPaymentInput[] = [];
   if (input.scheduleMethod === 'manual') {
-    const validated = validateManualPayments(input.initialPayments ?? []);
-    manualPayments = validated.sorted;
-    if (input.totalAmountStored !== validated.total) {
-      throw new ValidationError(
-        'المبلغ الإجمالي لا يطابق مجموع الدفعات.',
-      );
+    if ((input.initialPayments ?? []).length === 0) {
+      if (input.totalAmountStored !== 0) {
+        throw new ValidationError(
+          'المبلغ الإجمالي لا يطابق مجموع الدفعات.',
+        );
+      }
+    } else {
+      const validated = validateManualPayments(input.initialPayments ?? []);
+      manualPayments = validated.sorted;
+      if (input.totalAmountStored !== validated.total) {
+        throw new ValidationError(
+          'المبلغ الإجمالي لا يطابق مجموع الدفعات.',
+        );
+      }
     }
   }
 
@@ -1473,7 +1484,9 @@ async function recomputeManualTotal(
     0,
   );
   const executedTotal = await loadExecutedAmount(planId);
-  if (newTotal - executedTotal <= 0) {
+  // 2.15.0 §3.4 — قرار المالك: بلا منفَّذ فعلي، العودة إلى الفارغة
+  // بقانونية (الإجمالي 0)؛ وبمنفَّذ يبقى المنع كما هو.
+  if (executedTotal > 0 && newTotal <= executedTotal) {
     throw new ValidationError(
       'المبلغ الإجمالي الجديد أقل من مجموع الدفعات المنفَّذة.',
     );

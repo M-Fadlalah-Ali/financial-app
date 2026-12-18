@@ -23,6 +23,14 @@ import {
   updatePlan,
 } from '../../services/planService';
 import {
+  listPlanTemplates,
+  type PlanTemplateView,
+} from '../../services/templateService';
+import {
+  MANAGE_VALUE,
+  PlanTemplatesDialog,
+} from './PlanTemplatesDialog';
+import {
   formatAmountInput,
   parseAmountInput,
 } from '../utils/amountInput';
@@ -162,6 +170,15 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     { date: todayISO(), amount: '' },
   ]);
 
+  // 2.15.0 (ع3) — منتقي القالب: تعبئة لا قفل، وعند الإنشاء حصراً.
+  const [templateSelect, setTemplateSelect] = useState('');
+  const [templatesManageOpen, setTemplatesManageOpen] = useState(false);
+
+  const templates = useLiveQuery(async () => {
+    if (!open || editing) return undefined;
+    return listPlanTemplates();
+  }, [open, editing]);
+
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -209,6 +226,8 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       setScheduleStartDate(todayISO());
       setScheduleWeekStart(6);
       setManualRows([{ date: todayISO(), amount: '' }]);
+      setTemplateSelect('');
+      setTemplatesManageOpen(false);
     }
     setError(null);
     setBusy(false);
@@ -350,6 +369,30 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     );
   };
 
+  // 2.15.0 (ع3) — تطبيق القالب: تعبئة النوع وحقول الجدولة ونقل
+  // الجدولة إلى التلقائية، والحقول كلها تبقى قابلة للتعديل بعده.
+  const applyTemplate = (id: string) => {
+    const t: PlanTemplateView | undefined = (templates ?? []).find(
+      (x) => String(x.id) === id,
+    );
+    if (!t) return;
+    setType(t.planType);
+    setScheduleFrequency(t.frequency);
+    setSchedulePosition(t.position);
+    setScheduleCount(String(t.count));
+    if (t.weekStart !== undefined) setScheduleWeekStart(t.weekStart);
+    setScheduleMethod('auto');
+  };
+
+  const handleTemplateChange = (value: string) => {
+    if (value === MANAGE_VALUE) {
+      setTemplatesManageOpen(true);
+      return;
+    }
+    setTemplateSelect(value);
+    if (value !== '') applyTemplate(value);
+  };
+
   const handleSave = async () => {
     setBusy(true);
     setError(null);
@@ -437,8 +480,10 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       } else if (scheduleMethod === 'manual') {
         // 2.14.0 (ع1) — الإنشاء اليدوي: الدفعات واحداً واحداً والإجمالي
         // محسوب من مجموعها (لا حقل إجمالي في النمط اليدوي).
-        if (manualDraft === null || manualDraft.payments.length === 0) {
-          throw new Error('الخطة اليدوية تحتاج دفعة واحدة على الأقل.');
+        // 2.15.0 §3.4 (قرار المالك): الحفظ الفارغ مشروع — خطة تبدأ
+        // بلا دفعات وتنتقل إلى التنفيذ لاحقاً، وتنبيه الحوار يوضحه.
+        if (manualDraft === null) {
+          throw new Error('خطأ غير متوقع.');
         }
         if (manualDraft.missingField) {
           throw new Error('كل دفعة تحتاج تاريخاً ومبلغاً.');
@@ -451,7 +496,10 @@ export function PlanDialog({ open, planId, onClose }: Props) {
           ...sharedFields,
           totalAmountStored: manualDraft.total,
           scheduleMethod: 'manual',
-          initialPayments: manualDraft.payments,
+          initialPayments:
+            manualDraft.payments.length > 0
+              ? manualDraft.payments
+              : undefined,
         });
       } else {
         const cleanedTotal = parseAmountInput(totalAmount).trim();
@@ -518,6 +566,30 @@ export function PlanDialog({ open, planId, onClose }: Props) {
               value={name}
               onChange={setName}
             />
+
+            {/* 2.15.0 (ع3) — منتقي القالب عند الإنشاء حصراً: تعبئة
+                لا قفل، و«إدارة القوالب…» تفتح النافذة بلا تغيير الاختيار. */}
+            {!editing && (
+              <div className="form-select">
+                <label className="form-select-label">
+                  القالب (اختياري)
+                </label>
+                <select
+                  value={templateSelect}
+                  onChange={(e) =>
+                    handleTemplateChange(e.target.value)
+                  }
+                >
+                  <option value="">بدون قالب</option>
+                  {(templates ?? []).map((t) => (
+                    <option key={String(t.id)} value={String(t.id)}>
+                      {t.name}
+                    </option>
+                  ))}
+                  <option value={MANAGE_VALUE}>إدارة القوالب…</option>
+                </select>
+              </div>
+            )}
 
             <div className="form-select">
               <label className="form-select-label">النوع</label>
@@ -671,6 +743,15 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   الجدولة اليدوية: أدخل كل دفعة بتاريخها ومبلغها،
                   والمبلغ الإجمالي يُحسب من مجموعها.
                 </InlineWarning>
+                {manualDraft !== null &&
+                  manualDraft.payments.length === 0 &&
+                  !manualDraft.missingField &&
+                  !manualDraft.invalidAmount && (
+                    <InlineWarning>
+                      ستُنشأ الخطة بلا دفعات — أضفها من شاشة تفاصيل
+                      الخطة بعد الحفظ.
+                    </InlineWarning>
+                  )}
                 {manualRows.map((row, idx) => (
                   <div key={idx} className="plan-manual-row">
                     <input
@@ -913,6 +994,14 @@ export function PlanDialog({ open, planId, onClose }: Props) {
         open={quickPersonOpen}
         onClose={() => setQuickPersonOpen(false)}
         onCreated={(id) => setPersonId(id)}
+      />
+
+      {/* 2.15.0 (ع4) — إدارة القوالب من داخل حوار الإنشاء، والقالب
+          الجديد يُحدد فوراً خلف النافذة. */}
+      <PlanTemplatesDialog
+        open={templatesManageOpen}
+        onClose={() => setTemplatesManageOpen(false)}
+        onCreated={(id) => setTemplateSelect(String(id))}
       />
     </>
   );

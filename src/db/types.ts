@@ -548,3 +548,37 @@ export interface Budget {
   // 2.11.0 §1
   updatedAt: number;
 }
+
+/*
+ * 2.15.0 §3.2 — قوالب الخطط الخاصة (ع2 — بند قائمة الانتظار 2.3).
+ * القوالب المدمجة ليست بيانات (كتالوج ثابت في planTemplatesCatalog)،
+ * وهنا القوالب الخاصة فقط. القالب تعبئة لحظية بلا ربط مخزَّن بالخطط.
+ */
+export interface PlanTemplate {
+  // 2.15.0 §3.2
+  id: number;
+
+  // 2.15.0 §3.2 — غير فارغ، حتى 40 حرفاً، غير مكرر مع المدمج
+  name: string;
+
+  // 2.15.0 §3.2
+  planType: PlanType;
+
+  // 2.15.0 §3.2
+  frequency: ScheduleFrequency;
+
+  // 2.15.0 §3.2
+  position: SchedulePosition;
+
+  // 2.15.0 §3.2 — عدد صحيح في [1, 600]
+  count: number;
+
+  // 2.15.0 §3.2 — للأسبوعي فقط إن عرّفه القالب
+  weekStart?: number;
+
+  // 2.15.0 §3.2
+  createdAt: number;
+
+  // 2.15.0 §3.2
+  updatedAt: number;
+}

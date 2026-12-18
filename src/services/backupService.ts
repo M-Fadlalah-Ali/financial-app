@@ -9,6 +9,7 @@ import type {
   FinancialPlan,
   Person,
   PlanPayment,
+  PlanTemplate,
   Setting,
   Wallet,
 } from '../db/types';
@@ -48,6 +49,12 @@ export interface BackupData {
    * ع12 نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
    */
   budgets: Budget[];
+  /**
+   * 2.15.0 §3.5 — جدول القوالب الخاصة للخطط (ع2). ملفات ≤ 2.14.0 لا
+   * تحمل المفتاح؛ validateBackup يطبّعه إلى [] ويقبل الملف (نمط
+   * budgets نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
+   */
+  planTemplates: PlanTemplate[];
 }
 
 export interface BackupFile {
@@ -93,6 +100,7 @@ export async function exportBackup(
     financialPlans,
     planPayments,
     budgets,
+    planTemplates,
   ] = await runInReadTransaction(async () =>
     Promise.all([
       db.table('currencies').toArray(),
@@ -106,6 +114,7 @@ export async function exportBackup(
       db.table('financialPlans').toArray(),
       db.table('planPayments').toArray(),
       db.table('budgets').toArray(),
+      db.table('planTemplates').toArray(),
     ]),
   );
 
@@ -126,6 +135,7 @@ export async function exportBackup(
       financialPlans,
       planPayments,
       budgets,
+      planTemplates,
     },
   };
 
@@ -211,6 +221,18 @@ export function validateBackup(input: unknown): BackupFile {
     throw new ValidationError('Backup data.budgets must be an array.');
   }
 
+  // 2.15.0 §3.5 — planTemplates اختياري للملفات القديمة (≤ 2.14.0
+  // بلا المفتاح): غيابه يُقبل ويُطبَّع إلى []، ووجوده بغير مصفوفة يُرفض.
+  if (
+    data.planTemplates !== undefined &&
+    data.planTemplates !== null &&
+    !Array.isArray(data.planTemplates)
+  ) {
+    throw new ValidationError(
+      'Backup data.planTemplates must be an array.',
+    );
+  }
+
   return {
     appVersion: obj.appVersion,
     schemaVersion: obj.schemaVersion,
@@ -232,6 +254,7 @@ export function validateBackup(input: unknown): BackupFile {
       financialPlans: data.financialPlans as FinancialPlan[],
       planPayments: data.planPayments as PlanPayment[],
       budgets: (data.budgets ?? []) as Budget[],
+      planTemplates: (data.planTemplates ?? []) as PlanTemplate[],
     },
   };
 }
@@ -328,6 +351,9 @@ export function upgradeLegacyBackup(backup: BackupFile): BackupFile {
       // 2.11.0 §5 — ملفات ≤ 2.10.0 بلا المفتاح تُطبَّع إلى []؛
       // المصفوفة الموجودة تمر كما هي (لا أعلام ثنائية في Budget).
       budgets: d.budgets ?? [],
+      // 2.15.0 §3.5 — ملفات ≤ 2.14.0 بلا المفتاح تُطبَّع إلى []؛
+      // المصفوفة الموجودة تمر كما هي (نمط budgets نفسه).
+      planTemplates: d.planTemplates ?? [],
     },
   };
 }
@@ -352,11 +378,12 @@ export async function importBackup(input: unknown): Promise<void> {
   const backup = upgradeLegacyBackup(validated);
   const d = backup.data;
 
-  await runInTransaction(async () => {
-    // Clear in a safe order; foreign keys are not enforced by Dexie,
-    // but clearing children first avoids any surprise.
-    await db.table('budgets').clear();
-    await db.table('planPayments').clear();
+    await runInTransaction(async () => {
+      // Clear in a safe order; foreign keys are not enforced by Dexie,
+      // but clearing children first avoids any surprise.
+      await db.table('budgets').clear();
+      await db.table('planTemplates').clear();
+      await db.table('planPayments').clear();
     await db.table('debtPayments').clear();
     await db.table('financialEvents').clear();
     await db.table('financialPlans').clear();
@@ -404,6 +431,10 @@ export async function importBackup(input: unknown): Promise<void> {
     if (d.budgets.length > 0) {
       await db.table('budgets').bulkAdd(d.budgets);
     }
+    // 2.15.0 §3.5 — القوالب الخاصة بلا مراجع خارجية، آخر الإدخال.
+    if (d.planTemplates.length > 0) {
+      await db.table('planTemplates').bulkAdd(d.planTemplates);
+    }
   });
 }
 
@@ -450,5 +481,6 @@ export function getBackupCounts(backup: BackupFile): Record<
     financialPlans: d.financialPlans.length,
     planPayments: d.planPayments.length,
     budgets: d.budgets.length,
+    planTemplates: d.planTemplates.length,
   };
 }

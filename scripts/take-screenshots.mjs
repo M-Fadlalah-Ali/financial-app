@@ -149,6 +149,13 @@ const seed = await page.evaluate(async () => {
     date: d(3), direction: 'pay', accountingNature: 'expense',
   });
 
+  // 2.15.0 (ع6) — قالب خاص بالبذر ليظهر في نافذة الإدارة والمنتقي.
+  const tpl = await import('/src/services/templateService.ts');
+  await tpl.createPlanTemplate({
+    name: 'جمعية رمضان', planType: 'association',
+    frequency: 'semi_monthly', position: 'last', count: 15,
+  });
+
   // الميزانية الشهرية (ع5.3 — 2.11.0 §6): سقوف الشهر الحالي + مصروفات
   // مصنفة تعطي الحالات الثلاث (قرب السقف، تجاوز، بداية).
   const cat = await import('/src/services/categoryService.ts');
@@ -228,6 +235,27 @@ await page.fill('#plan-manual-amount-0', '400');
 await page.getByRole('button', { name: 'إضافة دفعة' }).click();
 await page.fill('#plan-manual-amount-1', '400');
 await shot('plan-dialog-manual.png');
+
+// 3-ج) قوالب الخطط (2.15.0 §5): الحوار معبأ من «تقسيط 12 شهراً»
+// (النوع والفاصل والعدد تتعبى أمامه)، ثم نافذة الإدارة بقالب
+// البذر الخاص وزر حذفه ونموذج الإنشاء.
+await home();
+await page.locator('.bar-item').nth(2).click();
+await page.getByRole('button', { name: '+ إضافة خطة' }).click();
+await page.waitForTimeout(300);
+await page
+  .locator('.form-select', { hasText: 'القالب (اختياري)' })
+  .locator('select')
+  .selectOption('builtin-installment-12m');
+await page.waitForTimeout(300);
+await shot('plan-dialog-template.png');
+
+await page
+  .locator('.form-select', { hasText: 'القالب (اختياري)' })
+  .locator('select')
+  .selectOption('__MANAGE__');
+await page.waitForTimeout(300);
+await shot('plan-templates-manage.png');
 
 // 4) التقارير الأربعة: بطاقات ReportsScreen بترتيبها المعلن
 // شاشة التقارير نفسها (البطاقات الأربع) قبل فتح كل تقرير.

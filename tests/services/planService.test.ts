@@ -76,17 +76,22 @@ describe('createPlan — 01 §9.4', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('rejects a manual plan without payments (2.14.0 §3.2)', async () => {
+  it('creates an empty manual plan (2.15.0 §3.4 — قرار المالك)', async () => {
     const f = await setupFixture();
-    await expect(
-      createPlan({
-        name: 'Test',
-        type: 'installment',
-        currencyId: f.usdId,
-        totalAmountStored: 1_000_000,
-        scheduleMethod: 'manual',
-      }),
-    ).rejects.toThrow('الخطة اليدوية تحتاج دفعة واحدة على الأقل.');
+    const id = await createPlan({
+      name: 'Test',
+      type: 'installment',
+      currencyId: f.usdId,
+      totalAmountStored: 0,
+      scheduleMethod: 'manual',
+    });
+    const plan = await getPlan(id);
+    expect(plan?.name).toBe('Test');
+    expect(plan?.status).toBe('active');
+    expect(plan?.scheduleMethod).toBe('manual');
+    expect(plan?.totalAmount).toBe(0);
+    const payments = await listPlanPayments(id);
+    expect(payments).toHaveLength(0);
   });
 
   it('creates an auto plan and generates payments', async () => {
@@ -140,7 +145,7 @@ describe('createPlan — 01 §9.4', () => {
     ).rejects.toThrow(ValidationError);
   });
 
-  it('rejects non-positive total', async () => {
+  it('rejects non-positive total (auto — 2.15.0 §3.4 حصر الموجب على التلقائية)', async () => {
     const f = await setupFixture();
     await expect(
       createPlan({
@@ -148,7 +153,11 @@ describe('createPlan — 01 §9.4', () => {
         type: 'installment',
         currencyId: f.usdId,
         totalAmountStored: 0,
-        scheduleMethod: 'manual',
+        scheduleMethod: 'auto',
+        scheduleFrequency: 'monthly',
+        schedulePosition: 'first',
+        scheduleCount: 3,
+        scheduleStartDate: '2026-10-01',
       }),
     ).rejects.toThrow(ValidationError);
   });
