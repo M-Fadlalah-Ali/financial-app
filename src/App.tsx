@@ -21,6 +21,7 @@ import { TransfersReportScreen } from './app/screens/TransfersReportScreen';
 import { DebtsReportScreen } from './app/screens/DebtsReportScreen';
 import { EventLogScreen } from './app/screens/EventLogScreen';
 import { RecurringScreen } from './app/screens/RecurringScreen';
+import { NotificationsScreen } from './app/screens/NotificationsScreen';
 import { WalletsOverviewScreen } from './app/screens/WalletsOverviewScreen';
 import { BudgetScreen } from './app/screens/BudgetScreen';
 import { SearchScreen } from './app/screens/SearchScreen';
@@ -34,8 +35,6 @@ import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { LockScreen } from './app/screens/LockScreen';
 import { isOnboardingDone } from './services/onboardingService';
 import { isAppLockEnabled } from './services/appLockService';
-import { materializeDueRecurring } from './services/recurringService';
-import { todayISO } from './app/utils/date';
 import type { BottomBarTab } from './app/components/BottomBar';
 import { exitApp, useBackFallback } from './app/native/backButton';
 import './app/styles/native.css';
@@ -47,13 +46,14 @@ type Screen =
   | { kind: 'budget' }
   | { kind: 'search' }
   | { kind: 'debts' }
-  | { kind: 'debtDetails'; debtId: number; from?: 'debts' | 'search' }
+  | { kind: 'debtDetails'; debtId: number; from?: 'debts' | 'search' | 'notifications' }
   | { kind: 'plans' }
-  | { kind: 'planDetails'; planId: number; from?: 'plans' | 'search' }
+  | { kind: 'planDetails'; planId: number; from?: 'plans' | 'search' | 'notifications' }
   | { kind: 'reports' }
   | { kind: 'report'; reportKind: ReportKind }
   | { kind: 'eventLog' }
-  | { kind: 'recurring' };
+  | { kind: 'recurring' }
+  | { kind: 'notifications' };
 
 /**
  * الشاشة الأب لكل شاشة، مطابقة تماماً لدوال onBack المستعملة في العرض.
@@ -65,13 +65,13 @@ function parentOf(screen: Screen): Screen | null {
     case 'main':
       return null;
     case 'debtDetails':
-      return screen.from === 'search'
-        ? { kind: 'search' }
-        : { kind: 'debts' };
+      if (screen.from === 'search') return { kind: 'search' };
+      if (screen.from === 'notifications') return { kind: 'notifications' };
+      return { kind: 'debts' };
     case 'planDetails':
-      return screen.from === 'search'
-        ? { kind: 'search' }
-        : { kind: 'plans' };
+      if (screen.from === 'search') return { kind: 'search' };
+      if (screen.from === 'notifications') return { kind: 'notifications' };
+      return { kind: 'plans' };
     case 'report':
       return { kind: 'reports' };
     case 'recurring':
@@ -123,17 +123,9 @@ export function App() {
     };
   }, []);
 
-  // 2.17.0 §5.2 — التمويل الآلي للقواعد المتكررة عند الإقلاع: مرة
-  // لكل جلسة، وبعد تحقق الإعداد وفك القفل (نفس بوابة عرض المحتوى).
-  // المعاملة ذرية: فشلها لا يُسقط الإقلاع ويعاد التمويل في الفتح التالي.
-  const materializedRef = useRef(false);
-  useEffect(() => {
-    if (materializedRef.current) return;
-    if (onboardingDone !== true) return;
-    if (!(lockRequired === false || unlocked)) return;
-    materializedRef.current = true;
-    void materializeDueRecurring(todayISO()).catch(() => undefined);
-  }, [onboardingDone, lockRequired, unlocked]);
+  // ملاحظة 2.18.0: التمويل الآلي للقواعد المتكررة عند الإقلاع أُزيل
+  // بقرار المالك — القاعدة المستحقة تُعرض في ركن التنبيهات لقراءتها
+  // وتسجيلها بضغطة، ولا يُدرج شيء بصمت.
 
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -216,6 +208,7 @@ export function App() {
           onOpenBudget={() => setScreen({ kind: 'budget' })}
           onOpenSearch={() => setScreen({ kind: 'search' })}
           onOpenAdd={() => setTxOpen(true)}
+          onOpenNotifications={() => setScreen({ kind: 'notifications' })}
         />
       );
       break;
@@ -253,7 +246,15 @@ export function App() {
       content = (
         <DebtDetailsScreen
           debtId={screen.debtId}
-          onBack={() => setScreen({ kind: 'debts' })}
+          onBack={() =>
+            setScreen(
+              screen.from === 'search'
+                ? { kind: 'search' }
+                : screen.from === 'notifications'
+                  ? { kind: 'notifications' }
+                  : { kind: 'debts' },
+            )
+          }
         />
       );
       break;
@@ -269,7 +270,15 @@ export function App() {
       content = (
         <PlanDetailsScreen
           planId={screen.planId}
-          onBack={() => setScreen({ kind: 'plans' })}
+          onBack={() =>
+            setScreen(
+              screen.from === 'search'
+                ? { kind: 'search' }
+                : screen.from === 'notifications'
+                  ? { kind: 'notifications' }
+                  : { kind: 'plans' },
+            )
+          }
         />
       );
       break;
@@ -322,6 +331,20 @@ export function App() {
       content = (
         <RecurringScreen
           onBack={() => setScreen({ kind: 'eventLog' })}
+        />
+      );
+      break;
+    case 'notifications':
+      content = (
+        <NotificationsScreen
+          onBack={goHome}
+          onOpenRecurring={() => setScreen({ kind: 'recurring' })}
+          onOpenDebt={(debtId) =>
+            setScreen({ kind: 'debtDetails', debtId, from: 'notifications' })
+          }
+          onOpenPlan={(planId) =>
+            setScreen({ kind: 'planDetails', planId, from: 'notifications' })
+          }
         />
       );
       break;

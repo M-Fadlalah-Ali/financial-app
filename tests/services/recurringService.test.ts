@@ -13,13 +13,14 @@ import { todayISO } from '../../src/app/utils/date';
 import {
   createRecurringTransaction,
   deleteRecurringTransaction,
+  listDueRecurring,
   listRecurringTransactions,
-  materializeDueRecurring,
+  recordDueRecurring,
   setRecurringActive,
   updateRecurringTransaction,
 } from '../../src/services/recurringService';
 
-/* ---------- Fixture ---------- */
+/* ---------- القواعد المتكررة — مواصفة 2.18.0 §6.2 ---------- */
 
 beforeEach(async () => {
   await db.open();
@@ -89,9 +90,7 @@ const VALID_INPUT = {
   startDate: d(-3),
 };
 
-/* ---------- القواعد المتكررة — مواصفة 2.17.0 §5.1-§5.2 ---------- */
-
-describe('recurringService — 2.17.0', () => {
+describe('recurringService — 2.18.0 §6.2', () => {
   beforeEach(seed);
 
   it('creates a rule and derives the initial nextDate from the existing generator', async () => {
@@ -172,30 +171,129 @@ describe('recurringService — 2.17.0', () => {
     );
   });
 
-  it('deactivation stops materialization; reactivation resumes it', async () => {
-    const id = await createRecurringTransaction({
+  it('lists only active rules whose next date is due or past', async () => {
+    await createRecurringTransaction({
       ...VALID_INPUT,
-      startDate: d(-40),
+      name: 'مستحقة',
+      startDate: d(-35),
     });
-    await setRecurringActive(id, false);
-    await materializeDueRecurring(todayISO());
-    const eventsAfterOff = await db
-      .table('financialEvents')
-      .toArray();
-    expect(eventsAfterOff).toHaveLength(0);
+    await createRecurringTransaction({
+      ...VALID_INPUT,
+      name: 'مستقبلية',
+      startDate: d(10),
+    });
+    const future = (await listRecurringTransactions()).find(
+      (r) => r.name === 'مستقبلية',
+    );
+    await setRecurringActive(future!.id, false);
+    await createRecurringTransaction({
+      ...VALID_INPUT,
+      name: 'موقوفة مستحقة',
+      startDate: d(-20),
+    });
+    const suspended = (await listRecurringTransactions()).find(
+      (r) => r.name === 'موقوفة مستحقة',
+    );
+    await setRecurringActive(suspended!.id, false);
 
-    await setRecurringActive(id, true);
-    await materializeDueRecurring(todayISO());
-    const events = await db.table('financialEvents').toArray();
-    expect(events.length).toBeGreaterThan(0);
+    const due = await listDueRecurring(todayISO());
+    expect(due).toHaveLength(1);
+    expect(due[0].name).toBe('مستحقة');
   });
 
-  it('deleting a rule leaves its previously materialized events untouched', async () => {
+  it('records one occurrence at its due date and advances the next date', async () => {
+    const id = await createRecurringTransaction({
+      ...VALID_INPUT,
+      startDate: d(-35),
+    });
+    const before = (await listRecurringTransactions())[0];
+    expect(before.nextDate <= todayISO()).toBe(true);
+
+    const eventId = await recordDueRecurring(id, todayISO());
+    expect(Number.isInteger(eventId)).toBe(true);
+
+    const events = await db.table('financialEvents').toArray();
+    expect(events).toHaveLength(1);
+    // التاريخ هو الاستحقاق المستحق نفسه لا اليوم.
+    expect(events[0].date).toBe(before.nextDate);
+    expect(events[0].amount).toBe(800_000);
+    expect(events[0].type).toBe('INCOME');
+
+    const after = (await listRecurringTransactions())[0];
+    expect(after.lastCreatedDate).toBe(before.nextDate);
+    expect(after.nextDate).toBe(
+      generateScheduleDates({
+        frequency: 'monthly',
+        position: 'first',
+        count: 1,
+        startDate: addDaysISO(before.nextDate, 1),
+      })[0],
+    );
+  });
+
+  it('catch-up records month by month — review before every entry', async () => {
+    const id = await createRecurringTransaction({
+      ...VALID_INPUT,
+      startDate: d(-70),
+    });
+
+    // استحقاقان فائتان: كل تسجيل يسجل واحداً بقراءة واحدة.
+    await recordDueRecurring(id, todayISO());
+    const afterFirst = (await listRecurringTransactions())[0];
+    expect(afterFirst.nextDate <= todayISO()).toBe(true);
+
+    await recordDueRecurring(id, todayISO());
+    const afterSecond = (await listRecurringTransactions())[0];
+    expect(afterSecond.nextDate > todayISO()).toBe(true);
+
+    const events = await db.table('financialEvents').toArray();
+    expect(events).toHaveLength(2);
+    for (const e of events) {
+      expect(e.date! <= todayISO()).toBe(true);
+    }
+
+    // لم يعد مستحقة — التسجيل الثالث يرفض صراحة.
+    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('rejects recording a missing, inactive or not-yet-due rule', async () => {
+    const id = await createRecurringTransaction(VALID_INPUT);
+    await expect(recordDueRecurring(999, todayISO())).rejects.toThrow(
+      ValidationError,
+    );
+    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+      ValidationError,
+    );
+    await setRecurringActive(id, false);
+    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+      ValidationError,
+    );
+  });
+
+  it('surfaces the wallet failure from the standard creation path', async () => {
+    // السيناريو الحقيقي: القاعدة أُنشئت على محفظة سليمة ثم أُرشفت —
+    // فالتسجيل يفشل برسالة الخدمة القائمة نفسها والقاعدة لا تتقدم.
+    const id = await createRecurringTransaction({
+      ...VALID_INPUT,
+      name: 'قاعدة أرشفت محفظتها',
+      startDate: d(-35),
+    });
+    await db.table('wallets').update(1, { isArchived: true });
+
+    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow();
+    const rule = (await listRecurringTransactions())[0];
+    expect(rule.lastCreatedDate).toBeUndefined();
+    expect(await db.table('financialEvents').toArray()).toHaveLength(0);
+  });
+
+  it('deleting a rule leaves its previously recorded events untouched', async () => {
     const id = await createRecurringTransaction({
       ...VALID_INPUT,
       startDate: d(-40),
     });
-    await materializeDueRecurring(todayISO());
+    await recordDueRecurring(id, todayISO());
     const eventsBefore = await db.table('financialEvents').toArray();
     expect(eventsBefore.length).toBeGreaterThan(0);
 
@@ -203,42 +301,6 @@ describe('recurringService — 2.17.0', () => {
     expect(await listRecurringTransactions()).toHaveLength(0);
     const eventsAfter = await db.table('financialEvents').toArray();
     expect(eventsAfter).toHaveLength(eventsBefore.length);
-  });
-
-  it('materializes every due occurrence and advances the next date', async () => {
-    const id = await createRecurringTransaction({
-      ...VALID_INPUT,
-      startDate: d(-70),
-    });
-    await materializeDueRecurring(todayISO());
-
-    const rules = await listRecurringTransactions();
-    const rule = rules.find((r) => r.id === id);
-    expect(rule?.lastCreatedDate).toBeDefined();
-    expect(rule!.nextDate > todayISO()).toBe(true);
-    expect(rule!.nextDate).toBe(
-      generateScheduleDates({
-        frequency: 'monthly',
-        position: 'first',
-        count: 1,
-        startDate: addDaysISO(rule!.lastCreatedDate!, 1),
-      })[0],
-    );
-
-    const events = await db.table('financialEvents').toArray();
-    // كل استحقاق ≤ اليوم أنشأ حركته بتاريخه، وبلا حركة مستقبلية.
-    expect(events.length).toBeGreaterThanOrEqual(2);
-    for (const e of events) {
-      expect(e.date! <= todayISO()).toBe(true);
-      expect(e.amount).toBe(800_000);
-      expect(e.categoryId).toBe(1);
-      expect(e.notes).toBeUndefined();
-    }
-    const dueCount = events.length;
-    // التمويل مرة ثانية لا يكرر شيئاً.
-    await materializeDueRecurring(todayISO());
-    const eventsAgain = await db.table('financialEvents').toArray();
-    expect(eventsAgain).toHaveLength(dueCount);
   });
 
   it('round-trips a rule through backup export and import', async () => {

@@ -16,6 +16,7 @@ import { formatAmount, formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { useT } from '../i18n';
 import { toDisplayDigits } from '../i18n';
+import { listNotifications } from '../../services/notificationsService';
 import {
   getBackupReminderState,
   type BackupReminderState,
@@ -30,6 +31,8 @@ interface Props {
   onOpenBudget?: () => void;
   onOpenSearch?: () => void;
   onOpenAdd?: () => void;
+  /** 2.18.0 — مدخل ركن التنبيهات من رأس الرئيسية. */
+  onOpenNotifications?: () => void;
 }
 
 const TYPE_LABELS: Record<EventType, string> = {
@@ -121,12 +124,23 @@ export function MainScreen({
   onOpenBudget,
   onOpenSearch,
   onOpenAdd,
+  onOpenNotifications,
 }: Props) {
   const data = useWalletsOverview();
   const [editEventId, setEditEventId] = useState<number | null>(null);
   // تذكير النسخ الاحتياطي (ع11 — 03 §5): شريط غير مانع يُغلق لهذه الجلسة.
   const t = useT();
   const [reminder, setReminder] = useState<BackupReminderState | null>(null);
+
+  // 2.18.0 — شارة الجرس: مجموع التنبيهات الثلاثة محسوبة حية من
+  // مصادرها (منظور لا مخزن).
+  const notifBundle = useLiveQuery(() => listNotifications(todayISO()), []);
+  const notifCount =
+    notifBundle === undefined
+      ? 0
+      : notifBundle.dueRecurring.length +
+        notifBundle.overdueDebts.length +
+        notifBundle.duePlanPayments.length;
   const [reminderDismissed, setReminderDismissed] = useState(false);
 
   useEffect(() => {
@@ -315,6 +329,39 @@ export function MainScreen({
             </>
           )}
         </div>
+
+        {/* ركن التنبيهات (2.18.0 — ع3): جرس بشارته فوق مدخل البحث،
+            والعدّ مجموع المستحقات الثلاثة من منظور حي. */}
+        {onOpenNotifications !== undefined && (
+          <button
+            type="button"
+            className="notif-bell-row"
+            onClick={onOpenNotifications}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+            </svg>
+            <span className="notif-bell-label">
+              {t('notifications.opener')}
+            </span>
+            {notifCount > 0 && (
+              <span className="notif-badge">
+                {toDisplayDigits(String(notifCount))}
+              </span>
+            )}
+          </button>
+        )}
 
         {/* مدخل البحث (ع4.1 — 02_ui_spec_2.11.0 §1.2): زر يشبه حقل
             بحث يفتح شاشة البحث حيث يتركّز الإدخال. */}

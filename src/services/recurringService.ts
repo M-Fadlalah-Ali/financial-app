@@ -28,8 +28,6 @@ export interface RecurringInput {
 }
 
 const NAME_MAX = 40;
-/** حارس دوران دفاعي: إن لم يتقدم «التالي» فالبيانات مرضية لا قابلة للتكرار اللانهائي. */
-const MATERIALIZE_MAX_OCCURRENCES = 5000;
 
 function assertISODate(s: string, message: string): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
@@ -236,72 +234,77 @@ export async function listRecurringTransactions(): Promise<
   return rows.sort((a, b) => a.createdAt - b.createdAt);
 }
 
-/* ---------- التمويل الآلي — مواصفة 2.17.0 §5.2 ---------- */
+/* ---------- العرض والتسجيل — مواصفة 2.18.0 §6.2 ---------- */
 
 /**
- * يوِّل كل قاعدة نشطة استحقاقها بلغ اليوم (الفائت كله) عبر مسار
- * إنشاء الحركة القائم نفسه، داخل معاملة واحدة ذرية: إما يكتمل التمويل
- * أو لا يكتب شيئاً ويعاد في الفتح التالي.
+ * القواعد النشطة التي بلغ استحقاقها اليوم أو تجاوزه — منظور قراءة فقط:
+ * التطبيق لا يدرج شيئاً بنفسه، بل يعرض المستحق لقراءته ثم تسجيله
+ * بضغطة (قرار المالك — 2.18.0).
  */
-export async function materializeDueRecurring(
+export async function listDueRecurring(
   todayISOValue: string,
-): Promise<void> {
+): Promise<RecurringTransaction[]> {
+  const rows = (await db
+    .table('recurringTransactions')
+    .toArray()) as RecurringTransaction[];
+  return rows
+    .filter((r) => r.isActive && r.nextDate <= todayISOValue)
+    .sort((a, b) => (a.nextDate < b.nextDate ? -1 : 1));
+}
+
+/**
+ * يسجل استحقاقاً واحداً بتاريخ استحقاقه (لا اليوم) عبر مسار إنشاء
+ * الحركة القائم بكل قيوده، ثم يقدّم «التالي» بالمولد القائم — داخل
+ * معاملة ذرية: إما يكتمل القيد أو لا يتقدم التاريخ.
+ */
+export async function recordDueRecurring(
+  id: number,
+  todayISOValue: string,
+): Promise<number> {
   return runInTransaction(async () => {
-    const rules = (await db
+    const rule = (await db
       .table('recurringTransactions')
-      .toArray()) as RecurringTransaction[];
-
-    for (const rule of rules) {
-      if (!rule.isActive) continue;
-      if (rule.nextDate > todayISOValue) continue;
-
-      let nextDate = rule.nextDate;
-      let lastCreated: string | undefined = undefined;
-      let guard = 0;
-
-      while (nextDate <= todayISOValue) {
-        guard += 1;
-        if (guard > MATERIALIZE_MAX_OCCURRENCES) {
-          throw new ValidationError(
-            'حلقة تكرار غير صالحة في قاعدة متكررة.',
-          );
-        }
-
-        // مسار إنشاء الحركة القائم بكل قيوده — لا مسار ثانٍ.
-        await createStandardEvent({
-          type: rule.type,
-          walletId: rule.walletSourceId,
-          amountStored: rule.amount,
-          date: nextDate,
-          categoryId: rule.categoryId,
-          notes: rule.notes,
-        });
-        lastCreated = nextDate;
-
-        const probe = nextOccurrenceProbe(nextDate);
-        const advanced = generateScheduleDates({
-          frequency: rule.frequency,
-          position: rule.position,
-          count: 1,
-          startDate: probe,
-          weekStart: rule.weekStart,
-        })[0];
-        if (advanced <= nextDate) {
-          throw new ValidationError(
-            'حلقة تكرار غير صالحة في قاعدة متكررة.',
-          );
-        }
-        nextDate = advanced;
-      }
-
-      if (lastCreated !== undefined) {
-        await db.table('recurringTransactions').update(rule.id, {
-          nextDate,
-          lastCreatedDate: lastCreated,
-          updatedAt: Date.now(),
-        });
-      }
+      .get(id)) as RecurringTransaction | undefined;
+    if (!rule) {
+      throw new ValidationError('التكرار غير موجود.');
     }
+    if (!rule.isActive) {
+      throw new ValidationError('التكرار موقوف — فعّله أولاً.');
+    }
+    if (rule.nextDate > todayISOValue) {
+      throw new ValidationError('التكرار لم يبلغ استحقاقه بعد.');
+    }
+
+    // مسار إنشاء الحركة القائم بكل قيوده (رصيد المحفظة، التصنيف) —
+    // فشله يمنع تقدم التاريخ بالمعاملة الذرية نفسها.
+    const eventId = await createStandardEvent({
+      type: rule.type,
+      walletId: rule.walletSourceId,
+      amountStored: rule.amount,
+      date: rule.nextDate,
+      categoryId: rule.categoryId,
+      notes: rule.notes,
+    });
+
+    const probe = nextOccurrenceProbe(rule.nextDate);
+    const nextDate = generateScheduleDates({
+      frequency: rule.frequency,
+      position: rule.position,
+      count: 1,
+      startDate: probe,
+      weekStart: rule.weekStart,
+    })[0];
+    if (nextDate <= rule.nextDate) {
+      throw new ValidationError('حلقة تكرار غير صالحة في قاعدة متكررة.');
+    }
+
+    await db.table('recurringTransactions').update(id, {
+      nextDate,
+      lastCreatedDate: rule.nextDate,
+      updatedAt: Date.now(),
+    });
+
+    return eventId;
   });
 }
 

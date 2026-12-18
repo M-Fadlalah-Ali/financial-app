@@ -119,6 +119,9 @@ const seed = await page.evaluate(async () => {
   await debt.createDebt({
     personId: sara, type: 'PAYABLE', walletId: cash,
     amountStored: 400_000, date: d(15), notes: 'قرض سارة',
+    // 2.18.0 (ع4) — استحقاق فائت (قبل 12 يوماً) ليظهر الدين في ركن
+    // التنبيهات (d(k) تعني «قبل k يوماً» في هذا السكربت).
+    dueDate: d(12),
   });
 
   const plan = await import('/src/services/planService.ts');
@@ -177,16 +180,20 @@ const seed = await page.evaluate(async () => {
   await bud.setBudget({ categoryId: transportCat, month: thisMonth, amount: '10', currencyId: sar.id });
   await bud.setBudget({ categoryId: healthCat, month: thisMonth, amount: '40', currencyId: sar.id });
 
-  // 2.17.0 (ع4) — قاعدة تكرار بالبذر: راتب شهري على تصنيف إيراد.
-  // التمويل الآلي عند إقلاع التطبيق يوّل استحقاقاتها بلغة اليوم فيسجل
-  // الحركة بنفسه عند أول تحميل بعد البذر — سلوك حقيقي لا استعراض.
+  // 2.18.0 (ع4) — قاعدة تكرار بالبذر: راتب شهري على تصنيف إيراد.
+  // تنبيه إشارة: d(k) في هذا السكربت تعني «قبل k يوماً» — فالقاعدة
+  // بدأت قبل 35 يوماً فاستحقاقها الأول ماضٍ ويظهر في ركن التنبيهات
+  // ليقرأه المستخدم ويسجله بضغطة (قرار 2.18.0: لا إدراج صامت).
+  // تصحيح موثق: بذر 2.17.0 استعمل d(-35) فكان مستقبلياً ولم يولّد
+  // شيئاً — وادعاء «الدليل الحي» في تقرير 2.17.0 كان خطأً يصححه
+  // هذا التوثيق (سجل 04_changelog).
   const salaryCat = await cat.createCategory({ name: 'راتب', type: 'INCOME' });
   const rec = await import('/src/services/recurringService.ts');
   await rec.createRecurringTransaction({
     name: 'راتب شهري', type: 'INCOME', amount: 800_000,
     currencyId: sar.id, walletSourceId: mainWallet, categoryId: salaryCat,
     frequency: 'monthly', position: 'first',
-    startDate: d(-35),
+    startDate: d(35),
   });
 
   return { mainWallet, cash, usdWallet, planId, crossNotes };
@@ -198,6 +205,15 @@ if (seed.crossNotes?.length) console.warn(seed.crossNotes.join('\n'));
 // الخطط الجديدة، ثم نافذة إضافة الحركة من زر + العائم.
 await home();
 await shot('main.png');
+
+// 0-ب) ركن التنبيهات (2.18.0 §4): الرئيسية ← الجرس — القاعدة
+// المستحقة والدين المتأخر ودفعة الخطة المطلوبة بشارتها على الرئيسية.
+// (قبل فتح نافذة الحركة كي لا يحجب الغطاء الجرس.)
+await page.locator('.notif-bell-row').click();
+await page.waitForTimeout(400);
+await shot('notifications.png');
+await home();
+
 await page.locator('.main-fab').click();
 await page.waitForTimeout(400);
 await shot('add-transaction.png');

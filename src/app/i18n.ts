@@ -400,6 +400,37 @@ export const STRINGS: Record<string, Entry> = {
     en: 'Try a shorter word or part of the word',
   },
   'search.more': { ar: '+{n} إضافية — كوّن الاستعلام', en: '+{n} more — refine the query' },
+
+  /* ركن التنبيهات (2.18.0) */
+  'notifications.opener': { ar: 'التنبيهات', en: 'Alerts' },
+  'notifications.title': { ar: 'التنبيهات', en: 'Alerts' },
+  'notifications.empty': {
+    ar: 'لا تنبيهات — كل شيء تحت السيطرة.',
+    en: 'No alerts — everything is under control.',
+  },
+  'notifications.section.recurring': {
+    ar: 'حركات متكررة مستحقة',
+    en: 'Due recurring transactions',
+  },
+  'notifications.section.debts': {
+    ar: 'ديون تجاوزت استحقاقها',
+    en: 'Overdue debts',
+  },
+  'notifications.section.plans': {
+    ar: 'دفعات خطط مطلوبة',
+    en: 'Due plan payments',
+  },
+  'notifications.dueOn': {
+    ar: 'مستحق بتاريخ {d}',
+    en: 'Due on {d}',
+  },
+  'notifications.record': { ar: 'تسجيل', en: 'Record' },
+  'notifications.manageRules': { ar: 'إدارة القواعد', en: 'Manage rules' },
+  'notifications.overdueBy': { ar: 'متأخر {n} يوماً', en: '{n} day(s) overdue' },
+  'notifications.dueToday': { ar: 'مستحق اليوم', en: 'Due today' },
+  'notifications.paymentDue': { ar: 'موعدها: {d}', en: 'Expected: {d}' },
+  'notifications.remaining': { ar: 'المتبقي', en: 'Remaining' },
+  'notifications.expected': { ar: 'المتوقع', en: 'Expected' },
 };
 
 /**
