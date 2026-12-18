@@ -20,6 +20,7 @@ import { WalletMovementReportScreen } from './app/screens/WalletMovementReportSc
 import { TransfersReportScreen } from './app/screens/TransfersReportScreen';
 import { DebtsReportScreen } from './app/screens/DebtsReportScreen';
 import { EventLogScreen } from './app/screens/EventLogScreen';
+import { RecurringScreen } from './app/screens/RecurringScreen';
 import { WalletsOverviewScreen } from './app/screens/WalletsOverviewScreen';
 import { BudgetScreen } from './app/screens/BudgetScreen';
 import { SearchScreen } from './app/screens/SearchScreen';
@@ -33,6 +34,8 @@ import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { LockScreen } from './app/screens/LockScreen';
 import { isOnboardingDone } from './services/onboardingService';
 import { isAppLockEnabled } from './services/appLockService';
+import { materializeDueRecurring } from './services/recurringService';
+import { todayISO } from './app/utils/date';
 import type { BottomBarTab } from './app/components/BottomBar';
 import { exitApp, useBackFallback } from './app/native/backButton';
 import './app/styles/native.css';
@@ -49,7 +52,8 @@ type Screen =
   | { kind: 'planDetails'; planId: number; from?: 'plans' | 'search' }
   | { kind: 'reports' }
   | { kind: 'report'; reportKind: ReportKind }
-  | { kind: 'eventLog' };
+  | { kind: 'eventLog' }
+  | { kind: 'recurring' };
 
 /**
  * الشاشة الأب لكل شاشة، مطابقة تماماً لدوال onBack المستعملة في العرض.
@@ -70,6 +74,8 @@ function parentOf(screen: Screen): Screen | null {
         : { kind: 'plans' };
     case 'report':
       return { kind: 'reports' };
+    case 'recurring':
+      return { kind: 'eventLog' };
     default:
       return { kind: 'main' };
   }
@@ -116,6 +122,18 @@ export function App() {
       alive = false;
     };
   }, []);
+
+  // 2.17.0 §5.2 — التمويل الآلي للقواعد المتكررة عند الإقلاع: مرة
+  // لكل جلسة، وبعد تحقق الإعداد وفك القفل (نفس بوابة عرض المحتوى).
+  // المعاملة ذرية: فشلها لا يُسقط الإقلاع ويعاد التمويل في الفتح التالي.
+  const materializedRef = useRef(false);
+  useEffect(() => {
+    if (materializedRef.current) return;
+    if (onboardingDone !== true) return;
+    if (!(lockRequired === false || unlocked)) return;
+    materializedRef.current = true;
+    void materializeDueRecurring(todayISO()).catch(() => undefined);
+  }, [onboardingDone, lockRequired, unlocked]);
 
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -293,7 +311,19 @@ export function App() {
       }
       break;
     case 'eventLog':
-      content = <EventLogScreen onBack={goHome} />;
+      content = (
+        <EventLogScreen
+          onBack={goHome}
+          onOpenRecurring={() => setScreen({ kind: 'recurring' })}
+        />
+      );
+      break;
+    case 'recurring':
+      content = (
+        <RecurringScreen
+          onBack={() => setScreen({ kind: 'eventLog' })}
+        />
+      );
       break;
   }
 

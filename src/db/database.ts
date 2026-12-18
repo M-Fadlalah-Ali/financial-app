@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { schemaV1, schemaV6, schemaV7 } from './schema';
+import { schemaV1, schemaV6, schemaV7, schemaV8 } from './schema';
 
 export class AppDatabase extends Dexie {
   constructor() {
@@ -18,6 +18,10 @@ export class AppDatabase extends Dexie {
     // Data version 7 — 2.15.0 §3.2: جدول planTemplates (ع2) إضافةً صرفة.
     // الجداول القائمة بمخططها نفسه، ولا صفوف تُهاجر — بياناتك قائمة.
     this.version(7).stores(schemaV7);
+
+    // Data version 8 — 2.17.0 §5.1: جدول recurringTransactions (ع1)
+    // إضافةً صرفة. الجداول القائمة بمخططها نفسه، ولا صفوف تُهاجر.
+    this.version(8).stores(schemaV8);
   }
 }
 

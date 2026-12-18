@@ -177,6 +177,18 @@ const seed = await page.evaluate(async () => {
   await bud.setBudget({ categoryId: transportCat, month: thisMonth, amount: '10', currencyId: sar.id });
   await bud.setBudget({ categoryId: healthCat, month: thisMonth, amount: '40', currencyId: sar.id });
 
+  // 2.17.0 (ع4) — قاعدة تكرار بالبذر: راتب شهري على تصنيف إيراد.
+  // التمويل الآلي عند إقلاع التطبيق يوّل استحقاقاتها بلغة اليوم فيسجل
+  // الحركة بنفسه عند أول تحميل بعد البذر — سلوك حقيقي لا استعراض.
+  const salaryCat = await cat.createCategory({ name: 'راتب', type: 'INCOME' });
+  const rec = await import('/src/services/recurringService.ts');
+  await rec.createRecurringTransaction({
+    name: 'راتب شهري', type: 'INCOME', amount: 800_000,
+    currencyId: sar.id, walletSourceId: mainWallet, categoryId: salaryCat,
+    frequency: 'monthly', position: 'first',
+    startDate: d(-35),
+  });
+
   return { mainWallet, cash, usdWallet, planId, crossNotes };
 });
 console.log('بذر:', JSON.stringify(seed));
@@ -281,6 +293,12 @@ for (let i = 0; i < 4; i++) {
 await home();
 await page.getByRole('button', { name: /عرض الكل/ }).click();
 await shot('event-log.png');
+
+// 5-ب) التكرارات (2.17.0 §4): من سجل الأحداث ← مدخل «التكرارات»،
+// والقاعدة المبذورة «راتب شهري» بملخصها و«التالي» وتمويلها الآلي.
+await page.locator('.recurring-entry').click();
+await page.waitForTimeout(300);
+await shot('recurring.png');
 
 // 6) الميزانية الشهرية (ع5.3): الرئيسية ← رأس بطاقة الميزانية
 await home();

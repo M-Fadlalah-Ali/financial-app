@@ -27,3 +27,10 @@ export const schemaV7 = {
   ...schemaV6,
   planTemplates: '++id, name',
 };
+
+// 2.17.0 §5.1 — إضافة صرفة: جدول القواعد المتكررة (ع1).
+// لا جداول قائمة تُعدّل مخططها ولا هجرة صفوف — الإصدار 8 إضافي صرف.
+export const schemaV8 = {
+  ...schemaV7,
+  recurringTransactions: '++id, isActive',
+};

@@ -1,0 +1,395 @@
+import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type {
+  Category,
+  RecurringTransaction,
+  ScheduleFrequency,
+  SchedulePosition,
+  Wallet,
+} from '../../db/types';
+import {
+  createRecurringTransaction,
+  deleteRecurringTransaction,
+  setRecurringActive,
+  updateRecurringTransaction,
+  type RecurringInput,
+} from '../../services/recurringService';
+import {
+  toStoredAmount,
+  toDisplayAmount,
+} from '../../domain/mathService';
+import {
+  formatAmountInput,
+  parseAmountInput,
+} from '../utils/amountInput';
+import { todayISO } from '../utils/date';
+import { AmountField } from './AmountField';
+import { FloatingInput } from './FloatingInput';
+import { InlineWarning } from './InlineWarning';
+import { Modal } from './Modal';
+import '../styles/recurring.css';
+
+interface Props {
+  open: boolean;
+  /** محدد عند التعديل — undefined عند الإنشاء. */
+  ruleId?: number;
+  onClose: () => void;
+}
+
+export const FREQUENCY_LABELS: Record<ScheduleFrequency, string> = {
+  daily: 'يومي',
+  weekly: 'أسبوعي',
+  semi_monthly: 'نصف شهري',
+  monthly: 'شهري',
+  quarterly: 'ربع سنوي',
+};
+
+export const POSITION_LABELS: Record<SchedulePosition, string> = {
+  first: 'أول المدة',
+  last: 'آخر المدة',
+};
+
+const DAY_NAMES_AR = [
+  'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+];
+
+const TYPE_LABELS = {
+  INCOME: 'إيراد',
+  EXPENSE: 'مصروف',
+} as const;
+
+/**
+ * نافذة إنشاء/تعديل قاعدة متكررة (2.17.0 — ع3): نفس حقول حوار الحركة
+ * + الإيقاع، والعملة مأخوذة من المحفظة تلقائياً فلا تعارض ممكن.
+ */
+export function RecurringDialog({
+  open,
+  ruleId,
+  onClose,
+}: Props) {
+  const wallets = useLiveQuery(
+    async () =>
+      (await db.table('wallets').toArray()).filter(
+        (w) => !w.isArchived,
+      ) as Wallet[],
+    [],
+  );
+  const categories = useLiveQuery(
+    () => db.table('categories').toArray() as Promise<Category[]>,
+    [],
+  );
+
+  const [name, setName] = useState('');
+  const [type, setType] =
+    useState<RecurringTransaction['type']>('INCOME');
+  const [walletId, setWalletId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [frequency, setFrequency] = useState<ScheduleFrequency>('monthly');
+  const [position, setPosition] = useState<SchedulePosition>('first');
+  const [startDate, setStartDate] = useState(todayISO());
+  const [weekStart, setWeekStart] = useState(6);
+  const [notes, setNotes] = useState('');
+  const [isActive, setIsActive] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setConfirmDelete(false);
+    setBusy(false);
+    if (ruleId === undefined) {
+      setName('');
+      setType('INCOME');
+      setWalletId('');
+      setAmount('');
+      setCategoryId('');
+      setFrequency('monthly');
+      setPosition('first');
+      setStartDate(todayISO());
+      setWeekStart(6);
+      setNotes('');
+      setIsActive(true);
+      return;
+    }
+    void (async () => {
+      const rule = (await db
+        .table('recurringTransactions')
+        .get(ruleId)) as RecurringTransaction | undefined;
+      if (!rule) {
+        setError('التكرار غير موجود.');
+        return;
+      }
+      setName(rule.name);
+      setType(rule.type);
+      setWalletId(String(rule.walletSourceId));
+      setAmount(
+        formatAmountInput(String(toDisplayAmount(rule.amount))),
+      );
+      setCategoryId(String(rule.categoryId));
+      setFrequency(rule.frequency);
+      setPosition(rule.position);
+      setStartDate(rule.startDate);
+      setWeekStart(rule.weekStart ?? 6);
+      setNotes(rule.notes ?? '');
+      setIsActive(rule.isActive);
+    })();
+  }, [open, ruleId]);
+
+  if (!open) return null;
+
+  const selectedWallet = (wallets ?? []).find(
+    (w) => String(w.id) === walletId,
+  );
+
+  const handleSave = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (walletId === '') {
+        throw new Error('اختر المحفظة.');
+      }
+      if (categoryId === '') {
+        throw new Error('اختر التصنيف.');
+      }
+      const input: RecurringInput = {
+        name,
+        type,
+        amount: toStoredAmount(parseAmountInput(amount)),
+        currencyId: selectedWallet!.currencyId,
+        walletSourceId: Number(walletId),
+        categoryId: Number(categoryId),
+        frequency,
+        position,
+        startDate,
+        weekStart: frequency === 'weekly' ? weekStart : undefined,
+        notes: notes.trim() === '' ? undefined : notes.trim(),
+      };
+      if (ruleId === undefined) {
+        await createRecurringTransaction(input);
+      } else {
+        await updateRecurringTransaction(ruleId, input);
+        const existing = (await db
+          .table('recurringTransactions')
+          .get(ruleId)) as RecurringTransaction | undefined;
+        if (existing !== undefined && existing.isActive !== isActive) {
+          await setRecurringActive(ruleId, isActive);
+        }
+      }
+      setBusy(false);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (ruleId === undefined) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteRecurringTransaction(ruleId);
+      setBusy(false);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'خطأ غير متوقع.');
+      setBusy(false);
+    }
+  };
+
+  const relevantCategories = (categories ?? []).filter(
+    (c) => c.type === type && !c.isArchived,
+  );
+
+  return (
+    <Modal open={open} onClose={onClose} title={ruleId === undefined ? 'إضافة تكرار' : 'تعديل التكرار'}>
+      <div className="modal-body">
+        {error !== null && <InlineWarning>{error}</InlineWarning>}
+
+        <div className="tx-form">
+          <FloatingInput
+            id="rec-name"
+            label="الاسم — مثال: راتب شهري"
+            value={name}
+            onChange={setName}
+          />
+          <div className="form-select">
+            <label className="form-select-label">النوع</label>
+            <select
+              value={type}
+              onChange={(e) => {
+                setType(e.target.value as RecurringTransaction['type']);
+                setCategoryId('');
+              }}
+            >
+              {Object.entries(TYPE_LABELS).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-select">
+            <label className="form-select-label">المحفظة</label>
+            <select
+              value={walletId}
+              onChange={(e) => setWalletId(e.target.value)}
+            >
+              <option value="">—</option>
+              {(wallets ?? []).map((w) => (
+                <option key={w.id} value={String(w.id)}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <AmountField
+            id="rec-amount"
+            label={`المبلغ${selectedWallet !== undefined ? '' : ' (اختر المحفظة أولاً)'}`}
+            value={amount}
+            onValueChange={setAmount}
+            disabled={busy}
+          />
+          <div className="form-select">
+            <label className="form-select-label">التصنيف</label>
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">—</option>
+              {relevantCategories.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-select">
+            <label className="form-select-label">الفاصل</label>
+            <select
+              value={frequency}
+              onChange={(e) =>
+                setFrequency(e.target.value as ScheduleFrequency)
+              }
+            >
+              {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
+                (k) => (
+                  <option key={k} value={k}>
+                    {FREQUENCY_LABELS[k]}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+          <div className="form-select">
+            <label className="form-select-label">الموضع</label>
+            <select
+              value={position}
+              onChange={(e) =>
+                setPosition(e.target.value as SchedulePosition)
+              }
+            >
+              {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
+                (k) => (
+                  <option key={k} value={k}>
+                    {POSITION_LABELS[k]}
+                  </option>
+                ),
+              )}
+            </select>
+          </div>
+          <div className="form-select">
+            <label className="form-select-label">تاريخ البدء</label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          {frequency === 'weekly' && (
+            <div className="form-select">
+              <label className="form-select-label">
+                أول يوم من الأسبوع
+              </label>
+              <select
+                value={weekStart}
+                onChange={(e) => setWeekStart(Number(e.target.value))}
+              >
+                {DAY_NAMES_AR.map((label, idx) => (
+                  <option key={idx} value={idx}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <FloatingInput
+            id="rec-notes"
+            label="ملاحظة تُنقل لكل حركة (اختياري)"
+            value={notes}
+            onChange={setNotes}
+          />
+          {ruleId !== undefined && (
+            <div className="form-select">
+              <label className="form-select-label">الحالة</label>
+              <select
+                value={isActive ? '1' : '0'}
+                onChange={(e) => setIsActive(e.target.value === '1')}
+              >
+                <option value="1">نشطة — تُموَّل في موعدها</option>
+                <option value="0">موقوفة — لا تمويل</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {ruleId !== undefined && confirmDelete && (
+          <InlineWarning>
+            سيُحذف التكرار — الحركات المُنشأة به سابقاً لا تتأثر.
+          </InlineWarning>
+        )}
+      </div>
+
+      <div className="modal-footer">
+        {ruleId !== undefined && !confirmDelete && (
+          <button
+            type="button"
+            className="modal-btn secondary"
+            onClick={() => setConfirmDelete(true)}
+            disabled={busy}
+          >
+            حذف التكرار
+          </button>
+        )}
+        {ruleId !== undefined && confirmDelete && (
+          <button
+            type="button"
+            className="modal-btn secondary"
+            onClick={handleDelete}
+            disabled={busy}
+          >
+            {busy ? '...' : 'تأكيد الحذف'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="modal-btn primary"
+          onClick={handleSave}
+          disabled={busy}
+        >
+          {busy ? '...' : 'حفظ'}
+        </button>
+      </div>
+    </Modal>
+  );
+}

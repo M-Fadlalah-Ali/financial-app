@@ -10,6 +10,7 @@ import type {
   Person,
   PlanPayment,
   PlanTemplate,
+  RecurringTransaction,
   Setting,
   Wallet,
 } from '../db/types';
@@ -55,6 +56,12 @@ export interface BackupData {
    * budgets نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
    */
   planTemplates: PlanTemplate[];
+  /**
+   * 2.17.0 §5.4 — جدول القواعد المتكررة (ع1). ملفات ≤ 2.16.0 لا تحمل
+   * المفتاح؛ validateBackup يطبّعه إلى [] ويقبل الملف (نمط budgets
+   * نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
+   */
+  recurringTransactions: RecurringTransaction[];
 }
 
 export interface BackupFile {
@@ -101,6 +108,7 @@ export async function exportBackup(
     planPayments,
     budgets,
     planTemplates,
+    recurringTransactions,
   ] = await runInReadTransaction(async () =>
     Promise.all([
       db.table('currencies').toArray(),
@@ -115,6 +123,7 @@ export async function exportBackup(
       db.table('planPayments').toArray(),
       db.table('budgets').toArray(),
       db.table('planTemplates').toArray(),
+      db.table('recurringTransactions').toArray(),
     ]),
   );
 
@@ -136,6 +145,7 @@ export async function exportBackup(
       planPayments,
       budgets,
       planTemplates,
+      recurringTransactions,
     },
   };
 
@@ -233,6 +243,19 @@ export function validateBackup(input: unknown): BackupFile {
     );
   }
 
+  // 2.17.0 §5.4 — recurringTransactions اختياري للملفات القديمة
+  // (≤ 2.16.0 بلا المفتاح): غيابه يُقبل ويُطبَّع إلى []، ووجوده
+  // بغير مصفوفة يُرفض.
+  if (
+    data.recurringTransactions !== undefined &&
+    data.recurringTransactions !== null &&
+    !Array.isArray(data.recurringTransactions)
+  ) {
+    throw new ValidationError(
+      'Backup data.recurringTransactions must be an array.',
+    );
+  }
+
   return {
     appVersion: obj.appVersion,
     schemaVersion: obj.schemaVersion,
@@ -255,6 +278,8 @@ export function validateBackup(input: unknown): BackupFile {
       planPayments: data.planPayments as PlanPayment[],
       budgets: (data.budgets ?? []) as Budget[],
       planTemplates: (data.planTemplates ?? []) as PlanTemplate[],
+      recurringTransactions: (data.recurringTransactions ??
+        []) as RecurringTransaction[],
     },
   };
 }
@@ -354,6 +379,9 @@ export function upgradeLegacyBackup(backup: BackupFile): BackupFile {
       // 2.15.0 §3.5 — ملفات ≤ 2.14.0 بلا المفتاح تُطبَّع إلى []؛
       // المصفوفة الموجودة تمر كما هي (نمط budgets نفسه).
       planTemplates: d.planTemplates ?? [],
+      // 2.17.0 §5.4 — ملفات ≤ 2.16.0 بلا المفتاح تُطبَّع إلى []؛
+      // المصفوفة الموجودة تمر كما هي (نمط budgets نفسه).
+      recurringTransactions: d.recurringTransactions ?? [],
     },
   };
 }
@@ -383,6 +411,7 @@ export async function importBackup(input: unknown): Promise<void> {
       // but clearing children first avoids any surprise.
       await db.table('budgets').clear();
       await db.table('planTemplates').clear();
+      await db.table('recurringTransactions').clear();
       await db.table('planPayments').clear();
     await db.table('debtPayments').clear();
     await db.table('financialEvents').clear();
@@ -435,6 +464,12 @@ export async function importBackup(input: unknown): Promise<void> {
     if (d.planTemplates.length > 0) {
       await db.table('planTemplates').bulkAdd(d.planTemplates);
     }
+    // 2.17.0 §5.4 — القواعد المتكررة بلا مراجع خارجية، آخر الإدخال.
+    if (d.recurringTransactions.length > 0) {
+      await db.table('recurringTransactions').bulkAdd(
+        d.recurringTransactions,
+      );
+    }
   });
 }
 
@@ -482,5 +517,6 @@ export function getBackupCounts(backup: BackupFile): Record<
     planPayments: d.planPayments.length,
     budgets: d.budgets.length,
     planTemplates: d.planTemplates.length,
+    recurringTransactions: d.recurringTransactions.length,
   };
 }

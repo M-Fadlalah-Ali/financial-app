@@ -10,6 +10,7 @@ import type {
 } from '../../db/types';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
+import '../styles/recurring.css';
 import { formatAmount } from '../utils/format';
 import { formatDateShort } from '../utils/date';
 import { useFirstDayOfWeek } from '../hooks/useFirstDayOfWeek';
@@ -23,6 +24,8 @@ import '../styles/filters.css';
 
 interface Props {
   onBack?: () => void;
+  /** 2.17.0 — مدخل شاشة التكرارات من رأس سجل الأحداث. */
+  onOpenRecurring?: () => void;
 }
 
 const TYPE_LABELS: Record<EventType, string> = {
@@ -39,7 +42,7 @@ const TYPE_LABELS: Record<EventType, string> = {
   INITIAL_BALANCE: 'رصيد بدئي',
 };
 
-export function EventLogScreen({ onBack }: Props) {
+export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [dateKind, setDateKind] = useState<QuickDateRange>('month');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -152,6 +155,35 @@ export function EventLogScreen({ onBack }: Props) {
       <ScreenHeader title="سجل الحركات" onBack={onBack} />
 
       <div className="main-body">
+        {/* 2.17.0 — مدخل التكرارات: القواعد المجدولة تُموَّل آلياً عند
+            الإقلاع، وإدارتها كلها من شاشة التكرارات. */}
+        {onOpenRecurring !== undefined && (
+          <div
+            className="recurring-entry"
+            role="button"
+            tabIndex={0}
+            onClick={onOpenRecurring}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') onOpenRecurring();
+            }}
+          >
+            <span className="recurring-entry-label">التكرارات</span>
+            <span className="recurring-entry-chevron" aria-hidden="true">
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </span>
+          </div>
+        )}
         <div className="filters-row">
           <div className="filter-cell">
             <span className="filter-label">التاريخ</span>

@@ -12,7 +12,7 @@ describe('database schema', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('contains the twelve tables defined by version 7 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1 + 2.15.0 §3.2', async () => {
+  it('contains the thirteen tables defined by version 8 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1 + 2.15.0 §3.2 + 2.17.0 §5.1', async () => {
     const expectedTables = [
       'currencies',
       'wallets',
@@ -26,28 +26,35 @@ describe('database schema', () => {
       'planPayments',
       'budgets',
       'planTemplates',
+      'recurringTransactions',
     ];
 
-    expect(db.verno).toBe(7);
+    expect(db.verno).toBe(8);
     expect(db.tables.map((table) => table.name)).toEqual(
       expect.arrayContaining(expectedTables),
     );
-    expect(db.tables).toHaveLength(12);
+    expect(db.tables).toHaveLength(13);
   });
 
-  it('keeps version 7 additive: planTemplates joins without touching existing tables — 2.15.0 §3.2', async () => {
-    // الإضافة الصرفة: الجدول الجديد بجدوله وحذف الجداول القائمة لا
-    // يمسّها — بيانات الإصدارات السابقة قائمة كما هي.
+  it('keeps version 8 additive: recurringTransactions joins without touching existing tables — 2.17.0 §5.1', async () => {
+    // الإضافة الصرفة: الجدول الجديد بجدوله والجداول القائمة بمخططها
+    // نفسه — بيانات الإصدارات السابقة قائمة كما هي.
     const names = db.tables.map((table) => table.name);
-    expect(names).toContain('planTemplates');
-    expect(db.verno).toBe(7);
+    expect(names).toContain('recurringTransactions');
+    expect(db.verno).toBe(8);
     const now = Date.now();
-    const id = await db.table('planTemplates').add({
-      name: 'قالب',
-      planType: 'installment',
+    const id = await db.table('recurringTransactions').add({
+      name: 'راتب شهري',
+      type: 'INCOME',
+      amount: 800000,
+      currencyId: 1,
+      walletSourceId: 1,
+      categoryId: 1,
       frequency: 'monthly',
       position: 'first',
-      count: 12,
+      startDate: '2026-12-01',
+      nextDate: '2026-12-01',
+      isActive: true,
       createdAt: now,
       updatedAt: now,
     });

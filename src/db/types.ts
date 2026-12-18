@@ -582,3 +582,62 @@ export interface PlanTemplate {
   // 2.15.0 §3.2
   updatedAt: number;
 }
+
+/*
+ * 2.17.0 §5.1 — القواعد المتكررة (ع1 — بند قائمة الانتظار 6.1):
+ * حركات تُنشأ تلقائياً بجدول زمني (مثلاً: راتب شهري). الإيراد والمصروف
+ * حصراً (التحويل المتكرر خارج النطاق — قرار مجمد)، والتوليد من مولّد
+ * التواريخ القائم نفسه بلا مصدر رقم ثانٍ، والتمويل عند الإقلاع حصراً.
+ */
+export interface RecurringTransaction {
+  // 2.17.0 §5.1
+  id: number;
+
+  // 2.17.0 §5.1 — غير فارغ، حتى 40 حرفاً
+  name: string;
+
+  // 2.17.0 §5.1 — إيراد أو مصروف حصراً
+  type: 'INCOME' | 'EXPENSE';
+
+  // 2.17.0 §5.1 — المخزَّن (scale = STORAGE_DECIMAL_PLACES)، موجب
+  amount: number;
+
+  // 2.17.0 §5.1 — عملة المحفظة المصدر
+  currencyId: number;
+
+  // 2.17.0 §5.1 — موجودة غير مؤرشفة
+  walletSourceId: number;
+
+  // 2.17.0 §5.1 — مطلوب ومطابق للنوع
+  categoryId: number;
+
+  // 2.17.0 §5.1
+  frequency: ScheduleFrequency;
+
+  // 2.17.0 §5.1
+  position: SchedulePosition;
+
+  // 2.17.0 §5.1 — YYYY-MM-DD
+  startDate: string;
+
+  // 2.17.0 §5.1 — للأسبوعي حصراً في [0, 6]
+  weekStart?: number;
+
+  // 2.17.0 §5.1 — الاستحقاق القادم، محسوبة من المولد القائم
+  nextDate: string;
+
+  // 2.17.0 §5.2 — آخر تاريخ مُوِّل، undefined قبل أول تمويل
+  lastCreatedDate?: string;
+
+  // 2.17.0 §5.2 — التعطيل يوقف التمويل حصراً
+  isActive: boolean;
+
+  // 2.17.0 §5.1 — تُنقل لكل حركة مُنشأة
+  notes?: string;
+
+  // 2.17.0 §5.1
+  createdAt: number;
+
+  // 2.17.0 §5.1
+  updatedAt: number;
+}
