@@ -1,4 +1,24 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../../db/database';
+import type { Currency } from '../../db/types';
+import {
+  buildAllReportsExport,
+} from '../../services/reportExportService';
+import {
+  buildReportsCsv,
+  buildReportsFilename,
+  type ReportsExportBundle,
+} from '../../domain/reportExport';
+import { getFirstDayOfWeek } from '../../services/settingsService';
+import {
+  computeDateRange,
+  quickRangeFullLabel,
+  QUICK_DATE_RANGE_ORDER,
+  type QuickDateRange,
+} from '../utils/dateRange';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { ReportsPrintView } from '../components/ReportsPrintView';
 import '../styles/reports.css';
 
 export type ReportKind =
@@ -19,43 +39,196 @@ const REPORTS: { kind: ReportKind; label: string }[] = [
   { kind: 'debts', label: 'الديون' },
 ];
 
-export function ReportsScreen({ onBack, onOpenReport }: Props) {
-  return (
-    <div className="main-screen">
-      <ScreenHeader title="التقارير" onBack={onBack} />
+/* ---------- شريط التصدير — مواصفة 2.16.0 (بند 5.7) ---------- */
 
-      <div className="main-body">
-        <div className="reports-list">
-          {REPORTS.map((r) => (
-            <div
-              key={r.kind}
-              className="reports-row"
-              role="button"
-              tabIndex={0}
-              onClick={() => onOpenReport?.(r.kind)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onOpenReport?.(r.kind);
-              }}
-            >
-              <span className="reports-row-label">{r.label}</span>
-              <span className="reports-row-chevron" aria-hidden="true">
-                <svg
-                  viewBox="0 0 24 24"
-                  width="16"
-                  height="16"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="15 18 9 12 15 6" />
-                </svg>
-              </span>
+export function ReportsScreen({ onBack, onOpenReport }: Props) {
+  const [range, setRange] = useState<QuickDateRange>('month');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [weekStart, setWeekStart] = useState(6);
+  const [busy, setBusy] = useState(false);
+  const [printBundle, setPrintBundle] =
+    useState<ReportsExportBundle | null>(null);
+
+  // ع2 (2.13.0): أسبوع التصدير يتبع أول أسبوع المختار في الإعدادات.
+  useEffect(() => {
+    let alive = true;
+    getFirstDayOfWeek().then((v) => {
+      if (alive && v !== undefined) setWeekStart(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const currencies = useLiveQuery(
+    () => db.table('currencies').toArray() as Promise<Currency[]>,
+    [],
+  );
+  const decimalsByCode = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of currencies ?? []) map.set(c.code, c.decimalPlaces);
+    return map;
+  }, [currencies]);
+
+  const currentRange = computeDateRange(
+    range,
+    customFrom,
+    customTo,
+    weekStart,
+  );
+
+  const buildBundle = () => {
+    const hasBounds =
+      currentRange.from !== undefined || currentRange.to !== undefined;
+    return buildAllReportsExport(
+      hasBounds
+        ? { from: currentRange.from, to: currentRange.to }
+        : undefined,
+    );
+  };
+
+  const handleExport = async () => {
+    setBusy(true);
+    try {
+      const bundle = await buildBundle();
+      const csv = buildReportsCsv(bundle, decimalsByCode);
+      const blob = new Blob([csv], {
+        type: 'text/csv;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = buildReportsFilename(
+        currentRange.from,
+        currentRange.to,
+      );
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePrint = async () => {
+    setBusy(true);
+    try {
+      const bundle = await buildBundle();
+      setPrintBundle(bundle);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // الطاولة تُصيَّر قبل استدعاء حوار الطباعة بآثر واحد، ويُعاد
+  // عنوان المستند بعد انتهائه.
+  useEffect(() => {
+    if (printBundle === null) return;
+    const previousTitle = document.title;
+    document.title = 'تقرير التقارير الأربعة';
+    const restore = () => {
+      document.title = previousTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+    window.print();
+    return () => {
+      window.removeEventListener('afterprint', restore);
+    };
+  }, [printBundle]);
+
+  return (
+    <>
+      <div className="main-screen">
+        <ScreenHeader title="التقارير" onBack={onBack} />
+
+        <div className="main-body">
+          {/* 2.16.0 (ع1) — زر واحد يخرج كل الأقسام معاً، بفترة واحدة
+              يختارها المستخدم، ولا لكل عملة على حدة. */}
+          <div className="reports-export-bar">
+            <div className="form-select">
+              <label className="form-select-label">فترة التصدير</label>
+              <select
+                value={range}
+                onChange={(e) => setRange(e.target.value as QuickDateRange)}
+              >
+                {QUICK_DATE_RANGE_ORDER.map((k) => (
+                  <option key={k} value={k}>
+                    {quickRangeFullLabel(k)}
+                  </option>
+                ))}
+              </select>
             </div>
-          ))}
+            {range === 'custom' && (
+              <div className="reports-export-custom">
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                />
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                />
+              </div>
+            )}
+            <div className="reports-export-actions">
+              <button
+                type="button"
+                className="modal-btn primary"
+                onClick={handleExport}
+                disabled={busy}
+              >
+                {busy ? 'جارٍ البناء…' : 'تصدير الكل (CSV)'}
+              </button>
+              <button
+                type="button"
+                className="modal-btn secondary"
+                onClick={handlePrint}
+                disabled={busy}
+              >
+                طباعة (PDF عبر النظام)
+              </button>
+            </div>
+          </div>
+
+          <div className="reports-list">
+            {REPORTS.map((r) => (
+              <div
+                key={r.kind}
+                className="reports-row"
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenReport?.(r.kind)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onOpenReport?.(r.kind);
+                }}
+              >
+                <span className="reports-row-label">{r.label}</span>
+                <span className="reports-row-chevron" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <polyline points="15 18 9 12 15 6" />
+                  </svg>
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+
+      <ReportsPrintView bundle={printBundle} decimalsByCode={decimalsByCode} />
+    </>
   );
 }

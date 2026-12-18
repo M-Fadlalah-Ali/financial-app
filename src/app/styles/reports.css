@@ -4,6 +4,109 @@
   margin-top: 8px;
 }
 
+/* شريط التصدير (2.16.0) */
+
+.reports-export-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.reports-export-custom {
+  display: flex;
+  gap: 8px;
+}
+
+.reports-export-custom input[type='date'] {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.reports-export-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.reports-export-actions .modal-btn {
+  flex: 1;
+}
+
+/* الطاولة المطبوعة (2.16.0) — مخفية على الشاشة، وحدها في الطباعة */
+
+.reports-print-view {
+  display: none;
+}
+
+@media print {
+  body > *:not(.reports-print-view) {
+    display: none !important;
+  }
+
+  .reports-print-view {
+    display: block !important;
+    color: #000;
+    background: #fff;
+    font-family: inherit;
+    padding: 12px;
+  }
+
+  .reports-print-view h2 {
+    font-size: 16px;
+    margin: 14px 0 6px;
+  }
+
+  .reports-print-view h3 {
+    font-size: 13px;
+    margin: 10px 0 4px;
+  }
+
+  .reports-print-view table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .reports-print-view th,
+  .reports-print-view td {
+    border: 1px solid #999;
+    padding: 4px 6px;
+    text-align: right;
+  }
+
+  .reports-print-view th {
+    background: #eee;
+  }
+
+  .reports-print-view .rpv-header {
+    border-bottom: 2px solid #000;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+  }
+
+  .reports-print-view .rpv-title {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .reports-print-view .rpv-meta {
+    font-size: 11px;
+    color: #444;
+  }
+
+  .reports-print-view .rpv-total td {
+    font-weight: 700;
+  }
+}
+
+
 .reports-row {
   display: flex;
   justify-content: space-between;
