@@ -7,7 +7,7 @@ import {
 } from '../../services/budgetService';
 import { BudgetDialog } from '../components/BudgetDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { formatAmountWithSymbol } from '../utils/format';
+import { formatAmountWithSymbol, formatPercent } from '../utils/format';
 import { toDisplayDigits, useT } from '../i18n';
 import '../styles/budget.css';
 
@@ -139,8 +139,9 @@ export function BudgetScreen({ onBack }: Props) {
               const remainingText = currency
                 ? formatAmountWithSymbol(Math.abs(row.remaining), currency)
                 : '—';
-              const percentText = toDisplayDigits(
-                (Math.round(percent * 10) / 10).toFixed(1),
+              // ع5 (مواصفة 2.13.0 §3.3): عبر الأنبوب الموحد لا تطبيع منفصل.
+              const percentText = formatPercent(
+                Math.round(percent * 10) / 10,
               );
 
               return (

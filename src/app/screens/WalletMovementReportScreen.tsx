@@ -19,6 +19,7 @@ import {
 } from '../utils/dateRange';
 import { formatAmount } from '../utils/format';
 import { formatDateDisplay } from '../utils/date';
+import { useFirstDayOfWeek } from '../hooks/useFirstDayOfWeek';
 import '../styles/filters.css';
 import '../styles/reports.css';
 import '../styles/transaction.css';
@@ -102,9 +103,11 @@ export function WalletMovementReportScreen({ onBack }: Props) {
     }
   }, [activeWallets, walletId]);
 
+  // ع2 (مواصفة 2.13.0 §3.2): بداية «هذا الأسبوع» من إعداد المستخدم.
+  const weekStartDow = useFirstDayOfWeek();
   const range = useMemo(
-    () => computeDateRange(dateRange, customFrom, customTo),
-    [dateRange, customFrom, customTo],
+    () => computeDateRange(dateRange, customFrom, customTo, weekStartDow),
+    [dateRange, customFrom, customTo, weekStartDow],
   );
 
   const rows: WalletMovementRow[] | undefined = useLiveQuery(

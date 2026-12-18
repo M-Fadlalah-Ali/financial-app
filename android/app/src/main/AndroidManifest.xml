@@ -38,5 +38,8 @@
 
     <!-- Permissions -->
 
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- بلا إنترنت (ع8 — مواصفة 2.13.0 §3.4): التطبيق لا يتصل بأي شيء،
+         فلا يطلب إذن الإنترنت في بناء الإصدار إطلاقاً. نُسخ التطوير فقط
+         تمنحه عبر android/app/src/debug/AndroidManifest.xml لإعادة
+         التحميل الحي على الشبكة المحلية. -->
 </manifest>

@@ -17,7 +17,8 @@ import {
   QUICK_DATE_RANGE_ORDER,
   type QuickDateRange,
 } from '../utils/dateRange';
-import { formatAmount } from '../utils/format';
+import { formatAmount, formatPercent } from '../utils/format';
+import { useFirstDayOfWeek } from '../hooks/useFirstDayOfWeek';
 import { formatDateDisplay, formatDateShort } from '../utils/date';
 import '../styles/filters.css';
 import '../styles/reports.css';
@@ -104,9 +105,11 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
     return m;
   }, [currencies]);
 
+  // ع2 (مواصفة 2.13.0 §3.2): بداية «هذا الأسبوع» من إعداد المستخدم.
+  const weekStartDow = useFirstDayOfWeek();
   const range = useMemo(
-    () => computeDateRange(dateRange, customFrom, customTo),
-    [dateRange, customFrom, customTo],
+    () => computeDateRange(dateRange, customFrom, customTo, weekStartDow),
+    [dateRange, customFrom, customTo, weekStartDow],
   );
 
   const summaryBlocks: SummaryBlock[] | undefined = useLiveQuery(
@@ -515,7 +518,7 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                                 {formatAmount(row.amount, dp)} {sym}
                               </span>
                               <span className="report-table-row-pct">
-                                %{row.percentage.toFixed(1)}
+                                %{formatPercent(row.percentage)}
                               </span>
                             </div>
                           ))}

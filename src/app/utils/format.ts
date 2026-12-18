@@ -27,6 +27,30 @@ export function formatAmountWithSymbol(
 }
 
 /**
+ * أنبوب الأرقام الموحد (ع5 — مواصفة 2.13.0 §3.3): فواصل لاتينية دائماً
+ * (فاصلة آلاف ونقطة عشرية) وأرقام العرض تتبع لغة الواجهة — سياسة
+ * formatAmount نفسها معممة على النسب وأسعار الصرف وكل رقم معروض.
+ */
+function groupAndLocalize(raw: string): string {
+  const trimmed = raw.replace(/\.0+$/, '');
+  const [intPart, decPart] = trimmed.split('.');
+  const withSeparators = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const out =
+    decPart !== undefined ? `${withSeparators}.${decPart}` : withSeparators;
+  return toDisplayDigits(out);
+}
+
+/** نسبة مئوية معروضة (بلا رمز ٪ — موضع الرمز لدى الشاشة كما هو). */
+export function formatPercent(value: number, decimals = 1): string {
+  return groupAndLocalize(value.toFixed(decimals));
+}
+
+/** سعر صرف معروض بعدد خاناته العشرية المخزنة. */
+export function formatRate(value: number, decimals: number): string {
+  return groupAndLocalize(value.toFixed(decimals));
+}
+
+/**
  * Bidi-isolated wallet option label.
  * Reference: 02 §4.2.5 (wallet balance in dropdowns).
  *

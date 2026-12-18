@@ -28,7 +28,7 @@ export interface CompleteOnboardingInput {
   currency: OnboardingCurrencyInput;
   walletName: string;
   initialBalanceStored?: number | null;
-  /** 0 = السبت … 6 = الجمعة (المواصفة 02 §4.0). */
+  /** اصطلاح getDay الموحد: 0 = الأحد … 6 = السبت (ع1 — مواصفة 2.13.0 §3.1). */
   firstDayOfWeek: number;
   themeMode?: 'light' | 'dark' | 'system';
 }
@@ -98,7 +98,7 @@ export async function completeOnboarding(
     input.firstDayOfWeek > 6
   ) {
     throw new ValidationError(
-      'اليوم الأول من الأسبوع إلزامي (0 = السبت حتى 6 = الجمعة).',
+      'اليوم الأول من الأسبوع إلزامي (اختر يوماً من السبعة).',
     );
   }
   if (!input.currency.code.trim() || !input.currency.name.trim()) {

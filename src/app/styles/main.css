@@ -320,3 +320,52 @@
   padding: 4px 6px;
   line-height: 1;
 }
+
+/* بطاقة الخطط على الرئيسية (ع6 — مواصفة 2.13.0 §3) — شرائط تقدم
+   مصغرة بنمط plan-progress في شاشة الخطط نفسه. */
+.home-plan-row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.home-plan-row:last-child {
+  border-bottom: none;
+}
+
+.home-plan-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+
+.home-plan-name {
+  font-size: 14px;
+}
+
+.home-plan-count {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.home-plan-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-button-bg);
+  overflow: hidden;
+}
+
+.home-plan-fill {
+  height: 100%;
+  background: var(--color-fg);
+  border-radius: 3px;
+  transition: width 0.2s ease;
+}
+
+.home-plan-more {
+  padding-top: 8px;
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}

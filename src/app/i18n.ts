@@ -250,7 +250,12 @@ export const STRINGS: Record<string, Entry> = {
     en: 'Display digits and layout direction follow it.',
   },
   'settings.language.ar': { ar: 'العربية', en: 'العربية' },
-  'settings.language.en': { ar: 'English', en: 'English' },
+  // ع7 (مواصفة 2.13.0 §4): تمييز الإنجليزية بصدق — تغطية جزئية
+  // (نصوص كثيرة خارج الكتالوج تظهر بالعربية في كلا الوضعين).
+  'settings.language.en': {
+    ar: 'English — تغطية جزئية',
+    en: 'English — partial coverage',
+  },
   'settings.backup.hint': {
     ar: 'صدِّر بياناتك كملف نسخة احتياطية، أو استورد نسخة موجودة. الاستيراد يستبدل كل البيانات الحالية. الملف يُحفَظ بلا تشفير، فاحتفظ به في مكان آمن.',
     en: 'Export your data as a backup file, or import an existing one. Import replaces all current data. The file is stored unencrypted, so keep it safe.',

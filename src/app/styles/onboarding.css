@@ -149,3 +149,27 @@
   font-size: 14px;
   color: var(--color-fg-muted);
 }
+
+/* ع4 — زر «المزيد من الخيارات» الظاهر فوراً (مواصفة 2.13.0 §2.2). */
+.onb-more {
+  background: none;
+  border: none;
+  color: var(--color-fg-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 8px 4px;
+  text-align: right;
+}
+
+.onb-more:hover {
+  opacity: 0.85;
+}
+
+/* ع7 — سطر الثقة في ذيل شاشة الدخول (مواصفة 2.13.0 §2.3). */
+.onb-privacy {
+  margin-top: 18px;
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  text-align: center;
+}

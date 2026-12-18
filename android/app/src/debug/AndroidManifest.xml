@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- نُسخ التطوير فقط (ع8 — مواصفة 2.13.0 §3.4): إذن الإنترنت لإعادة
+     التحميل الحي عبر خادم Vite على الشبكة المحلية. لا يدخل بناء
+     الإصدار الموقّع لأن الملف الرئيسي لا يطلبه أصلاً. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

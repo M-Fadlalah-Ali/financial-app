@@ -6,6 +6,8 @@ import type {
   Currency,
   EventType,
   FinancialEvent,
+  FinancialPlan,
+  PlanPayment,
   Wallet,
 } from '../../db/types';
 import { BottomBar, type BottomBarTab } from '../components/BottomBar';
@@ -168,6 +170,39 @@ export function MainScreen({
     () => getMonthSummary(currentMonthISO()),
     [],
   );
+
+  // بطاقة الخطط (ع6 — مواصفة 2.13.0 §3): كل خطة نشطة بشريط تقدمها.
+  // معادلة شاشة الخطط نفسها: المنفذة دفعة لها financialEventId —
+  // لا مصدر رقم ثانٍ.
+  const homePlans = useLiveQuery(async () => {
+    const [plans, payments] = await Promise.all([
+      db.table('financialPlans').toArray() as Promise<FinancialPlan[]>,
+      db.table('planPayments').toArray() as Promise<PlanPayment[]>,
+    ]);
+    const countByPlan = new Map<
+      number,
+      { executed: number; total: number }
+    >();
+    for (const p of payments) {
+      const entry =
+        countByPlan.get(p.planId) ?? { executed: 0, total: 0 };
+      entry.total += 1;
+      if (p.financialEventId !== undefined) entry.executed += 1;
+      countByPlan.set(p.planId, entry);
+    }
+    return plans
+      .filter((p) => !p.isArchived && p.status === 'active')
+      .sort((a, b) => a.id - b.id)
+      .map((plan) => {
+        const prog =
+          countByPlan.get(plan.id) ?? { executed: 0, total: 0 };
+        return {
+          plan,
+          executed: prog.executed,
+          total: prog.total,
+        };
+      });
+  }, []);
 
   const walletById = useMemo(() => {
     const m = new Map<number, Wallet>();
@@ -357,6 +392,53 @@ export function MainScreen({
           ) : (
             <div className="budget-card-hint">{t('budget.card.hint')}</div>
           )}
+        </div>
+
+        {/* بطاقة الخطط (ع6 — مواصفة 2.13.0 §3): بين الميزانية وحركات
+            اليوم، رأسها يفتح تبويب الخطط وجسمها شرائط التقدم. */}
+        <div className="main-card">
+          <button
+            type="button"
+            className="main-card-header"
+            onClick={() => onNavigate?.('plans')}
+          >
+            <span className="main-card-title">{t('bottombar.plans')}</span>
+            <span className="main-card-arrow">←</span>
+          </button>
+          {homePlans !== undefined && homePlans.length > 0 ? (
+            <>
+              {homePlans.slice(0, 4).map(({ plan, executed, total }) => (
+                <div key={plan.id} className="home-plan-row">
+                  <div className="home-plan-head">
+                    <span className="home-plan-name">{plan.name}</span>
+                    <span className="home-plan-count">
+                      {toDisplayDigits(`${executed} من ${total}`)}
+                    </span>
+                  </div>
+                  <div className="home-plan-bar">
+                    <div
+                      className="home-plan-fill"
+                      style={{
+                        width: `${
+                          total > 0 ? (executed / total) * 100 : 0
+                        }%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {homePlans.length > 4 && (
+                <div className="home-plan-more">
+                  و{toDisplayDigits(String(homePlans.length - 4))} أخرى —
+                  افتح تبويب الخطط.
+                </div>
+              )}
+            </>
+          ) : homePlans !== undefined ? (
+            <div className="budget-card-hint">
+              لا خطط نشطة — أنشئ خطة من تبويب الخطط.
+            </div>
+          ) : null}
         </div>
 
         <div className="main-card">

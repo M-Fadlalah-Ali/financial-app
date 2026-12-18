@@ -12,6 +12,7 @@ import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
 import { formatDateShort } from '../utils/date';
+import { useFirstDayOfWeek } from '../hooks/useFirstDayOfWeek';
 import {
   computeDateRange,
   quickRangeFullLabel,
@@ -59,12 +60,15 @@ export function EventLogScreen({ onBack }: Props) {
     return { events, wallets, currencies, categories };
   }, []);
 
+  // ع2 (مواصفة 2.13.0 §3.2): بداية «هذا الأسبوع» من إعداد المستخدم.
+  const weekStartDow = useFirstDayOfWeek();
   const filteredEvents = useMemo(() => {
     if (!data) return [];
     const { from, to } = computeDateRange(
       dateKind,
       customFrom,
       customTo,
+      weekStartDow,
     );
     const walletById = new Map<number, Wallet>();
     for (const w of data.wallets) walletById.set(w.id, w);
@@ -103,6 +107,7 @@ export function EventLogScreen({ onBack }: Props) {
     dateKind,
     customFrom,
     customTo,
+    weekStartDow,
     typeFilter,
     categoryId,
     walletId,

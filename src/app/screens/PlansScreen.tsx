@@ -9,6 +9,7 @@ import type {
 } from '../../db/types';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
+import { toDisplayDigits } from '../i18n';
 import '../styles/filters.css';
 import '../styles/plans.css';
 
@@ -204,7 +205,8 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
                       />
                     </div>
                     <span className="plan-progress-text">
-                      {prog.executed} من {prog.total}
+                      {/* ع5 (مواصفة 2.13.0 §3.3): عدّ الدفعات عبر الأنبوب الموحد. */}
+                      {toDisplayDigits(`${prog.executed} من ${prog.total}`)}
                     </span>
                   </div>
                 </div>

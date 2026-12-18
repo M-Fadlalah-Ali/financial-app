@@ -12,20 +12,12 @@ import {
   CompleteOnboardingInput,
 } from '../../services/onboardingService';
 import { parseAmountInput } from '../utils/amountInput';
+import { t } from '../i18n';
+import { WEEK_START_OPTIONS } from '../weekDays';
 
 interface Props {
   onDone: () => void;
 }
-
-const WEEK_START_OPTIONS = [
-  { value: 0, label: 'السبت' },
-  { value: 1, label: 'الأحد' },
-  { value: 2, label: 'الاثنين' },
-  { value: 3, label: 'الثلاثاء' },
-  { value: 4, label: 'الأربعاء' },
-  { value: 5, label: 'الخميس' },
-  { value: 6, label: 'الجمعة' },
-];
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'النظام' },
@@ -40,8 +32,12 @@ const GROUP_TITLES: Record<CatalogCurrency['group'], string> = {
 };
 
 /**
- * شاشة الدخول الأولى (02 §4.0) مع إضافتيَن من صاحب المشروع (ب5):
- * — اختيار الوضع النهاري/الليلي/النظام.
+ * شاشة الدخول الأولى (02 §4.0 مع إضافتيَن من صاحب المشروع ب5،
+ * وتعديلات ع1/ع4/ع7 من مواصفة 2.13.0):
+ * — خريطة أول الأسبوع من الوحدة المشتركة (اصطلاح getDay الموحد).
+ * — «المزيد من الخيارات»: زر ظاهر فوراً، الرصيد ووضع العرض خلفه —
+ *   الأساسيات أولاً (قرار المالك: الخيار أ بروح ج).
+ * — سطر الثقة في الذيل: «بياناتك على هذا الجهاز فقط».
  * — قائمة عملات مضبوطة مسبقاً مع بحث عبر اسم العملة أو الدولة أو الرمز.
  */
 export function OnboardingScreen({ onDone }: Props) {
@@ -51,6 +47,7 @@ export function OnboardingScreen({ onDone }: Props) {
   const [query, setQuery] = useState('');
   const [walletName, setWalletName] = useState('الصندوق');
   const [balance, setBalance] = useState('');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<'light' | 'dark' | 'system'>(
     'system',
   );
@@ -128,7 +125,7 @@ export function OnboardingScreen({ onDone }: Props) {
             </option>
             {WEEK_START_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.labelKey)}
               </option>
             ))}
           </select>
@@ -157,30 +154,44 @@ export function OnboardingScreen({ onDone }: Props) {
           onChange={setWalletName}
         />
 
-        <AmountField
-          id="onb-balance"
-          label="الرصيد الحالي (اختياري)"
-          value={balance}
-          onValueChange={setBalance}
-        />
+        {/* ع4 — الزر ظاهر فوراً بلا شرط، والاختيارات المتقدمة خلفه. */}
+        <button
+          type="button"
+          className="onb-more"
+          aria-expanded={advancedOpen}
+          onClick={() => setAdvancedOpen((v) => !v)}
+        >
+          {advancedOpen ? 'أخفِ الخيارات ▴' : 'المزيد من الخيارات ▾'}
+        </button>
 
-        <div className="onb-theme">
-          <div className="form-select-label">وضع العرض</div>
-          <div className="onb-theme-group">
-            {THEME_OPTIONS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                className={`onb-theme-opt${
-                  themeMode === o.value ? ' active' : ''
-                }`}
-                onClick={() => setThemeMode(o.value)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {advancedOpen && (
+          <>
+            <AmountField
+              id="onb-balance"
+              label="الرصيد الحالي (اختياري)"
+              value={balance}
+              onValueChange={setBalance}
+            />
+
+            <div className="onb-theme">
+              <div className="form-select-label">وضع العرض</div>
+              <div className="onb-theme-group">
+                {THEME_OPTIONS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    className={`onb-theme-opt${
+                      themeMode === o.value ? ' active' : ''
+                    }`}
+                    onClick={() => setThemeMode(o.value)}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
         <button
           type="button"
@@ -190,6 +201,11 @@ export function OnboardingScreen({ onDone }: Props) {
         >
           {busy ? 'جارٍ الإعداد…' : 'ابدأ'}
         </button>
+
+        {/* ع7 — سطر الثقة في الذيل. */}
+        <p className="onb-privacy">
+          بياناتك على هذا الجهاز فقط — بلا حساب، بلا إنترنت، بلا تتبّع.
+        </p>
       </div>
 
       <Modal

@@ -25,6 +25,7 @@ import {
   type DefaultEventType,
   type ThemeMode,
 } from '../../services/settingsService';
+import { WEEK_START_OPTIONS } from '../weekDays';
 import {
   archiveWallet,
   reorderWallets,
@@ -182,15 +183,8 @@ function StatusFilterRow({
 
 /* ---------- General ---------- */
 
-const DAY_OPTIONS: { value: number; labelKey: string }[] = [
-  { value: 6, labelKey: 'day.saturday' },
-  { value: 0, labelKey: 'day.sunday' },
-  { value: 1, labelKey: 'day.monday' },
-  { value: 2, labelKey: 'day.tuesday' },
-  { value: 3, labelKey: 'day.wednesday' },
-  { value: 4, labelKey: 'day.thursday' },
-  { value: 5, labelKey: 'day.friday' },
-];
+// ع3 (مواصفة 2.13.0 §3.1): قائمة الأيام من الوحدة المشتركة — المصدر
+// الوحيد للاصطلاح الموحد الذي تشترك فيه شاشة الدخول والإعدادات.
 
 const EVENT_TYPE_OPTIONS: {
   value: DefaultEventType;
@@ -643,7 +637,7 @@ function GeneralTab() {
           onChange={(e) => handleFirstDay(Number(e.target.value))}
         >
           <option value="">{t('common.choose')}</option>
-          {DAY_OPTIONS.map((o) => (
+          {WEEK_START_OPTIONS.map((o) => (
             <option key={o.value} value={String(o.value)}>
               {t(o.labelKey)}
             </option>

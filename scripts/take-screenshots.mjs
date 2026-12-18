@@ -46,6 +46,10 @@ const home = async () => {
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 
+// 0) شاشة الدخول قبل البذر (ع4/ع7 — مواصفة 2.13.0 §6): الأساسيات
+//    الثلاث وزر «المزيد من الخيارات» الظاهر فوراً وسطر الثقة.
+await shot('onboarding.png');
+
 const seed = await page.evaluate(async () => {
   const d = (k) => {
     const t = new Date();
@@ -152,6 +156,14 @@ const seed = await page.evaluate(async () => {
 console.log('بذر:', JSON.stringify(seed));
 if (seed.crossNotes?.length) console.warn(seed.crossNotes.join('\n'));
 
+// الرئيسية بعد البذر (ع6 — مواصفة 2.13.0 §6): البطاقات مع شرائط
+// الخطط الجديدة، ثم نافذة إضافة الحركة من زر + العائم.
+await home();
+await shot('main.png');
+await page.locator('.main-fab').click();
+await page.waitForTimeout(400);
+await shot('add-transaction.png');
+
 // ---------- التنقل والالتقاط ----------
 // 1) نظرة المحافظ: الرئيسية ← رأس بطاقة «المحافظ»
 await home();
@@ -165,6 +177,11 @@ await page.waitForTimeout(400);
 await page.getByText('أحمد').first().click();
 await shot('debt-details.png');
 
+// قائمة الديون (مكمّل خطوة 2): من الرئيسية ← تبويب الديون.
+await home();
+await page.locator('.bar-item').nth(1).click();
+await shot('debts.png');
+
 // 3) الخطط وتفاصيلها
 await home();
 await page.locator('.bar-item').nth(2).click();
@@ -173,6 +190,10 @@ await page.getByText('ادخار للصيف').first().click();
 await shot('plan-details.png');
 
 // 4) التقارير الأربعة: بطاقات ReportsScreen بترتيبها المعلن
+// شاشة التقارير نفسها (البطاقات الأربع) قبل فتح كل تقرير.
+await home();
+await page.locator('.bar-item').nth(3).click();
+await shot('reports.png');
 for (let i = 0; i < 4; i++) {
   await home();
   await page.locator('.bar-item').nth(3).click();
@@ -205,6 +226,12 @@ await page.locator('.search-opener').click();
 await page.locator('.search-input').fill('احمد');
 await page.waitForTimeout(600);
 await shot('search.png');
+
+// الإعدادات (ع7 — مواصفة 2.13.0 §6): تبويب عمومي بمنتقي اللغة
+// المميّز بتغطية الإنجليزية الجزئية — أول بند في الشريط السفلي.
+await home();
+await page.locator('.bar-item').nth(0).click();
+await shot('settings.png');
 
 // 8) شاشة القفل (أخيراً): تفعيل القفل برقم ثم إعادة تحميل، ثم التعطيل
 await page.evaluate(async () => {
