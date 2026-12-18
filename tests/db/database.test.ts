@@ -12,7 +12,7 @@ describe('database schema', () => {
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('contains the thirteen tables defined by version 8 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1 + 2.15.0 §3.2 + 2.17.0 §5.1', async () => {
+  it('contains the fourteen tables defined by version 9 — 03 §3.1–§3.9, §6.17 + 2.11.0 §1 + 2.15.0 §3.2 + 2.17.0 §5.1 + 2.20.0 §8.1', async () => {
     const expectedTables = [
       'currencies',
       'wallets',
@@ -27,21 +27,23 @@ describe('database schema', () => {
       'budgets',
       'planTemplates',
       'recurringTransactions',
+      'tags',
     ];
 
-    expect(db.verno).toBe(8);
+    expect(db.verno).toBe(9);
     expect(db.tables.map((table) => table.name)).toEqual(
       expect.arrayContaining(expectedTables),
     );
-    expect(db.tables).toHaveLength(13);
+    expect(db.tables).toHaveLength(14);
   });
 
-  it('keeps version 8 additive: recurringTransactions joins without touching existing tables — 2.17.0 §5.1', async () => {
+  it('keeps version 9 additive: tags joins without touching existing tables — 2.20.0 §8.1', async () => {
     // الإضافة الصرفة: الجدول الجديد بجدوله والجداول القائمة بمخططها
     // نفسه — بيانات الإصدارات السابقة قائمة كما هي.
     const names = db.tables.map((table) => table.name);
     expect(names).toContain('recurringTransactions');
-    expect(db.verno).toBe(8);
+    expect(names).toContain('tags');
+    expect(db.verno).toBe(9);
     const now = Date.now();
     const id = await db.table('recurringTransactions').add({
       name: 'راتب شهري',

@@ -343,7 +343,11 @@ export interface FinancialEvent {
   createdAt: number;
 
   // 03 §3.5
-  updatedAt: number;
+    // 2.20.0 §8.2 — الوسوم الحاملة للحركة (حتى 5 معرفات). اختياري:
+  // الصفوف والملفات القديمة بلا الحقل تعمل كما هي.
+  tagIds?: number[];
+
+updatedAt: number;
 }
 
 // 03 §3.6
@@ -641,3 +645,28 @@ export interface RecurringTransaction {
   // 2.17.0 §5.1
   updatedAt: number;
 }
+
+/*
+ * 2.20.0 §8.1 — الوسوم (البند 9): طبقة تخصيص حرية فوق التصنيفات،
+ * للحركات المالية حصراً. الاسم فريد بين النشطة على مستوى الخدمة،
+ * واللون من لوحة ثابتة ثمانية (نظافة عرض — لا hex حر).
+ */
+export interface Tag {
+  id: number;
+  name: string;
+  color: string;
+  isArchived: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export const TAG_COLORS = [
+  '#1e88e5',
+  '#f9a825',
+  '#43a047',
+  '#e53935',
+  '#8e24aa',
+  '#00897b',
+  '#6d4c41',
+  '#546e7a',
+] as const;

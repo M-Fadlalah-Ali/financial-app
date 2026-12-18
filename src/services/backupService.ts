@@ -1,5 +1,6 @@
 import { db } from '../db/database';
 import type {
+  Tag,
   Budget,
   Category,
   Currency,
@@ -57,6 +58,12 @@ export interface BackupData {
    */
   planTemplates: PlanTemplate[];
   /**
+   * 2.20.0 §8.4 — جدول الوسوم (البند 9). ملفات ≤ 2.19.0 لا تحمل
+   * المفتاح؛ validateBackup يطبّعه إلى [] ويقبل الملف (نمط budgets
+   * نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
+   */
+  tags: Tag[];
+  /**
    * 2.17.0 §5.4 — جدول القواعد المتكررة (ع1). ملفات ≤ 2.16.0 لا تحمل
    * المفتاح؛ validateBackup يطبّعه إلى [] ويقبل الملف (نمط budgets
    * نفسه)، والتصدير الجديد يضمّه دائماً حتى لو فارغاً.
@@ -109,7 +116,7 @@ export async function exportBackup(
     budgets,
     planTemplates,
     recurringTransactions,
-  ] = await runInReadTransaction(async () =>
+    tags,  ] = await runInReadTransaction(async () =>
     Promise.all([
       db.table('currencies').toArray(),
       db.table('wallets').toArray(),
@@ -124,6 +131,7 @@ export async function exportBackup(
       db.table('budgets').toArray(),
       db.table('planTemplates').toArray(),
       db.table('recurringTransactions').toArray(),
+      db.table('tags').toArray(),
     ]),
   );
 
@@ -146,6 +154,7 @@ export async function exportBackup(
       budgets,
       planTemplates,
       recurringTransactions,
+      tags,
     },
   };
 
@@ -256,6 +265,12 @@ export function validateBackup(input: unknown): BackupFile {
     );
   }
 
+  // 2.20.0 §8.4 — tags اختياري للملفات القديمة (≤ 2.19.0 بلا المفتاح):
+  // غيابه يُقبل ويُطبَّع إلى []، ووجوده بغير مصفوفة يُرفض.
+  if (data.tags !== undefined && data.tags !== null && !Array.isArray(data.tags)) {
+    throw new ValidationError('Backup data.tags must be an array.');
+  }
+
   return {
     appVersion: obj.appVersion,
     schemaVersion: obj.schemaVersion,
@@ -280,6 +295,7 @@ export function validateBackup(input: unknown): BackupFile {
       planTemplates: (data.planTemplates ?? []) as PlanTemplate[],
       recurringTransactions: (data.recurringTransactions ??
         []) as RecurringTransaction[],
+      tags: (data.tags ?? []) as Tag[],
     },
   };
 }
@@ -382,6 +398,7 @@ export function upgradeLegacyBackup(backup: BackupFile): BackupFile {
       // 2.17.0 §5.4 — ملفات ≤ 2.16.0 بلا المفتاح تُطبَّع إلى []؛
       // المصفوفة الموجودة تمر كما هي (نمط budgets نفسه).
       recurringTransactions: d.recurringTransactions ?? [],
+      tags: d.tags ?? [],
     },
   };
 }
@@ -412,6 +429,7 @@ export async function importBackup(input: unknown): Promise<void> {
       await db.table('budgets').clear();
       await db.table('planTemplates').clear();
       await db.table('recurringTransactions').clear();
+      await db.table('tags').clear();
       await db.table('planPayments').clear();
     await db.table('debtPayments').clear();
     await db.table('financialEvents').clear();
@@ -470,6 +488,10 @@ export async function importBackup(input: unknown): Promise<void> {
         d.recurringTransactions,
       );
     }
+    // 2.20.0 §8.4 — الوسوم بلا مراجع خارجية، آخر الإدخال.
+    if (d.tags.length > 0) {
+      await db.table('tags').bulkAdd(d.tags);
+    }
   });
 }
 
@@ -518,5 +540,6 @@ export function getBackupCounts(backup: BackupFile): Record<
     budgets: d.budgets.length,
     planTemplates: d.planTemplates.length,
     recurringTransactions: d.recurringTransactions.length,
+    tags: d.tags.length,
   };
 }

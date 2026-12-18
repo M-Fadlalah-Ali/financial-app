@@ -6,6 +6,10 @@ import type { Currency, Wallet } from '../../db/types';
 import { toStoredAmount } from '../../domain/mathService';
 import { parseExchangeRate } from '../../domain/transferMath';
 import { createStandardEvent } from '../../services/eventService';
+import { setEventTags } from '../../services/tagService';
+import { TagPicker } from './TagPicker';
+import { useTagsEnabled } from '../hooks/useTagsEnabled';
+import '../styles/tags.css';
 import { createTransfer } from '../../services/transferService';
 import { resolveInitialEventType } from '../../services/settingsService';
 import {
@@ -64,6 +68,9 @@ export function TransactionDialog({ open, onClose }: Props) {
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
+  // 2.20.0 §8.2 — وسوم الحركة الجديدة.
+  const [tagIds, setTagIds] = useState<number[]>([]);
+  const tagsEnabled = useTagsEnabled();
 
   const [destWalletId, setDestWalletId] = useState<number | null>(null);
   const [destAmount, setDestAmount] = useState('');
@@ -309,7 +316,10 @@ export function TransactionDialog({ open, onClose }: Props) {
           input.notes = notes.trim();
         }
 
-        await createTransfer(input);
+        const eventId = await createTransfer(input);
+        if (tagIds.length > 0) {
+          await setEventTags(eventId, tagIds);
+        }
       } else {
         const type =
           tab === 'RETURN'
@@ -320,7 +330,7 @@ export function TransactionDialog({ open, onClose }: Props) {
             ? 'INCOME'
             : 'EXPENSE';
 
-        await createStandardEvent({
+        const eventId = await createStandardEvent({
           type,
           walletId,
           amountStored: storedAmount,
@@ -328,11 +338,15 @@ export function TransactionDialog({ open, onClose }: Props) {
           categoryId: categoryId ?? undefined,
           notes: notes.trim() || undefined,
         });
+        if (tagIds.length > 0) {
+          await setEventTags(eventId, tagIds);
+        }
       }
 
       setSuccess(t('common.savedOkDot'));
       setAmount('');
       setNotes('');
+      setTagIds([]);
       setDestAmount('');
       setRate('');
       setFeeAmount('');
@@ -651,6 +665,13 @@ export function TransactionDialog({ open, onClose }: Props) {
             />
             <label htmlFor="tx-notes">{t('common.notesOptional')}</label>
           </div>
+
+          {tagsEnabled && (
+            <div className="tx-tags-section">
+              <span className="filter-label">{t('tags.section')}</span>
+              <TagPicker selected={tagIds} onChange={setTagIds} />
+            </div>
+          )}
         </div>
       </div>
 

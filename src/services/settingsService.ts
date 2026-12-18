@@ -17,6 +17,10 @@ export const SETTINGS_KEYS = {
   LANGUAGE: 'app_language',
   APP_LOCK_ENABLED: 'app_lock_enabled',
   APP_LOCK_HASH: 'app_lock_hash',
+
+  // 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك): إيقافه عرضي فقط
+  // ولا يمس بيانات الوسوم إطلاقاً.
+  TAGS_ENABLED: 'tags_enabled',
 } as const;
 
 export type SettingKey =
@@ -257,4 +261,21 @@ export async function getLanguage(): Promise<AppLanguage> {
 
 export async function setLanguage(lang: AppLanguage): Promise<void> {
   await writeRaw(SETTINGS_KEYS.LANGUAGE, lang);
+}
+
+/* ---- tags_enabled — 2.20.0 §8.3 ---- */
+
+/**
+ * الوسوم مفعّلة افتراضياً: غياب المفتاح يعني مفعّلاً (الملفات والجهاز
+ * القديمان قبل 2.20.0 لا يكتبان المفتاح أصلاً) — القيمة '0' وحدها
+ * تعني الإيقاف.
+ */
+export async function isTagsEnabled(): Promise<boolean> {
+  const raw = await readRaw(SETTINGS_KEYS.TAGS_ENABLED);
+  return raw !== '0';
+}
+
+/** يثبت حالة المفتاح — الإيقاف عرضي بلا مساس صفوف tags إطلاقاً. */
+export async function setTagsEnabled(enabled: boolean): Promise<void> {
+  await writeRaw(SETTINGS_KEYS.TAGS_ENABLED, enabled ? '1' : '0');
 }

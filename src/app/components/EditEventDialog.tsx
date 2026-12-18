@@ -1,4 +1,8 @@
 import {t, resolveServiceError} from '../i18n';
+import { setEventTags } from '../../services/tagService';
+import { TagPicker } from './TagPicker';
+import { useTagsEnabled } from '../hooks/useTagsEnabled';
+import '../styles/tags.css';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -147,6 +151,9 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
   const [walletId, setWalletId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [notes, setNotes] = useState('');
+  // 2.20.0 §8.2 — وسوم الحركة قيد التحرير.
+  const [tagIds, setTagIds] = useState<number[]>([]);
+  const tagsEnabled = useTagsEnabled();
 
   const [direction, setDirection] = useState<AdjustmentDirection>('INCREASE');
   const [adjustmentNote, setAdjustmentNote] = useState('');
@@ -171,6 +178,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     setWalletId(e.sourceWalletId);
     setCategoryId(e.categoryId ?? null);
     setNotes(e.notes ?? '');
+    setTagIds(e.tagIds ?? []);
     setDirection(e.adjustmentDirection ?? 'INCREASE');
     setAdjustmentNote(e.adjustmentNote ?? '');
     setDestWalletId(e.destinationWalletId ?? null);
@@ -324,6 +332,10 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         }
 
         await updateTransfer(event.id, input);
+      }
+
+      if (tagIds.length > 0) {
+        await setEventTags(event.id, tagIds);
       }
 
       onClose();
@@ -650,6 +662,13 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                   />
                   <label htmlFor="edit-notes">{t('common.notesOptional')}</label>
                 </div>
+
+                {tagsEnabled && (
+                  <div className="tx-tags-section">
+                    <span className="filter-label">{t('tags.section')}</span>
+                    <TagPicker selected={tagIds} onChange={setTagIds} />
+                  </div>
+                )}
               </>
             )}
           </div>

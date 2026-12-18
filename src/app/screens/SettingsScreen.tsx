@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
+import { setTagsEnabled } from '../../services/settingsService';
+import {
+  createTag,
+  deleteTag,
+  setTagArchived,
+  updateTag,
+} from '../../services/tagService';
+import { TAG_COLORS } from '../../db/types';
+import { useTagsEnabled } from '../hooks/useTagsEnabled';
+import '../styles/tags.css';
 import type {
   Category,
   CategoryType,
@@ -75,7 +85,7 @@ import { InlineWarning } from '../components/InlineWarning';
 import { Modal } from '../components/Modal';
 import { PersonDialog } from '../components/PersonDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
-import {useT, resolveServiceError} from '../i18n';
+import {useT, resolveServiceError, tParams} from '../i18n';
 import { SortableItem } from '../components/SortableItem';
 import { SortableList } from '../components/SortableList';
 import { WalletDialog } from '../components/WalletDialog';
@@ -215,6 +225,30 @@ function GeneralTab() {
   const [language, setLocalLanguage] = useState<AppLanguage>('ar');
   // قفل التطبيق (مغلق ع1): الحالة المحلية تُقرأ عند التركيب.
   const [appLockEnabled, setLocalAppLockEnabled] = useState(false);
+  // 2.20.0 §8.3 — مفتاح الوسوم وإدارتها.
+  const tagsEnabled = useTagsEnabled();
+  const tagsLive = useLiveQuery(async () => {
+    const [tags, events] = await Promise.all([
+      db.table('tags').toArray(),
+      db.table('financialEvents').toArray(),
+    ]);
+    const counts = new Map<number, number>();
+    for (const e of events) {
+      for (const id of e.tagIds ?? []) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+    return { tags, counts };
+  }, []);
+  const tagsAll = tagsLive?.tags ?? [];
+  const tagCounts = tagsLive?.counts ?? new Map<number, number>();
+  const activeTagsList = tagsAll.filter((tg) => !tg.isArchived);
+  const archivedTagsList = tagsAll.filter((tg) => tg.isArchived);
+  const [tagFormOpen, setTagFormOpen] = useState(false);
+  const [tagEditId, setTagEditId] = useState<number | null>(null);
+  const [tagName, setTagName] = useState('');
+  const [tagColor, setTagColor] = useState<string>(TAG_COLORS[0]);
+  const [tagError, setTagError] = useState<string | null>(null);
   const [appLockBusy, setAppLockBusy] = useState(false);
   // حوار تعيين الرقم السري (§3.1: إدخال + تأكيد)
   const [lockSetupOpen, setLockSetupOpen] = useState(false);
@@ -699,6 +733,230 @@ function GeneralTab() {
           <option value="1">{t('settings.appLock.on')}</option>
         </select>
       </div>
+
+      {/* 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك) */}
+      <div className="settings-field-toggle">
+        <div>
+          <div className="settings-field-label">
+            {t('tags.toggle.title')}
+          </div>
+          <div className="settings-field-hint">
+            {t('tags.toggle.hint')}
+          </div>
+        </div>
+        <input
+          type="checkbox"
+          checked={tagsEnabled}
+          onChange={(e) => void setTagsEnabled(e.target.checked)}
+        />
+      </div>
+
+      {/* 2.20.0 §8.1 — إدارة الوسوم */}
+      {tagsEnabled && (
+        <>
+          <div className="settings-section-title">
+            {t('tags.manageTitle')}
+          </div>
+
+          <div className="settings-field">
+            <div className="settings-field-hint">{t('tags.empty')}</div>
+          </div>
+
+          {tagFormOpen && (
+            <div className="tag-picker-new">
+              <input
+                type="text"
+                className="form-input"
+                value={tagName}
+                maxLength={40}
+                placeholder={t('tags.nameLabel')}
+                onChange={(e) => setTagName(e.target.value)}
+              />
+              <div className="tag-color-row">
+                {TAG_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={c}
+                    className={
+                      c === tagColor
+                        ? 'tag-color-dot tag-color-picked'
+                        : 'tag-color-dot'
+                    }
+                    style={{ background: c }}
+                    onClick={() => setTagColor(c)}
+                  />
+                ))}
+              </div>
+              {tagError !== null && (
+                <span className="tag-picker-error">{tagError}</span>
+              )}
+              <div className="tag-picker-new-actions">
+                <button
+                  type="button"
+                  className="modal-btn primary"
+                  onClick={async () => {
+                    setTagError(null);
+                    try {
+                      if (tagEditId === null) {
+                        await createTag({ name: tagName, color: tagColor });
+                      } else {
+                        await updateTag(tagEditId, {
+                          name: tagName,
+                          color: tagColor,
+                        });
+                      }
+                      setTagFormOpen(false);
+                      setTagEditId(null);
+                      setTagName('');
+                    } catch (err) {
+                      setTagError(
+                        err instanceof Error
+                          ? resolveServiceError(err.message)
+                          : t('common.unexpectedError'),
+                      );
+                    }
+                  }}
+                >
+                  {t('tags.create')}
+                </button>
+                <button
+                  type="button"
+                  className="modal-btn secondary"
+                  onClick={() => {
+                    setTagFormOpen(false);
+                    setTagEditId(null);
+                    setTagError(null);
+                  }}
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {activeTagsList.length > 0 &&
+            activeTagsList.map((tg) => (
+              <div key={tg.id} className="tag-manage-row">
+                <div className="tag-manage-main">
+                  <span className="tag-manage-name">
+                    <span
+                      className="tag-chip-dot"
+                      style={{ background: tg.color }}
+                      aria-hidden="true"
+                    />
+                    {tg.name}
+                  </span>
+                  <span className="tag-manage-sub">
+                    {tParams('tags.usageCount', {
+                      n: tagCounts.get(tg.id) ?? 0,
+                    })}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="notif-link"
+                  onClick={() => {
+                    setTagEditId(tg.id);
+                    setTagName(tg.name);
+                    setTagColor(tg.color);
+                    setTagFormOpen(true);
+                  }}
+                >
+                  {t('common.edit')}
+                </button>
+                <button
+                  type="button"
+                  className="notif-link"
+                  onClick={async () => {
+                    await setTagArchived(tg.id, true);
+                  }}
+                >
+                  {t('common.archive')}
+                </button>
+                <button
+                  type="button"
+                  className="notif-link"
+                  onClick={async () => {
+                    // الحذف ينزع الوسم من كل حركاته — تحذير مسبق
+                    // ببلاغ صادق (§2): نستخدم تأكيداً بسيطاً بنافذة التأكيد القائمة.
+                    if (
+                      window.confirm(t('tags.deleteConfirm'))
+                    ) {
+                      await deleteTag(tg.id);
+                    }
+                  }}
+                >
+                  {t('common.delete')}
+                </button>
+              </div>
+            ))}
+
+          {activeTagsList.length === 0 && !tagFormOpen && (
+            <button
+              type="button"
+              className="tag-picker-add"
+              onClick={() => {
+                setTagEditId(null);
+                setTagName('');
+                setTagColor(TAG_COLORS[0]);
+                setTagFormOpen(true);
+              }}
+            >
+              {t('tags.add')}
+            </button>
+          )}
+
+          {activeTagsList.length > 0 && !tagFormOpen && (
+            <button
+              type="button"
+              className="tag-picker-add"
+              onClick={() => {
+                setTagEditId(null);
+                setTagName('');
+                setTagColor(TAG_COLORS[0]);
+                setTagFormOpen(true);
+              }}
+            >
+              {t('tags.add')}
+            </button>
+          )}
+
+          {archivedTagsList.length > 0 && (
+            <>
+              <div className="settings-field-hint">
+                {t('common.archivedF')}
+              </div>
+              {archivedTagsList.map((tg) => (
+                <div key={tg.id} className="tag-manage-row">
+                  <div className="tag-manage-main">
+                    <span className="tag-manage-name">
+                      <span
+                        className="tag-chip-dot"
+                        style={{ background: tg.color }}
+                        aria-hidden="true"
+                      />
+                      {tg.name}
+                    </span>
+                    <span className="tag-manage-sub">
+                      {t('tags.archiveConfirm')}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className="notif-link"
+                    onClick={async () => {
+                      await setTagArchived(tg.id, false);
+                    }}
+                  >
+                    {t('common.restore')}
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </>
+      )}
 
       <div className="settings-section-title">
         {t('settings.section.backup')}

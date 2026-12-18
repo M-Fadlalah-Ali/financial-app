@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type {
+  Tag,
   Category,
   Currency,
   EventType,
@@ -21,6 +22,8 @@ import {
   QUICK_DATE_RANGE_ORDER,
   type QuickDateRange,
 } from '../utils/dateRange';
+import { useTagsEnabled } from '../hooks/useTagsEnabled';
+import '../styles/tags.css';
 import '../styles/filters.css';
 
 interface Props {
@@ -51,17 +54,22 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [walletId, setWalletId] = useState<number | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<EventType | 'all'>('all');
   const [categoryId, setCategoryId] = useState<number | 'all'>('all');
+  // 2.20.0 §8.2 — فلتر الوسم.
+  const [tagFilter, setTagFilter] = useState<number | 'none' | 'all'>('all');
   const [sortDesc, setSortDesc] = useState(true);
   const [editEventId, setEditEventId] = useState<number | null>(null);
 
+  const tagsEnabled = useTagsEnabled();
+
   const data = useLiveQuery(async () => {
-    const [events, wallets, currencies, categories] = await Promise.all([
+    const [events, wallets, currencies, categories, tags] = await Promise.all([
       db.table('financialEvents').toArray(),
       db.table('wallets').toArray(),
       db.table('currencies').toArray(),
       db.table('categories').toArray(),
+      db.table('tags').toArray(),
     ]);
-    return { events, wallets, currencies, categories };
+    return { events, wallets, currencies, categories, tags };
   }, []);
 
   // ع2 (مواصفة 2.13.0 §3.2): بداية «هذا الأسبوع» من إعداد المستخدم.
@@ -83,6 +91,15 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
 
       if (typeFilter !== 'all' && e.type !== typeFilter) return false;
       if (categoryId !== 'all' && e.categoryId !== categoryId) return false;
+
+      if (tagFilter !== 'all') {
+        const ids = e.tagIds ?? [];
+        if (tagFilter === 'none') {
+          if (ids.length > 0) return false;
+        } else if (!ids.includes(tagFilter)) {
+          return false;
+        }
+      }
 
       if (walletId !== 'all') {
         if (
@@ -113,6 +130,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
     customTo,
     weekStartDow,
     typeFilter,
+    tagFilter,
     categoryId,
     walletId,
     currencyId,
@@ -150,6 +168,8 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
 
   const categoryById = new Map<number, Category>();
   for (const c of data.categories) categoryById.set(c.id, c);
+  const tagById = new Map<number, Tag>();
+  for (const tg of data.tags) tagById.set(tg.id, tg);
 
   return (
     <div className="main-screen">
@@ -290,6 +310,37 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
               ))}
             </select>
           </div>
+
+          {tagsEnabled && (
+            <div className="filter-cell">
+              <span className="filter-label">{t('tags.filter')}</span>
+              <select
+                className={`filter-select${
+                  tagFilter !== 'all' ? ' selected' : ''
+                }`}
+                value={tagFilter === 'all' ? '' : String(tagFilter)}
+                onChange={(e) =>
+                  setTagFilter(
+                    e.target.value === ''
+                      ? 'all'
+                      : e.target.value === 'none'
+                        ? 'none'
+                        : Number(e.target.value),
+                  )
+                }
+              >
+                <option value="">{t('common.all')}</option>
+                <option value="none">{t('tags.filterNone')}</option>
+                {data.tags
+                  .filter((tg) => !tg.isArchived)
+                  .map((tg) => (
+                    <option key={tg.id} value={String(tg.id)}>
+                      {tg.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {dateKind === 'custom' && (
@@ -328,6 +379,8 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 walletById={walletById}
                 currencyById={currencyById}
                 categoryById={categoryById}
+                tagsById={tagById}
+                showTags={tagsEnabled}
                 onClick={() => setEditEventId(event.id)}
               />
             ))}
@@ -351,6 +404,8 @@ interface RowProps {
   walletById: Map<number, Wallet>;
   currencyById: Map<number, Currency>;
   categoryById: Map<number, Category>;
+  tagsById: Map<number, Tag>;
+  showTags: boolean;
   onClick: () => void;
 }
 
@@ -359,6 +414,8 @@ function EventRow({
   walletById,
   currencyById,
   categoryById,
+  tagsById,
+  showTags,
   onClick,
 }: RowProps) {
   const sourceWallet = walletById.get(event.sourceWalletId);
@@ -434,6 +491,23 @@ function EventRow({
           )}
           <span>{typeLabel}</span>
         </div>
+        {showTags && event.tagIds !== undefined && event.tagIds.length > 0 && (
+          <div className="event-row-tags">
+            {event.tagIds.map((id) => {
+              const tg = tagsById.get(id);
+              return tg === undefined ? null : (
+                <span key={id} className="tag-chip" style={{ borderColor: tg.color }}>
+                  <span
+                    className="tag-chip-dot"
+                    style={{ background: tg.color }}
+                    aria-hidden="true"
+                  />
+                  <span className="tag-chip-name">{tg.name}</span>
+                </span>
+              );
+            })}
+          </div>
+        )}
         <div className="event-row-subtitle">
           {walletDisplay}
           {subtitle && ` · ${subtitle}`}

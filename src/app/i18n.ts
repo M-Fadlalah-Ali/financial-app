@@ -1130,6 +1130,29 @@ export const STRINGS: Record<string, Entry> = {
   'plan.payRestConfirm': { ar: 'سيُسدَّد المتبقي كاملاً: {count} دفعات بإجمالي {sum} {sym} من محفظة الخطة، وتُعلَّم الخطة مكتملةً. هل تريد المتابعة؟', en: 'The remaining {count} payments, totaling {sum} {sym}, will be paid in full from the plan wallet, and the plan marked complete. Continue?' },
   'plan.paymentDeletedDot': { ar: 'ستُحذف هذه الدفعة وحركتها المالية. لا يمكن التراجع.', en: 'This payment and its transaction will be deleted. This cannot be undone.' },
   'debt.remainingColon': { ar: 'المتبقي: ', en: 'Remaining: ' },
+  /* الوسوم (2.20.0) */
+  'tags.title': { ar: 'الوسوم', en: 'Tags' },
+  'tags.add': { ar: 'إضافة وسم', en: 'Add tag' },
+  'tags.nameLabel': { ar: 'اسم الوسم', en: 'Tag name' },
+  'tags.color': { ar: 'اللون', en: 'Color' },
+  'tags.empty': { ar: 'لا وسوم بعد — أنشئ وسومك لتسمية قصص المال فوق التصنيفات.', en: 'No tags yet — create tags to name money stories beyond categories.' },
+  'tags.newInline': { ar: '+ وسم جديد', en: '+ New tag' },
+  'tags.create': { ar: 'إنشاء', en: 'Create' },
+  'tags.remove': { ar: 'إزالة الوسم', en: 'Remove tag' },
+  'tags.select': { ar: 'اختر وسمًا', en: 'Pick a tag' },
+  'tags.filter': { ar: 'الوسم', en: 'Tag' },
+  'tags.filterNone': { ar: 'بدون وسم', en: 'No tag' },
+  'tags.usageCount': { ar: '{n} حركة', en: '{n} transaction(s)' },
+  'tags.toggle.title': { ar: 'تفعيل الوسوم', en: 'Enable tags' },
+  'tags.toggle.hint': { ar: 'إيقافه يخفي الوسوم من كل الشاشات ويحفظ بياناتها كاملة — إعادة التفعيل تعيدها كما كانت.', en: 'Turning tags off hides them everywhere while keeping their data — re-enabling brings everything back.' },
+  'tags.archiveConfirm': { ar: 'سيُخفى الوسم من المنتقي ويبقى على حركاته السابقة.', en: 'The tag is hidden from pickers but stays on its past transactions.' },
+  'tags.deleteConfirm': { ar: 'سيُنزع الوسم من كل الحركات التي تحمله ولا يمكن التراجع.', en: 'The tag is removed from every transaction carrying it. This cannot be undone.' },
+  'tags.section': { ar: 'الوسوم', en: 'Tags' },
+  'tags.pickHint': { ar: 'اضغط وسمًا لإسناده أو إزالته — حتى 5 للحركة.', en: 'Tap a tag to assign or remove it — up to 5 per transaction.' },
+  'tags.edit': { ar: 'تعديل الوسم', en: 'Edit tag' },
+  'tags.delete': { ar: 'حذف الوسم', en: 'Delete tag' },
+  'tags.manageTitle': { ar: 'إدارة الوسوم', en: 'Manage tags' },
+
 };
 
 /**
@@ -1360,6 +1383,18 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'يجب تحديد الطبيعة المحاسبية.': { ar: 'يجب تحديد الطبيعة المحاسبية.', en: 'The accounting nature must be specified.' },
 
   'الطبيعة المحاسبية غير مدعومة.': { ar: 'الطبيعة المحاسبية غير مدعومة.', en: 'Unsupported accounting nature.' },  'غير مصنف': { ar: 'غير مصنف', en: 'Uncategorized' },
+
+  /* رسائل خدمة الوسوم (2.20.0) */
+  'اسم الوسم مطلوب.': { ar: 'اسم الوسم مطلوب.', en: 'Tag name is required.' },
+  'اسم الوسم مطلوب (حتى 40 حرفاً).': { ar: 'اسم الوسم مطلوب (حتى 40 حرفاً).', en: 'Tag name is required (up to 40 characters).' },
+  'لون الوسم يجب أن يكون من اللوحة المعتمدة.': { ar: 'لون الوسم يجب أن يكون من اللوحة المعتمدة.', en: 'The tag color must be from the approved palette.' },
+  'يوجد وسم نشط بهذا الاسم بالفعل.': { ar: 'يوجد وسم نشط بهذا الاسم بالفعل.', en: 'An active tag with this name already exists.' },
+  'الوسم غير موجود.': { ar: 'الوسم غير موجود.', en: 'Tag not found.' },
+  'لا يمكن تكرار الوسم في الحركة نفسها.': { ar: 'لا يمكن تكرار الوسم في الحركة نفسها.', en: 'A tag cannot repeat within the same transaction.' },
+  'الحد الأعلى 5 وسوم للحركة الواحدة.': { ar: 'الحد الأعلى 5 وسوم للحركة الواحدة.', en: 'The cap is 5 tags per transaction.' },
+  'الوسم مؤرشف — فعّله أو اختر غيره.': { ar: 'الوسم مؤرشف — فعّله أو اختر غيره.', en: 'The tag is archived — activate it or pick another.' },
+  'الحركة غير موجودة.': { ar: 'الحركة غير موجودة.', en: 'Transaction not found.' },
+  'Backup data.tags must be an array.': { ar: 'قائمة الوسوم في النسخة الاحتياطية يجب أن تكون مصفوفة.', en: 'Backup data.tags must be an array.' },
 };
 
 /** يحل رسالة الخدمة إلى لغة العرض الحالية — يُستدعى في مواقع عرض الأخطاء. */

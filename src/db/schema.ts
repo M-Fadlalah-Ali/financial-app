@@ -34,3 +34,9 @@ export const schemaV8 = {
   ...schemaV7,
   recurringTransactions: '++id, isActive',
 };
+
+// 2.20.0 §8.1 — الوسوم: جدول إضافي صرف بلا جداول قائمة تُعدّل مخططها.
+export const schemaV9 = {
+  ...schemaV8,
+  tags: '++id',
+};

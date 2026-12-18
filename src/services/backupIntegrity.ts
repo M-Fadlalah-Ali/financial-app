@@ -37,8 +37,13 @@ export function canonicalJson(value: unknown): string {
   const body = keys
     .filter((k) => {
       if (obj[k] === undefined) return false;
-      // باب التوافق الخلفي: budgets الفارغة = محتوى غائب عن البصمة.
-      if (k === 'budgets' && Array.isArray(obj[k]) && obj[k].length === 0) {
+      // باب التوافق الخلفي: القوائم الاختيارية الفارغة = محتوى غائب
+      // عن البصمة (budgets من 2.11.0، وtags من 2.20.0).
+      if (
+        (k === 'budgets' || k === 'tags') &&
+        Array.isArray(obj[k]) &&
+        obj[k].length === 0
+      ) {
         return false;
       }
       return true;

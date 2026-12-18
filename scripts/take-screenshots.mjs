@@ -159,6 +159,25 @@ const seed = await page.evaluate(async () => {
     frequency: 'semi_monthly', position: 'last', count: 15,
   });
 
+  // 2.20.0 (ع5) — وسوم البذر: وسمان بلونين وإسنادهما لحركتين
+  // ليتظهر الشرائح في سجل الحركات والفلتر في لقطة السجل.
+  const tagSvc = await import('/src/services/tagService.ts');
+  const tripTag = await tagSvc.createTag({
+    name: 'رحلة العقار', color: '#1e88e5',
+  });
+  const projTag = await tagSvc.createTag({
+    name: 'مشاريع', color: '#f9a825',
+  });
+  const { db: seedDb } = await import('/src/db/database.ts');
+  const allEvents = await seedDb.table('financialEvents').toArray();
+  const expenses = allEvents.filter((e) => e.type === 'EXPENSE');
+  if (expenses.length > 0) {
+    await tagSvc.setEventTags(expenses[0].id, [tripTag]);
+  }
+  if (expenses.length > 1) {
+    await tagSvc.setEventTags(expenses[1].id, [projTag]);
+  }
+
   // الميزانية الشهرية (ع5.3 — 2.11.0 §6): سقوف الشهر الحالي + مصروفات
   // مصنفة تعطي الحالات الثلاث (قرب السقف، تجاوز، بداية).
   const cat = await import('/src/services/categoryService.ts');
