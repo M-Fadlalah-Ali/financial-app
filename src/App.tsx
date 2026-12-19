@@ -30,6 +30,7 @@ import { DebtDialog } from './app/components/DebtDialog';
 import { PlanDialog } from './app/components/PlanDialog';
 import { ThemeApplier } from './app/components/ThemeApplier';
 import { LanguageApplier } from './app/components/LanguageApplier';
+import { UpdateBanner } from './app/components/UpdateBanner';
 import { useLanguage, useT } from './app/i18n';
 import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { LockScreen } from './app/screens/LockScreen';
@@ -362,6 +363,9 @@ export function App() {
     <>
       <ThemeApplier />
       <LanguageApplier />
+      {/* R3 (2.23.0): لافتة تحديث عند توفر نسخة جديدة — تُعرض فوق
+          كل المحتوى (وتحت النوافذ) بلا إشارة لا تُرسَم شيئاً. */}
+      <UpdateBanner />
       {/* بوابة القفل (مغلق ع1): قبل أي محتوى — لا شاشات ولا حوارات.
           الإعداد الأول لا يمرّ من هنا (لا بيانات تُقفل قبل وجودها). */}
       {lockRequired === true && !unlocked && (

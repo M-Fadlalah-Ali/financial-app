@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { listEventsTouchingWallet } from '../db/walletEventsQuery';
 import type { FinancialEvent, Wallet } from '../db/types';
 import {
   ArchivedEntityError,
@@ -58,12 +59,8 @@ async function loadWallet(id: number): Promise<Wallet> {
 async function loadEventsForWallet(
   walletId: number,
 ): Promise<FinancialEvent[]> {
-  const all = await db.table('financialEvents').toArray();
-  return all.filter(
-    (e) =>
-      e.sourceWalletId === walletId ||
-      e.destinationWalletId === walletId,
-  );
+  // R4 (2.23.0): استعلام مفهرس موحّد (انظر walletEventsQuery).
+  return listEventsTouchingWallet(walletId);
 }
 
 async function loadFeeForTransfer(

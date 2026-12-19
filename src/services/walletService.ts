@@ -1,4 +1,8 @@
 import { db } from '../db/database';
+import {
+  countEventsTouchingWallet,
+  listEventsTouchingWallet,
+} from '../db/walletEventsQuery';
 import type { Wallet } from '../db/types';
 import {
   ArchivedEntityError,
@@ -108,14 +112,8 @@ export async function updateWallet(
         );
       }
 
-      const eventCount = await db
-        .table('financialEvents')
-        .filter(
-          (e) =>
-            e.sourceWalletId === id ||
-            e.destinationWalletId === id,
-        )
-        .count();
+      // R4 (2.23.0): عدّ مفهرس بدل مسح الجدول كاملاً.
+      const eventCount = await countEventsTouchingWallet(id);
 
       if (eventCount > 0) {
         throw new ValidationError(
@@ -128,14 +126,8 @@ export async function updateWallet(
       patch.allowNegative === false &&
       wallet.allowNegative === true
     ) {
-      const events = await db
-        .table('financialEvents')
-        .filter(
-          (e) =>
-            e.sourceWalletId === id ||
-            e.destinationWalletId === id,
-        )
-        .toArray();
+      // R4 (2.23.0): استعلام مفهرس موحّد.
+      const events = await listEventsTouchingWallet(id);
 
       const running = computeRunningBalance(id, events);
       const hadNegative = running.some((r) => r.balance < 0);
@@ -206,14 +198,8 @@ export async function deleteWallet(id: number): Promise<void> {
   }
 
   await runInTransaction(async () => {
-    const eventCount = await db
-      .table('financialEvents')
-      .filter(
-        (e) =>
-          e.sourceWalletId === id ||
-          e.destinationWalletId === id,
-      )
-      .count();
+    // R4 (2.23.0): عدّ مفهرس بدل مسح الجدول كاملاً.
+    const eventCount = await countEventsTouchingWallet(id);
 
     if (eventCount > 0) {
       throw new ArchivedEntityError(

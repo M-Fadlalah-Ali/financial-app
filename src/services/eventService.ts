@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { listEventsTouchingWallet } from '../db/walletEventsQuery';
 import type {
   AdjustmentDirection,
   Category,
@@ -87,12 +88,9 @@ async function loadWallet(id: number): Promise<Wallet> {
 async function loadEventsForWallet(
   walletId: number,
 ): Promise<FinancialEvent[]> {
-  const all = await db.table('financialEvents').toArray();
-  return all.filter(
-    (e) =>
-      e.sourceWalletId === walletId ||
-      e.destinationWalletId === walletId,
-  );
+  // R4 (2.23.0): استعلام مفهرس بدل سحب الجدول كاملاً — عقد الترتيب
+  // مسؤولية sortEventsChronologically كما كان (انظر walletEventsQuery).
+  return listEventsTouchingWallet(walletId);
 }
 
 async function validateWalletAfter(

@@ -154,10 +154,18 @@ export function PaymentDialog({
         existing.ev.exchangeRateValue !== undefined &&
         existing.ev.exchangeRateScale !== undefined
       ) {
-        const displayVal =
-          Number(existing.ev.exchangeRateValue) /
-          Math.pow(10, existing.ev.exchangeRateScale);
-        setRateInput(formatAmountInput(String(displayVal)));
+        // R1 (2.23.0): toFixed يضمن صيغة عشرية ثابتة — String() قد يعطي
+        // صيغة علمية (6.9e-8) فيحوّلها formatAmountInput إلى «6.98» —
+        // فساد عرض بمئة مليون ضعف — ثم تُقلَّم الأصفار الزائدة.
+        setRateInput(
+          (
+            Number(existing.ev.exchangeRateValue) /
+            Math.pow(10, existing.ev.exchangeRateScale)
+          )
+            .toFixed(existing.ev.exchangeRateScale)
+            .replace(/(\.\d*?)0+$/, '$1')
+            .replace(/\.$/, ''),
+        );
       } else {
         setRateInput('');
       }

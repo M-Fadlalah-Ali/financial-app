@@ -60,3 +60,95 @@ select {
   border-radius: var(--radius-control);
   background: transparent;
 }
+/**
+ * حاجز الأخطاء العام (R2 — جولة إصلاح QC 2.23.0): بدل الشاشة البيضاء
+ * رسالة صادقة بأن البيانات سليمة وزر إعادة تحميل. يستخدم توكنات التصميم
+ * نفسها فيتبع الوضع الليلي تلقائياً.
+ */
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg);
+  padding: 24px;
+}
+
+.crash-card {
+  max-width: 420px;
+  width: 100%;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+  padding: 24px 20px;
+  text-align: center;
+}
+
+.crash-title {
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold);
+  margin-bottom: 12px;
+}
+
+.crash-body {
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0 0 18px;
+}
+
+.crash-reload {
+  min-height: 44px;
+  padding: 10px 28px;
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: var(--font-weight-medium);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  color: inherit;
+  cursor: pointer;
+}
+
+/**
+ * لافتة تحديث التطبيق (R3 — 2.23.0): تظهر أعلى الشاشة عند توفر نسخة
+ * جديدة. ثابتة أسفل الشريط العلوي، فوق كل المحتوى وتحت النوافذ، وارتفاع
+ * اللمس 44px على الأقل.
+ */
+.update-banner {
+  position: fixed;
+  top: calc(12px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
+  inset-inline: 12px;
+  max-width: 480px;
+  margin-inline: auto;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+.update-banner-text {
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+}
+
+.update-banner-btn {
+  min-height: 44px;
+  padding: 8px 20px;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: var(--font-weight-semibold);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}

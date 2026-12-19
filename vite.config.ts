@@ -35,7 +35,10 @@ export default defineConfig({
     react(),
     VitePWA({
       // التطبيق محلي بالكامل: نخزّن كل الأصول مسبقاً ليعمل بلا إنترنت.
-      registerType: 'autoUpdate',
+      // R3 (2.23.0): prompt بدل autoUpdate — التحديث الجديد لا يطبَّق
+      // إلا بضغطة المستخدم «حدّث الآن» (لافتة UpdateBanner)، فلا يعمل
+      // أحد على نسخة قديمة بصمت ولا يتغير التطبيق تحت قدميه.
+      registerType: 'prompt',
       // التسجيل يدوي في main.tsx، ومقيَّد بالويب فقط (انظر الملاحظة هناك).
       injectRegister: null,
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],

@@ -16,6 +16,7 @@ import type {
   Wallet,
 } from '../../db/types';
 import { toDisplayAmount, toStoredAmount } from '../../domain/mathService';
+import { parseExchangeRate } from '../../domain/transferMath';
 import {
   deleteEvent,
   updateAdjustment,
@@ -210,8 +211,14 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
       e.exchangeRateValue !== undefined &&
       e.exchangeRateScale !== undefined
     ) {
+      // R1 (2.23.0): toFixed يضمن صيغة عشرية ثابتة — String() قد يعطي
+      // صيغة علمية للأسعار الصغيرة (6.9e-9) فتظهر خربشة في الحقل،
+      // ثم تُقلَّم الأصفار الزائدة (144.9000000000 → 144.9).
       setRate(
-        String(e.exchangeRateValue / 10 ** e.exchangeRateScale),
+        (e.exchangeRateValue / 10 ** e.exchangeRateScale)
+          .toFixed(e.exchangeRateScale)
+          .replace(/(\.\d*?)0+$/, '$1')
+          .replace(/\.$/, ''),
       );
     } else {
       setRate('');
@@ -373,12 +380,15 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
             throw new Error(t('tx.enterRateDot'));
           }
           input.destinationAmountStored = toStoredAmount(cleanedDest);
-          const r = Number(rate.trim());
-          if (!Number.isFinite(r) || r <= 0) {
-            throw new Error(t('tx.invalidRateDot'));
-          }
-          input.rateValue = Math.round(r * 100);
-          input.rateScale = 2;
+          // R1 (جولة إصلاح QC 2.23.0): الترميز اليدوي القديم
+          // (Math.round(r * 100) بمقياس ثابت 2) كان يكسر الأسعار الصغيرة
+          // بصمت — 0.0069 تُخزَّن 0.01 (انحراف 44.9%) — بينما نافذة الإضافة
+          // تحوّل الدقيق نفسه منذ 2.10.0. نوحّد المسارين على parseExchangeRate.
+          const parsed = parseExchangeRate(
+            parseAmountInput(rate).trim(),
+          );
+          input.rateValue = parsed.value;
+          input.rateScale = parsed.scale;
         } else {
           input.destinationAmountStored = storedAmount;
         }
