@@ -185,6 +185,21 @@ const seed = await page.evaluate(async () => {
   const transportCat = await cat.createCategory({ name: 'مواصلات', type: 'EXPENSE' });
   const healthCat = await cat.createCategory({ name: 'صحة', type: 'EXPENSE' });
 
+  // 2.22.0 §8 — فاتورة تقسيم: 3 بنود بتصنيفاتها كمجموعة واحدة (150 ر.س).
+  const split = await import('/src/services/splitTransactionService.ts');
+  await split.createSplitTransaction({
+    type: 'EXPENSE',
+    walletId: cash,
+    date: d(0),
+    totalAmountStored: 15_000,
+    items: [
+      { amountStored: 7_000, categoryId: foodCat, notes: 'خضار وفواكه' },
+      { amountStored: 5_000, categoryId: healthCat, notes: 'مسكن' },
+      { amountStored: 3_000, categoryId: transportCat, notes: 'توصيل' },
+    ],
+    notes: 'فاتورة السوبرماركت',
+  });
+
   await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 85_000, date: d(0), notes: 'خروج مع أحمد', categoryId: foodCat });
   await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 135_000, date: d(3), notes: 'عروض الأسبوع', categoryId: foodCat });
   await ev.createStandardEvent({ type: 'EXPENSE', walletId: cash, amountStored: 70_000, date: d(0), notes: 'وقود إضافي', categoryId: transportCat });
@@ -329,8 +344,29 @@ await home();
 await page.getByRole('button', { name: /عرض الكل/ }).click();
 await shot('event-log.png');
 
+// 5-ج) وضع الفاتورة متعددة البنود (2.22.0 §6): فتح نافذة الحركة
+// وتفعيل الوضع وتعبئة 3 بنود تجمع 150.00 والشريط أخضر.
+await home();
+await page.getByRole('button', { name: /إضافة حركة/ }).first().click();
+await page.waitForTimeout(500);
+await page.locator('.tx-split-toggle input[type="checkbox"]').check();
+await page.waitForTimeout(300);
+await page.locator('#tx-split-total').fill('150');
+await page.locator('#tx-split-amount-0').fill('70');
+await page.locator('#tx-split-amount-1').fill('50');
+// بند ثالث
+await page.getByRole('button', { name: /إضافة بند/ }).click();
+await page.waitForTimeout(200);
+await page.locator('#tx-split-amount-2').fill('30');
+await page.waitForTimeout(400);
+await shot('split-invoice.png');
+await page.keyboard.press('Escape');
+
 // 5-ب) التكرارات (2.17.0 §4): من سجل الأحداث ← مدخل «التكرارات»،
 // والقاعدة المبذورة «راتب شهري» بملخصها و«التالي» وتمويلها الآلي.
+await home();
+await page.getByRole('button', { name: /عرض الكل/ }).click();
+await page.waitForTimeout(300);
 await page.locator('.recurring-entry').click();
 await page.waitForTimeout(300);
 await shot('recurring.png');

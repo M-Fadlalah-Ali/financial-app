@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -6,6 +6,10 @@ import type { Currency, Wallet } from '../../db/types';
 import { toStoredAmount } from '../../domain/mathService';
 import { parseExchangeRate } from '../../domain/transferMath';
 import { createStandardEvent } from '../../services/eventService';
+import {
+  createSplitTransaction,
+  SPLIT_MAX_ITEMS,
+} from '../../services/splitTransactionService';
 import { setEventTags } from '../../services/tagService';
 import { TagPicker } from './TagPicker';
 import { useTagsEnabled } from '../hooks/useTagsEnabled';
@@ -72,6 +76,19 @@ export function TransactionDialog({ open, onClose }: Props) {
   const [tagIds, setTagIds] = useState<number[]>([]);
   const tagsEnabled = useTagsEnabled();
 
+  // 2.22.0 §6 — وضع الفاتورة متعددة البنود (الإيراد/المصروف فقط).
+  const [splitMode, setSplitMode] = useState(false);
+  const [splitTotal, setSplitTotal] = useState('');
+  interface SplitRow {
+    amount: string;
+    categoryId: number | null;
+    notes: string;
+  }
+  const [splitRows, setSplitRows] = useState<SplitRow[]>([
+    { amount: '', categoryId: null, notes: '' },
+    { amount: '', categoryId: null, notes: '' },
+  ]);
+
   const [destWalletId, setDestWalletId] = useState<number | null>(null);
   const [destAmount, setDestAmount] = useState('');
   const [rate, setRate] = useState('');
@@ -101,6 +118,12 @@ export function TransactionDialog({ open, onClose }: Props) {
     setFeeCurrency('source');
     setFeeCategoryId(null);
     setReturnKind('EXPENSE');
+    setSplitMode(false);
+    setSplitTotal('');
+    setSplitRows([
+      { amount: '', categoryId: null, notes: '' },
+      { amount: '', categoryId: null, notes: '' },
+    ]);
     setError(null);
     setBusy(false);
     setSuccess(null);
@@ -256,6 +279,39 @@ export function TransactionDialog({ open, onClose }: Props) {
       if (walletId === null) {
         throw new Error(t('tx.chooseWalletDot'));
       }
+      // 2.22.0 §6 — وضع الفاتورة: حفظ مبكر قبل فحوص المسار المفرد
+      // (حقل المبلغ المفرد مخفي هنا وفحصه يرفض بلا داعٍ).
+      if (splitMode && (tab === 'EXPENSE' || tab === 'INCOME')) {
+        if (parseAmountInput(splitTotal).trim() === '') {
+          throw new Error(t('tx.enterAmountDot'));
+        }
+        await createSplitTransaction({
+          type: tab,
+          walletId,
+          date,
+          totalAmountStored: splitTotalStored,
+          items: splitRows.map((r) => ({
+            amountStored: toStoredAmount(
+              parseAmountInput(r.amount).trim() || '0',
+            ),
+            categoryId: r.categoryId ?? undefined,
+            notes: r.notes.trim() || undefined,
+          })),
+          notes: notes.trim() || undefined,
+          tagIds: tagIds.length > 0 ? tagIds : undefined,
+        });
+        setSuccess(t('common.savedOkDot'));
+        setAmount('');
+        setNotes('');
+        setTagIds([]);
+        if (closeAfter) {
+          setTimeout(() => onClose(), 400);
+        } else {
+          setTimeout(() => setSuccess(null), 1500);
+        }
+        return;
+      }
+
       const cleanedAmount = parseAmountInput(amount).trim();
       if (cleanedAmount === '') {
         throw new Error(t('tx.enterAmountDot'));
@@ -331,13 +387,13 @@ export function TransactionDialog({ open, onClose }: Props) {
             : 'EXPENSE';
 
         const eventId = await createStandardEvent({
-          type,
-          walletId,
-          amountStored: storedAmount,
-          date,
-          categoryId: categoryId ?? undefined,
-          notes: notes.trim() || undefined,
-        });
+            type,
+            walletId,
+            amountStored: storedAmount,
+            date,
+            categoryId: categoryId ?? undefined,
+            notes: notes.trim() || undefined,
+          });
         if (tagIds.length > 0) {
           await setEventTags(eventId, tagIds);
         }
@@ -361,6 +417,24 @@ export function TransactionDialog({ open, onClose }: Props) {
       setBusy(false);
     }
   };
+
+  // 2.22.0 §6 — مجموع البنود الحي مقابل إجمالي الفاتورة.
+  const splitTotalStored = splitMode
+    ? toStoredAmount(parseAmountInput(splitTotal).trim() || '0')
+    : 0;
+  const splitSumStored = splitRows.reduce(
+    (acc, r) => acc + toStoredAmount(parseAmountInput(r.amount).trim() || '0'),
+    0,
+  );
+  const splitBalanced =
+    splitMode &&
+    splitTotalStored > 0 &&
+    splitSumStored === splitTotalStored &&
+    splitRows.length >= 2 &&
+    splitRows.every((r) => {
+      const v = toStoredAmount(parseAmountInput(r.amount).trim() || '0');
+      return v > 0;
+    });
 
   const isToday = date === todayISO();
   const toggleLabel = isToday ? t('common.yesterday') : t('common.todayShort');
@@ -428,6 +502,147 @@ export function TransactionDialog({ open, onClose }: Props) {
 
           {success !== null && (
             <div className="tx-success">{success}</div>
+          )}
+
+          {(tab === 'EXPENSE' || tab === 'INCOME') && (
+            <div className="tx-split-toggle">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={splitMode}
+                  onChange={(e) => setSplitMode(e.target.checked)}
+                />
+                <span>{t('tx.split.toggle')}</span>
+              </label>
+              {splitMode && (
+                <span className="tx-split-hint">{t('tx.split.hint')}</span>
+              )}
+            </div>
+          )}
+
+          {splitMode && (tab === 'EXPENSE' || tab === 'INCOME') && (
+            <div className="tx-split-section">
+              <AmountField
+                id="tx-split-total"
+                label={t('tx.split.total')}
+                value={splitTotal}
+                onValueChange={setSplitTotal}
+              />
+              <div className="tx-split-rows">
+                {splitRows.map((row, idx) => (
+                  <div className="tx-split-row" key={idx}>
+                    <AmountField
+                      id={`tx-split-amount-${idx}`}
+                      label={t('tx.split.itemAmount')}
+                      value={row.amount}
+                      onValueChange={(v) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, amount: v } : r,
+                          ),
+                        )
+                      }
+                    />
+                    <select
+                      value={row.categoryId ?? ''}
+                      onChange={(e) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? {
+                                  ...r,
+                                  categoryId:
+                                    e.target.value === ''
+                                      ? null
+                                      : Number(e.target.value),
+                                }
+                              : r,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="">{t('common.none')}</option>
+                      {filteredCategories.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={row.notes}
+                      onChange={(e) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? { ...r, notes: e.target.value }
+                              : r,
+                          ),
+                        )
+                      }
+                      placeholder={t('tx.split.itemNotes')}
+                      className="tx-split-notes"
+                    />
+                    {splitRows.length > 2 && (
+                      <button
+                        type="button"
+                        className="tx-split-remove"
+                        onClick={() =>
+                          setSplitRows((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                      >
+                        {t('tx.split.remove')}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="tx-split-actions">
+                <button
+                  type="button"
+                  className="tx-split-add"
+                  disabled={splitRows.length >= SPLIT_MAX_ITEMS}
+                  onClick={() =>
+                    setSplitRows((prev) => [
+                      ...prev,
+                      { amount: '', categoryId: null, notes: '' },
+                    ])
+                  }
+                >
+                  {t('tx.split.add')}
+                </button>
+                <button
+                  type="button"
+                  className="tx-split-balance"
+                  onClick={() => {
+                    const rest = splitTotalStored - splitSumStored;
+                    if (rest <= 0) return;
+                    setSplitRows((prev) => {
+                      const next = [...prev];
+                      const last = next[next.length - 1];
+                      next[next.length - 1] = {
+                        ...last,
+                        amount: String(rest / 100),
+                      };
+                      return next;
+                    });
+                  }}
+                >
+                  {t('tx.split.balanceLast')}
+                </button>
+              </div>
+              <div
+                className={`tx-split-sum${
+                  splitBalanced ? ' ok' : splitSumStored !== splitTotalStored ? ' diff' : ''
+                }`}
+              >
+                {splitBalanced
+                  ? t('tx.split.matching')
+                  : tParams('tx.split.sumOf', { sum: splitSumStored / 100, total: splitTotalStored / 100 })}
+              </div>
+            </div>
           )}
 
           <div className="tx-date-row">
@@ -506,6 +721,7 @@ export function TransactionDialog({ open, onClose }: Props) {
             </div>
           )}
 
+          {!splitMode && (
           <div className="tx-amount-row">
             <AmountField
               id="tx-amount"
@@ -519,6 +735,7 @@ export function TransactionDialog({ open, onClose }: Props) {
               </span>
             )}
           </div>
+          )}
 
           {exceedsBalance && sourceCurrency && (
             <InlineWarning>{t('tx.exceedsAvailableDot')}</InlineWarning>
@@ -686,7 +903,7 @@ export function TransactionDialog({ open, onClose }: Props) {
           type="button"
           className="modal-btn primary"
           onClick={() => handleSave(false)}
-          disabled={busy || exceedsBalance}
+          disabled={busy || exceedsBalance || (splitMode && !splitBalanced)}
         >
           {busy ? '...' : t('common.saveContinue')}
         </button>
@@ -694,7 +911,7 @@ export function TransactionDialog({ open, onClose }: Props) {
           type="button"
           className="modal-btn"
           onClick={() => handleSave(true)}
-          disabled={busy || exceedsBalance}
+          disabled={busy || exceedsBalance || (splitMode && !splitBalanced)}
         >
           {t('common.saveExit')}
         </button>

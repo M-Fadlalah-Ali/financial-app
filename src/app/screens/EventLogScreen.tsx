@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { t, tParams } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -151,6 +151,17 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
     });
     return copy;
   }, [filteredEvents, sortDesc]);
+
+  // 2.22.0 §7 — عدد بنود كل مجموعة فاتورة (للشارة والتأكيد).
+  const splitCounts = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const ev of filteredEvents) {
+      if (ev.eventGroupId !== undefined) {
+        m.set(ev.eventGroupId, (m.get(ev.eventGroupId) ?? 0) + 1);
+      }
+    }
+    return m;
+  }, [filteredEvents]);
 
   if (!data) {
     return (
@@ -381,6 +392,19 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 categoryById={categoryById}
                 tagsById={tagById}
                 showTags={tagsEnabled}
+                isSplitFirst={
+                  event.eventGroupId !== undefined &&
+                  event.id === event.eventGroupId
+                }
+                isSplitChild={
+                  event.eventGroupId !== undefined &&
+                  event.id !== event.eventGroupId
+                }
+                splitCount={
+                  event.eventGroupId !== undefined
+                    ? splitCounts.get(event.eventGroupId) ?? 1
+                    : undefined
+                }
                 onClick={() => setEditEventId(event.id)}
               />
             ))}
@@ -406,6 +430,12 @@ interface RowProps {
   categoryById: Map<number, Category>;
   tagsById: Map<number, Tag>;
   showTags: boolean;
+  /** 2.22.0 §7 — أول صف في مجموعة فاتورة (يحمل الشارة). */
+  isSplitFirst?: boolean;
+  /** 2.22.0 §7 — بند تالٍ في المجموعة (إزاحة بصرية). */
+  isSplitChild?: boolean;
+  /** عدد بنود المجموعة (للشارة). */
+  splitCount?: number;
   onClick: () => void;
 }
 
@@ -416,6 +446,9 @@ function EventRow({
   categoryById,
   tagsById,
   showTags,
+  isSplitFirst = false,
+  isSplitChild = false,
+  splitCount,
   onClick,
 }: RowProps) {
   const sourceWallet = walletById.get(event.sourceWalletId);
@@ -475,7 +508,7 @@ function EventRow({
 
   return (
     <div
-      className="event-row"
+      className={`event-row${isSplitChild ? ' event-split-child' : ''}`}
       role="button"
       tabIndex={0}
       onClick={onClick}
@@ -490,6 +523,12 @@ function EventRow({
             <span className="event-row-date">{dateDisplay}</span>
           )}
           <span>{typeLabel}</span>
+          {isSplitFirst && splitCount !== undefined && (
+            <span className="event-split-badge">
+              {t('tx.split.badge')} ·{' '}
+              {tParams('tx.split.itemsCount', { n: splitCount })}
+            </span>
+          )}
         </div>
         {showTags && event.tagIds !== undefined && event.tagIds.length > 0 && (
           <div className="event-row-tags">

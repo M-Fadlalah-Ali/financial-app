@@ -1170,6 +1170,22 @@ export const STRINGS: Record<string, Entry> = {
   'reminders.perm.default': { ar: 'لم يُطلب بعد', en: 'Not requested yet' },
   'reminders.request': { ar: 'طلب الإذن', en: 'Request permission' },
 
+  /* تقسيم المعاملات (2.22.0) */
+  'tx.split.toggle': { ar: 'فاتورة متعددة البنود', en: 'Multi-item invoice' },
+  'tx.split.hint': { ar: 'فاتورة واحدة بعدة بنود، كل بند بتصنيفه — مجموع البنود يجب أن يساوي الإجمالي بالضبط.', en: 'One invoice with several items, each with its category — the items sum must equal the total exactly.' },
+  'tx.split.total': { ar: 'إجمالي الفاتورة', en: 'Invoice total' },
+  'tx.split.itemAmount': { ar: 'مبلغ البند', en: 'Item amount' },
+  'tx.split.itemNotes': { ar: 'ملاحظة البند', en: 'Item note' },
+  'tx.split.add': { ar: 'إضافة بند', en: 'Add item' },
+  'tx.split.remove': { ar: 'حذف', en: 'Remove' },
+  'tx.split.balanceLast': { ar: 'اجعل الأخير يكمل المجموع', en: 'Make last item complete the total' },
+  'tx.split.sumOf': { ar: 'مجموع البنود: {sum} من {total}', en: 'Items sum: {sum} of {total}' },
+  'tx.split.matching': { ar: 'المجموع متطابق — جاهز للحفظ', en: 'Sum matches — ready to save' },
+  'tx.split.badge': { ar: 'فاتورة', en: 'Invoice' },
+  'tx.split.itemsCount': { ar: '{n} بنود', en: '{n} items' },
+  'tx.split.deleteConfirm': { ar: 'سيُحذف كل بنود الفاتورة ({n})', en: 'All invoice items will be deleted ({n})' },
+  'tx.split.editTitle': { ar: 'تعديل فاتورة ({n} بنود)', en: 'Edit invoice ({n} items)' },
+
 };
 
 /**
@@ -1413,6 +1429,10 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'الحركة غير موجودة.': { ar: 'الحركة غير موجودة.', en: 'Transaction not found.' },
   'Backup data.tags must be an array.': { ar: 'قائمة الوسوم في النسخة الاحتياطية يجب أن تكون مصفوفة.', en: 'Backup data.tags must be an array.' },
   'نافذة التذكير يجب أن تكون 1 أو 3 أو 7 أيام.': { ar: 'نافذة التذكير يجب أن تكون 1 أو 3 أو 7 أيام.', en: 'The reminder window must be 1, 3 or 7 days.' },
+  'Split type must be INCOME or EXPENSE.': { ar: 'نوع الفاتورة يجب أن يكون إيراداً أو مصروفاً.', en: 'Invoice type must be income or expense.' },
+  'Split invoice needs between 2 and 10 items.': { ar: 'الفاتورة تحتاج بندين على الأقل وعشرة على الأكثر.', en: 'The invoice needs between 2 and 10 items.' },
+  'Split items sum must equal the invoice total exactly.': { ar: 'مجموع البنود لا يساوي إجمالي الفاتورة.', en: 'Items sum does not equal the invoice total.' },
+  'svc.split.itemsRange': { ar: 'الفاتورة تحتاج بندين على الأقل وعشرة على الأكثر.', en: 'The invoice needs between 2 and 10 items.' },
 };
 
 /** يحل رسالة الخدمة إلى لغة العرض الحالية — يُستدعى في مواقع عرض الأخطاء. */

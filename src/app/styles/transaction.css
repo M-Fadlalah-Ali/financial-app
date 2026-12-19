@@ -181,3 +181,102 @@
   padding: 8px 16px;
   border-top: 1px solid var(--color-border);
 }
+/* ---------- 2.22.0 §6 — وضع الفاتورة متعددة البنود ---------- */
+.tx-split-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 0;
+}
+.tx-split-toggle label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.tx-split-hint {
+  font-size: 12px;
+  opacity: 0.75;
+  padding-inline-start: 24px;
+}
+.tx-split-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  margin-block: 6px;
+}
+.tx-split-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tx-split-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tx-split-row select,
+.tx-split-notes {
+  padding: 10px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  min-width: 110px;
+  flex: 1;
+}
+.tx-split-remove {
+  border: none;
+  background: none;
+  color: var(--color-danger, #c0392b);
+  cursor: pointer;
+  font-size: 13px;
+}
+.tx-split-actions {
+  display: flex;
+  gap: 8px;
+}
+.tx-split-add,
+.tx-split-balance {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+}
+.tx-split-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tx-split-sum {
+  font-size: 13px;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(192, 57, 43, 0.12);
+}
+.tx-split-sum.ok {
+  background: rgba(39, 174, 96, 0.14);
+}
+
+/* ---------- 2.22.0 §7 — شارة الفاتورة في سجل الأحداث ---------- */
+.event-split-badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--color-primary-soft, rgba(41, 128, 185, 0.15));
+  color: var(--color-primary, #2980b9);
+  margin-inline-end: 6px;
+}
+.event-split-child {
+  padding-inline-start: 18px;
+  opacity: 0.92;
+}

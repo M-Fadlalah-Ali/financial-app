@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { setEventTags } from '../../services/tagService';
 import { TagPicker } from './TagPicker';
 import { useTagsEnabled } from '../hooks/useTagsEnabled';
@@ -22,6 +22,11 @@ import {
   updateStandardEvent,
 } from '../../services/eventService';
 import {
+  deleteSplitTransaction,
+  getSplitGroup,
+  updateSplitTransaction,
+} from '../../services/splitTransactionService';
+import {
   deleteTransfer,
   updateTransfer,
 } from '../../services/transferService';
@@ -40,7 +45,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Kind = 'standard' | 'adjustment' | 'transfer' | 'readonly';
+type Kind = 'standard' | 'adjustment' | 'transfer' | 'split' | 'readonly';
 
 const STANDARD_TYPES: EventType[] = [
   'INCOME',
@@ -130,6 +135,15 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     [open, eventId],
   );
 
+  // 2.22.0 §7 — صفوف مجموعة الفاتورة عند فتح صف منها (التعديل كامل المجموعة).
+  const splitGroupRows = useLiveQuery(
+    async (): Promise<FinancialEvent[] | undefined> => {
+      if (!open || !event || event.eventGroupId === undefined) return undefined;
+      return getSplitGroup(event.eventGroupId);
+    },
+    [open, event],
+  );
+
   // Fee (for transfers).
   const transferFee = useLiveQuery(
     async (): Promise<FinancialEvent | undefined> => {
@@ -147,6 +161,11 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
   // ---- Form state ----
   const [amount, setAmount] = useState('');
+  // 2.22.0 §7 — محرر الفاتورة: بنود المجموعة قابلة للتحرير.
+  const [splitRows, setSplitRows] = useState<
+    { amount: string; categoryId: number | null; notes: string }[]
+  >([]);
+  const [splitLoadedFor, setSplitLoadedFor] = useState<number | null>(null);
   const [date, setDate] = useState('');
   const [walletId, setWalletId] = useState<number | null>(null);
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -223,7 +242,28 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     return m;
   }, [currencies]);
 
-  const kind = event ? classify(event.type) : null;
+  const kind: Kind | null = event
+    ? event.eventGroupId !== undefined &&
+      (event.type === 'INCOME' || event.type === 'EXPENSE')
+      ? 'split'
+      : classify(event.type)
+    : null;
+  // 2.22.0 §7 — تعبئة بنود الفاتورة عند التحميل (مرة لكل مجموعة).
+  useEffect(() => {
+    if (!open || kind !== 'split') return;
+    if (splitGroupRows === undefined || splitGroupRows.length === 0) return;
+    if (splitLoadedFor === splitGroupRows[0].eventGroupId) return;
+    setSplitRows(
+      splitGroupRows.map((r) => ({
+        amount: formatAmountInput(String(toDisplayAmount(r.amount))),
+        categoryId: r.categoryId ?? null,
+        notes: r.notes ?? '',
+      })),
+    );
+    setSplitLoadedFor(splitGroupRows[0].eventGroupId ?? null);
+  }, [open, kind, splitGroupRows, splitLoadedFor]);
+
+
 
   const sourceWallet = walletId !== null ? walletById.get(walletId) : undefined;
   const destWallet =
@@ -256,7 +296,33 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         throw new Error(t('svc.recurring.amountPositive'));
       }
 
-      if (kind === 'standard') {
+      if (kind === 'split') {
+        if (walletId === null) {
+          throw new Error(t('tx.chooseWalletDot'));
+        }
+        if (splitRows.length < 2) {
+          throw new Error(t('svc.split.itemsRange'));
+        }
+        await updateSplitTransaction(event.eventGroupId as number, {
+          type: event.type as 'INCOME' | 'EXPENSE',
+          walletId,
+          date,
+          totalAmountStored: splitRows.reduce(
+            (acc, r) =>
+              acc +
+              toStoredAmount(parseAmountInput(r.amount).trim() || '0'),
+            0,
+          ),
+          items: splitRows.map((r) => ({
+            amountStored: toStoredAmount(
+              parseAmountInput(r.amount).trim() || '0',
+            ),
+            categoryId: r.categoryId ?? undefined,
+            notes: r.notes.trim() || undefined,
+          })),
+          notes: notes.trim() || undefined,
+        });
+      } else if (kind === 'standard') {
         if (walletId === null) {
           throw new Error(t('tx.chooseWalletDot'));
         }
@@ -353,6 +419,8 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     try {
       if (kind === 'transfer') {
         await deleteTransfer(event.id);
+      } else if (kind === 'split') {
+        await deleteSplitTransaction(event.eventGroupId as number);
       } else if (kind === 'standard' || kind === 'adjustment') {
         await deleteEvent(event.id);
       }
@@ -369,6 +437,10 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
   if (!open || !event || !kind) return null;
 
   const titleMap: Record<Kind, string> = {
+    split:
+      splitGroupRows !== undefined && splitGroupRows.length > 0
+        ? tParams('tx.split.editTitle', { n: splitGroupRows.length })
+        : t('events.editTx'),
     standard: t('events.editTx'),
     adjustment: t('plan.editSettlement'),
     transfer: t('events.editTransfer'),
@@ -476,19 +548,82 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                 )}
 
                 {/* Amount */}
-                <div className="tx-amount-row">
-                  <AmountField
-                    id="edit-amount"
-                    label={t('common.amount')}
-                    value={amount}
-                    onValueChange={setAmount}
-                  />
-                  {sourceCurrency && (
-                    <span className="tx-currency-suffix">
-                      {sourceCurrency.symbol ?? sourceCurrency.code}
-                    </span>
-                  )}
-                </div>
+                {kind === 'split' ? (
+                  <div className="tx-split-section">
+                    <div className="tx-split-rows">
+                      {splitRows.map((row, idx) => (
+                        <div className="tx-split-row" key={idx}>
+                          <AmountField
+                            id={`edit-split-amount-${idx}`}
+                            label={t('tx.split.itemAmount')}
+                            value={row.amount}
+                            onValueChange={(v) =>
+                              setSplitRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx ? { ...r, amount: v } : r,
+                                ),
+                              )
+                            }
+                          />
+                          <select
+                            value={row.categoryId ?? ''}
+                            onChange={(e) =>
+                              setSplitRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? {
+                                        ...r,
+                                        categoryId:
+                                          e.target.value === ''
+                                            ? null
+                                            : Number(e.target.value),
+                                      }
+                                    : r,
+                                ),
+                              )
+                            }
+                          >
+                            <option value="">{t('common.none')}</option>
+                            {filteredCategories.map((c) => (
+                              <option key={c.id} value={String(c.id)}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={row.notes}
+                            onChange={(e) =>
+                              setSplitRows((prev) =>
+                                prev.map((r, i) =>
+                                  i === idx
+                                    ? { ...r, notes: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                            placeholder={t('tx.split.itemNotes')}
+                            className="tx-split-notes"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="tx-amount-row">
+                    <AmountField
+                      id="edit-amount"
+                      label={t('common.amount')}
+                      value={amount}
+                      onValueChange={setAmount}
+                    />
+                    {sourceCurrency && (
+                      <span className="tx-currency-suffix">
+                        {sourceCurrency.symbol ?? sourceCurrency.code}
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Destination amount + rate (cross-currency transfer) */}
                 {kind === 'transfer' && !sameCurrency && (
@@ -708,7 +843,11 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
       <ConfirmDialog
         open={confirmDelete}
-        message={t('tx.deleteForeverDot2')}
+        message={
+          kind === 'split' && splitGroupRows !== undefined
+            ? tParams('tx.split.deleteConfirm', { n: splitGroupRows.length })
+            : t('tx.deleteForeverDot2')
+        }
         confirmLabel={t('common.delete')}
         danger
         onConfirm={handleDelete}
