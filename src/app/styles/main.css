@@ -25,37 +25,16 @@
   background: var(--color-bg);
 }
 
-/* ---------- Card header ---------- */
+/* ---------- رأس البطاقة: العنوان و«عرض الكل» في طرفي السطر (المحافظ
+   وحركات اليوم) — 2.26.0 ---------- */
 
-.main-card-header {
+.main-card-head {
   display: flex;
-  justify-content: flex-start;
-  gap: 6px;
+  justify-content: space-between;
   align-items: center;
-  width: 100%;
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-family: inherit;
   padding: 0 0 10px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--color-border);
-  cursor: pointer;
-  /* start لا right (2.25.0): يتبع اتجاه السطر فيرسم يميناً في العربية
-   * ويساراً في الإنجليزية */
-  text-align: start;
-  outline: none;
-  box-shadow: none;
-  appearance: none;
-  -webkit-appearance: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.main-card-header:focus,
-.main-card-header:focus-visible,
-.main-card-header:active {
-  outline: none;
-  box-shadow: none;
 }
 
 .main-card-title {
@@ -63,80 +42,10 @@
   font-weight: 600;
 }
 
-.main-card-arrow {
-  display: inline-block;
-  font-size: 14px;
-  color: var(--color-fg-muted);
-}
-
-/* سهم «افتح» يشير إلى طرف السطر البعيد: يساراً في العربية، ويميناً في
- * الإنجليزية بانعكاسه — 2.25.0 */
-html[dir='ltr'] .main-card-arrow {
-  transform: scaleX(-1);
-}
-
-/* ---------- Wallet rows ---------- */
-
-.main-wallet-row {
-  display: flex;
-  justify-content: space-between;
+.main-card-view-all {
+  display: inline-flex;
   align-items: center;
-  padding: 10px 0;
-}
-
-.main-wallet-row + .main-wallet-row {
-  border-top: 1px solid var(--color-border);
-}
-
-.main-wallet-name {
-  font-size: 13px;
-  color: var(--color-fg-muted);
-}
-
-.main-wallet-balance {
-  font-size: 15px;
-  /* المبلغ في طرف السطر المقابل للاسم: يساراً في العربية ويميناً في
-   * الإنجليزية (2.25.0). السطر الأول احتياط لمتصفح لا يعرف end. */
-  text-align: left;
-  text-align: end;
-}
-
-.main-totals {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 2px solid var(--color-border);
-}
-
-.main-totals-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 0;
-  font-weight: 600;
-}
-
-.main-totals-label {
-  font-size: 13px;
-  color: var(--color-fg-muted);
-}
-
-/* ---------- Today's events ---------- */
-
-.main-events-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 0 10px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.main-events-title {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.main-events-view-all {
+  gap: 4px;
   background: transparent;
   border: none;
   color: var(--color-fg-muted);
@@ -146,12 +55,102 @@ html[dir='ltr'] .main-card-arrow {
   padding: 4px 0;
   text-decoration: underline;
   outline: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.main-events-view-all:focus,
-.main-events-view-all:focus-visible {
+.main-card-view-all:focus,
+.main-card-view-all:focus-visible {
   outline: none;
 }
+
+.main-card-arrow {
+  display: inline-block;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+  text-decoration: none;
+}
+
+/* سهم «عرض الكل» يشير إلى طرف السطر البعيد: يساراً في العربية، ويميناً في
+ * الإنجليزية بانعكاسه — الحرف وحده لا يعرف الاتجاه */
+html[dir='ltr'] .main-card-arrow {
+  transform: scaleX(-1);
+}
+
+/* ---------- بطاقات المحافظ (الموجة 3 — 2.26.0): ثلاث بطاقات في السطر،
+   ثلاثة أسطر في كل بطاقة (الاسم، الرصيد، العملة). لا مجاميع هنا:
+   مجاميع كل عملة في نظرة المحافظ خلف «عرض الكل». الشبكة والأطراف
+   منطقية فتنعكس كلها تلقائياً في الإنجليزية ---------- */
+
+.main-wallet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.main-wallet-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 8px;
+  background: var(--color-button-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 6px);
+  /* يتبع اتجاه السطر: يميناً في العربية ويساراً في الإنجليزية */
+  text-align: start;
+}
+
+.main-wallet-line {
+  display: block;
+  min-width: 0;
+}
+
+.main-wallet-line-name {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main-wallet-line-amount {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  /* مبلغ أطول من عرض البطاقة يلتف داخلها ولا يخرج منها — واحتياط أخير
+   * فقط: الالتفاف الفعلي يحدث بين المجموعات (القاعدة تحتها) */
+  overflow-wrap: anywhere;
+}
+
+/* الرصيد مجموعات لا تنكسر داخلها: «٩٨,» ثم «٧٦٥.٤٣». الفاصلة بين
+ * رقمين لا تتيح التفافاً في قواعد كسر الأسطر، فبدون هذا الالتفاف عند
+ * حافة البطاقة يقطع الرقم من وسطه */
+.main-wallet-amount-group {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+/* شاشة ضيقة جداً (٣٢٠px): البطاقة بعرض ٨٢px — تُضيق الحشوات ويصغر خط
+ * الرصيد درجة حتى تتسع مجموعة بثلاث منازل عشرية في سطر */
+@media (max-width: 360px) {
+  .main-wallet-card {
+    padding: 10px 5px;
+  }
+
+  .main-wallet-line-amount {
+    font-size: 14px;
+  }
+}
+
+.main-wallet-line-currency {
+  font-size: 11px;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Today's events ---------- */
 
 .main-event-row {
   display: flex;
@@ -253,6 +252,33 @@ html[dir='ltr'] .main-card-arrow {
 .wo-wallets {
   margin-top: 2px;
   padding: 0 12px;
+}
+
+/* صف محفظة داخل قسم عملته في النظرة: الاسم في طرف السطر والمبلغ في
+   الطرف المقابل. هذه الفئات للنظرة وحدها منذ 2.26.0 — الرئيسية صارت
+   بطاقات (main-wallet-card) */
+.main-wallet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.main-wallet-row + .main-wallet-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.main-wallet-name {
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}
+
+.main-wallet-balance {
+  font-size: 15px;
+  /* المبلغ في طرف السطر المقابل للاسم: يساراً في العربية ويميناً في
+   * الإنجليزية (2.25.0). السطر الأول احتياط لمتصفح لا يعرف end. */
+  text-align: left;
+  text-align: end;
 }
 
 .empty-state {

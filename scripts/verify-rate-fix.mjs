@@ -113,8 +113,10 @@ check(
   stored1?.value === 1_449_000_000_000 && stored1?.scale === 10,
 );
 
-// 5) فتح السجل من الرئيسية (زر «عرض الكل ←») ثم صف التحويل للتعديل.
-await page.getByRole('button', { name: /عرض الكل/ }).first().click();
+// 5) فتح السجل من الرئيسية (زر «عرض الكل» في حركات اليوم — ومنذ 2.26.0
+// للرئيسية زر ثانٍ بالاسم نفسه في بطاقة المحافظ، فيُحصر النقر في بطاقته)
+// ثم صف التحويل للتعديل.
+await page.locator('.main-card', { hasText: 'حركات اليوم' }).getByRole('button', { name: /عرض الكل/ }).click();
 await page.waitForTimeout(1000);
 await page.locator('.event-row').first().click();
 await page.waitForTimeout(1000);

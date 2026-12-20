@@ -24,11 +24,15 @@ page.setDefaultTimeout(12_000);
 
 let pass = 0;
 let total = 0;
-const check = (k, v) => {
+/**
+ * ok شرط ناجح إذا كان true حصراً؛ detail نص يُطبع للتوثيق فقط. (2.26.0:
+ * كان الفحص يعدّ أي قيمة غير فارغة نجاحاً — فكانت فحوص «للعرض فقط» تمرّ
+ * مهما كانت النتيجة، وأحدها يمرّ حتى عند فشل شرطه لأن نص الفشل غير فارغ.)
+ */
+const check = (k, ok, detail = '') => {
   total++;
-  const ok = v !== false && v !== '' && v !== undefined && v !== null;
-  if (ok) pass++;
-  console.log(`${ok ? 'PASS' : 'FAIL'} | ${k}: ${String(v)}`);
+  if (ok === true) pass++;
+  console.log(`${ok === true ? 'PASS' : 'FAIL'} | ${k}${detail ? `: ${detail}` : ''}`);
 };
 const box = async (selector, nth = 0) =>
   page.locator(selector).nth(nth).boundingBox();
@@ -75,7 +79,7 @@ check('اسم التطبيق عنوان الشريط', (await text('.top-bar-tit
 const actions = page.locator('.top-bar-action');
 check('ثلاثة مداخل بالأيقونات', (await actions.count()) === 3);
 const labels = await actions.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-check('أسماء قارئ الشاشة بترتيب [الإعدادات، التنبيهات، البحث]', JSON.stringify(labels));
+check('أسماء قارئ الشاشة بترتيب [الإعدادات، التنبيهات، البحث]', labels.length === 3 && labels[0] === 'الإعدادات' && labels[1] === 'التنبيهات: ١' && labels[2] === 'البحث', JSON.stringify(labels));
 const written = await actions.evaluateAll((els) =>
   els.map((e) => (e.innerText || '').replace(/[٠-٩0-9]/g, '').trim()),
 );
@@ -97,16 +101,17 @@ const tabs = await page.locator('.bar-item').evaluateAll((els) =>
   els.map((e) => ({ tab: e.dataset.tab, label: (e.textContent || '').trim(), x: e.getBoundingClientRect().x })),
 );
 const byX = [...tabs].sort((a, b) => b.x - a.x).map((t) => t.tab);
-check('العربية: الترتيب من اليمين إلى اليسار', byX.join(' > '));
+check('العربية: الترتيب من اليمين إلى اليسار', byX.join(' > ') === 'plans > debts > budget > reports', byX.join(' > '));
 check('العربية: الخطط أقصى اليمين والتقارير أقصى اليسار', byX[0] === 'plans' && byX[1] === 'debts' && byX[2] === 'budget' && byX[3] === 'reports');
-check('أسماء التبويبات بالعربية', tabs.map((t) => t.label).join(' / '));
+check('أسماء التبويبات بالعربية', tabs.map((t) => t.label).join(' / ') === 'الخطط / الديون / الميزانية / التقارير', tabs.map((t) => t.label).join(' / '));
 const addBox = await box('.bar-add');
 const domeBox = await box('.bar-dome');
 const baseBox = await box('.bar-base');
 const flatTop = baseBox.y;
 check('زر الإضافة في منتصف الشاشة أفقياً', Math.abs(centerX(addBox) - VW / 2) < 1);
 check('القوس في منتصف الشاشة أفقياً', Math.abs(centerX(domeBox) - VW / 2) < 1);
-check('القوس يعلو حافة الشريط المسطح', `${Math.round(flatTop - domeBox.y)}px`);
+const domeRise = flatTop - domeBox.y;
+check('القوس يعلو حافة الشريط المسطح بنحو 29px (هندسة 2.25.0)', Math.abs(domeRise - 29) <= 1, `${domeRise.toFixed(1)}px`);
 check('الزر يجلس في القوس ويعلوه بجزء منه', addBox.y < domeBox.y && addBox.y + addBox.height > flatTop);
 check('الزر داخل عرض القوس', addBox.x > domeBox.x && addBox.x + addBox.width < domeBox.x + domeBox.width);
 check('مساحة لمس زر الإضافة 48px', addBox.width === 48 && addBox.height === 48);
@@ -199,15 +204,15 @@ await page.evaluate(async () => {
   await s.setLanguage('en');
 });
 await goHome();
-check('الاتجاه انقلب إلى ltr', await page.evaluate(() => document.documentElement.dir));
+check('الاتجاه انقلب إلى ltr', (await page.evaluate(() => document.documentElement.dir)) === 'ltr');
 check('اسم التطبيق بالإنجليزية', (await text('.top-bar-title')) === 'Financial App');
 const tabsEn = await page.locator('.bar-item').evaluateAll((els) =>
   els.map((e) => ({ tab: e.dataset.tab, label: (e.textContent || '').trim(), x: e.getBoundingClientRect().x })),
 );
 const byXEn = [...tabsEn].sort((a, b) => a.x - b.x).map((t) => t.tab);
-check('الإنجليزية: الترتيب من اليسار إلى اليمين', byXEn.join(' > '));
+check('الإنجليزية: الترتيب من اليسار إلى اليمين', byXEn.join(' > ') === 'plans > debts > budget > reports', byXEn.join(' > '));
 check('الإنجليزية: الخطط أقصى اليسار والتقارير أقصى اليمين', byXEn.join() === 'plans,debts,budget,reports');
-check('أسماء التبويبات بالإنجليزية', tabsEn.map((t) => t.label).join(' / '));
+check('أسماء التبويبات بالإنجليزية', tabsEn.map((t) => t.label).join(' / ') === 'Plans / Debts / Budget / Reports', tabsEn.map((t) => t.label).join(' / '));
 check('ترتيب الشجرة لم يتغير بتغير اللغة', (await page.locator('.bar-item').evaluateAll((els) => els.map((e) => e.dataset.tab).join())) === 'plans,debts,budget,reports');
 const titleEn = await box('.top-bar-title');
 const gearEn = await box('.top-bar-settings');
@@ -229,9 +234,10 @@ const colors = await page.evaluate(() => {
   const top = getComputedStyle(document.querySelector('.top-bar')).backgroundColor;
   return { fill, base, top, theme: document.documentElement.dataset.theme };
 });
-check('الوضع الليلي مفعّل', colors.theme);
+check('الوضع الليلي مفعّل', colors.theme === 'dark', colors.theme);
 check('القوس والقاعدة والشريط العلوي بلون الخلفية نفسه في الليلي', colors.fill === colors.base && colors.base === colors.top);
-check('لون الخلفية الليلي من التوكنات', colors.base);
+const baseRgb = colors.base.match(/\d+/g)?.map(Number) ?? [];
+check('لون الخلفية الليلي داكن ومن التوكنات', baseRgb.length === 3 && Math.max(...baseRgb) < 80, colors.base);
 if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en-dark.png` });
 await page.evaluate(async () => {
   const s = await import('/src/services/settingsService.ts');
@@ -243,7 +249,7 @@ await page.evaluate(async () => {
 await goHome();
 await page.setViewportSize({ width: 320, height: 568 });
 await page.waitForTimeout(400);
-check('عرض الصفحة يساوي الشاشة الضيقة', await page.evaluate(() => document.documentElement.scrollWidth));
+check('عرض الصفحة يساوي الشاشة الضيقة', (await page.evaluate(() => document.documentElement.scrollWidth)) === 320);
 check('نصوص التبويبات الأربعة غير مقصوصة على 320px', await page.locator('.bar-item').evaluateAll((els) =>
   els.every((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().width >= 44),
 ));
@@ -253,7 +259,7 @@ await page.setViewportSize({ width: 390, height: 844 });
 await page.waitForTimeout(300);
 
 // ---------- 8) لافتة التحديث تنزل تحت الشريط العلوي في الرئيسية ----------
-check('قاعدة إزاحة اللافتة تحت الشريط العلوي محمّلة', await page.evaluate(() => {
+const banner = await page.evaluate(() => {
   const probe = document.createElement('div');
   probe.className = 'update-banner update-banner-below-top-bar';
   const plain = document.createElement('div');
@@ -261,10 +267,17 @@ check('قاعدة إزاحة اللافتة تحت الشريط العلوي م�
   document.body.append(probe, plain);
   const below = parseFloat(getComputedStyle(probe).top);
   const normal = parseFloat(getComputedStyle(plain).top);
+  const topBar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-bar-height'));
   probe.remove();
   plain.remove();
-  return `${normal}px ← ${below}px`;
-}));
+  return { below, normal, topBar };
+});
+// القاعدة: اللافتة تنزل بمقدار ارتفاع الشريط العلوي (توكنه) دون غيره.
+check(
+  'لافتة التحديث تنزل تحت الشريط العلوي بمقدار ارتفاعه',
+  banner.topBar > 0 && Math.abs(banner.below - banner.normal - banner.topBar) < 0.5,
+  `${banner.normal}px ← ${banner.below}px (ارتفاع الشريط العلوي ${banner.topBar}px)`,
+);
 
 // ---------- 9) جولة الاتجاهين: كل شاشة يمكن الوصول إليها من الشريطين ----------
 // إصلاح الاتجاه (إزالة تثبيت rtl من body) ينعكس على كل الشاشة، فتُفحص
@@ -303,22 +316,25 @@ const sweepScreens = async (label) => {
     if (!ok) broken.push(`${selector} → ${JSON.stringify(r)}`);
     await backHome();
   }
-  check(`${label}: سبع شاشات بلا تجاوز وبعنوان ملتصق بزر رجوع يشير للخلف`, broken.length === 0 ? 'سليمة' : broken.join(' | '));
+  check(`${label}: سبع شاشات بلا تجاوز وبعنوان ملتصق بزر رجوع يشير للخلف`, broken.length === 0, broken.join(' | '));
 
   await goHome();
+  // 2.26.0 (الموجة 3): بطاقة المحفظة ثلاثة أسطر تبدأ كلها من طرف السطر،
+  // وزر «عرض الكل» في رأس البطاقة بسهم يشير إلى الأمام.
   const main = await page.evaluate(() => {
-    const name = document.querySelector('.main-wallet-name').getBoundingClientRect();
-    const balance = document.querySelector('.main-wallet-balance').getBoundingClientRect();
+    const x = (sel) => document.querySelector(sel).getBoundingClientRect().x;
+    const nameX = x('.main-wallet-line-name');
+    const amountX = x('.main-wallet-line-amount');
+    const currencyX = x('.main-wallet-line-currency');
     const arrow = getComputedStyle(document.querySelector('.main-card-arrow')).transform;
     return {
-      nameX: name.x, balanceX: balance.x, balanceW: balance.width, nameW: name.width,
-      arrow,
+      nameX, amountX, currencyX, arrow,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
   });
-  const apart = dir === 'rtl' ? main.balanceX + main.balanceW <= main.nameX + 1 : main.nameX + main.nameW <= main.balanceX + 1;
-  check(`${label}: المبلغ في الطرف المقابل للاسم على الرئيسية`, apart && main.overflow <= 0);
-  check(`${label}: سهم «افتح» على الرئيسية يشير إلى الأمام`, (main.arrow === 'matrix(-1, 0, 0, 1, 0, 0)') === (dir === 'ltr'));
+  const aligned = [main.amountX, main.currencyX].every((v) => Math.abs(v - main.nameX) < 1);
+  check(`${label}: أسطر بطاقة المحفظة الثلاثة من طرف السطر نفسه على الرئيسية`, aligned && main.overflow <= 0);
+  check(`${label}: سهم «عرض الكل» على الرئيسية يشير إلى الأمام`, (main.arrow === 'matrix(-1, 0, 0, 1, 0, 0)') === (dir === 'ltr'));
 
   await page.locator('.bar-add').click();
   await page.waitForTimeout(600);

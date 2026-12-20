@@ -255,9 +255,10 @@ await shot('add-transaction.png');
 // ---------- التنقل والالتقاط ----------
 // التبويبات بمحدداتها الثابتة (data-tab) لا بأرقامها الترتيبية: ترتيب
 // الشريط تغيّر في 2.25.0 [الخطط، الديون، +، الميزانية، التقارير].
-// 1) نظرة المحافظ: الرئيسية ← رأس بطاقة «المحافظ»
+// 1) نظرة المحافظ: الرئيسية ← «عرض الكل» في بطاقة المحافظ (منذ 2.26.0 —
+// كان رأس البطاقة كلّه زراً باسم «المحافظ»)
 await home();
-await page.getByRole('button', { name: 'المحافظ' }).click();
+await page.locator('.main-card', { hasText: 'المحافظ' }).getByRole('button', { name: /عرض الكل/ }).click();
 await shot('wallets-overview.png');
 
 // 2) تفاصيل الدين: الرئيسية ← الديون ← أول دين (اسم الشخص مضمون بالبذر)
@@ -343,7 +344,9 @@ for (let i = 0; i < 4; i++) {
 
 // 5) سجل الأحداث: الرئيسية ← «عرض الكل» في حركات اليوم
 await home();
-await page.getByRole('button', { name: /عرض الكل/ }).click();
+// 2.26.0: صار في الرئيسية زرا «عرض الكل» (المحافظ وحركات اليوم)، فالنقر
+// يُحصر في بطاقة حركات اليوم بعنوانها.
+await page.locator('.main-card', { hasText: 'حركات اليوم' }).getByRole('button', { name: /عرض الكل/ }).click();
 await shot('event-log.png');
 
 // 5-ج) وضع الفاتورة متعددة البنود (2.22.0 §6): فتح نافذة الحركة
@@ -367,7 +370,9 @@ await page.keyboard.press('Escape');
 // 5-ب) التكرارات (2.17.0 §4): من سجل الأحداث ← مدخل «التكرارات»،
 // والقاعدة المبذورة «راتب شهري» بملخصها و«التالي» وتمويلها الآلي.
 await home();
-await page.getByRole('button', { name: /عرض الكل/ }).click();
+// 2.26.0: صار في الرئيسية زرا «عرض الكل» (المحافظ وحركات اليوم)، فالنقر
+// يُحصر في بطاقة حركات اليوم بعنوانها.
+await page.locator('.main-card', { hasText: 'حركات اليوم' }).getByRole('button', { name: /عرض الكل/ }).click();
 await page.waitForTimeout(300);
 await page.locator('.recurring-entry').click();
 await page.waitForTimeout(300);

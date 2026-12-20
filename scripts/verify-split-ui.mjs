@@ -93,7 +93,9 @@ console.log('--- رسالة الخطأ الكاملة:', JSON.stringify(errBar))
 // 4) سجل الأحداث: الشارة والإزاحة
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(600);
-await page.getByRole('button', { name: /عرض الكل/ }).click();
+// «عرض الكل» محصور في بطاقة حركات اليوم: منذ 2.26.0 للرئيسية زر بالاسم
+// نفسه في بطاقة المحافظ.
+await page.locator('.main-card', { hasText: 'حركات اليوم' }).getByRole('button', { name: /عرض الكل/ }).click();
 await page.waitForTimeout(700);
 const badge = await page
   .locator('.event-split-badge')

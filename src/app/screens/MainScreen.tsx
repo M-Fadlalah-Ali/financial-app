@@ -5,9 +5,10 @@ import type { Category, Currency, EventType, FinancialEvent, Wallet } from '../.
 import { BottomBar, type BottomBarTab } from '../components/BottomBar';
 import { TopBar } from '../components/TopBar';
 import { EditEventDialog } from '../components/EditEventDialog';
-import { formatAmount, formatAmountWithSymbol } from '../utils/format';
+import { MainWalletGrid } from '../components/MainWalletGrid';
+import { formatAmount } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
-import {t, useT, tParams} from '../i18n';
+import {t, useT} from '../i18n';
 import { toDisplayDigits } from '../i18n';
 import { listNotifications } from '../../services/notificationsService';
 import {
@@ -194,10 +195,9 @@ export function MainScreen({
     );
   }
 
-  const { wallets: walletRows, totals, hasActiveCurrency } = data;
-
-  const currencyOfTotalsById = new Map<number, Currency>();
-  for (const t of totals) currencyOfTotalsById.set(t.currency.id, t.currency);
+  // الموجة 3 (2.26.0): المجاميع لم تعد على الرئيسية — نظرة المحافظ
+  // (خلف «عرض الكل») تعرض مجاميع كل عملة، والرئيسية بطاقات محافظ فقط.
+  const { wallets: walletRows, hasActiveCurrency } = data;
 
   return (
     <div className="main-screen">
@@ -236,14 +236,21 @@ export function MainScreen({
           </div>
         )}
         <div className="main-card">
-          <button
-            type="button"
-            className="main-card-header"
-            onClick={onOpenWallets}
-          >
+          <div className="main-card-head">
             <span className="main-card-title">{t('common.wallets')}</span>
-            <span className="main-card-arrow">←</span>
-          </button>
+            {hasActiveCurrency && walletRows.length > 0 && (
+              <button
+                type="button"
+                className="main-card-view-all"
+                onClick={onOpenWallets}
+              >
+                {t('common.viewAll')}
+                <span className="main-card-arrow" aria-hidden="true">
+                  ←
+                </span>
+              </button>
+            )}
+          </div>
 
           {!hasActiveCurrency ? (
             <div className="empty-state">
@@ -254,48 +261,25 @@ export function MainScreen({
               <p>{t('wallet.noneHint')}</p>
             </div>
           ) : (
-            <>
-              {walletRows.map(({ wallet, balance }) => {
-                const currency = currencyOfTotalsById.get(wallet.currencyId);
-                return (
-                  <div key={wallet.id} className="main-wallet-row">
-                    <span className="main-wallet-name">{wallet.name}</span>
-                    <span className="main-wallet-balance">
-                      {currency
-                        ? formatAmountWithSymbol(balance, currency)
-                        : String(balance)}
-                    </span>
-                  </div>
-                );
-              })}
-
-              {totals.length > 0 && (
-                <div className="main-totals">
-                  {totals.map(({ currency, total }) => (
-                    <div key={currency.id} className="main-totals-row">
-                      <span className="main-totals-label">
-          {tParams('main.sumOf', { name: currency.name })}
-                      </span>
-                      <span>{formatAmountWithSymbol(total, currency)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
+            <MainWalletGrid rows={walletRows} currencyById={currencyById} />
           )}
         </div>
 
         <div className="main-card">
-          <div className="main-events-header">
-            <span className="main-events-title">{t('events.todayTxs')}</span>
+          <div className="main-card-head">
+            <span className="main-card-title">{t('events.todayTxs')}</span>
             <button
               type="button"
-              className="main-events-view-all"
+              className="main-card-view-all"
               onClick={onOpenEventLog}
             >
-              {t('common.viewAllArrow')}
+              {t('common.viewAll')}
+              <span className="main-card-arrow" aria-hidden="true">
+                ←
+              </span>
             </button>
           </div>
+
 
           {todayEvents === undefined && (
             <div className="event-empty">{t('common.loadingEllipsis')}</div>
