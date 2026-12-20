@@ -1272,6 +1272,7 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'Budget requires an active category — the category is archived.': { ar: 'الميزانية تتطلب تصنيفاً نشطاً — التصنيف مؤرشف.', en: 'Budget requires an active category — the category is archived.' },
   'Budget requires an active currency — the currency is archived.': { ar: 'الميزانية تتطلب عملة نشطة — العملة مؤرشفة.', en: 'Budget requires an active currency — the currency is archived.' },
   'Cannot add payment to an archived debt.': { ar: 'لا يمكن إضافة دفعة لدين مؤرشف.', en: 'Cannot add payment to an archived debt.' },
+  'Cannot archive a currency with active wallets. Archive its wallets first.': { ar: 'لا يمكن أرشفة عملة لها محافظ نشطة. أرشف محافظها أولاً.', en: 'Cannot archive a currency with active wallets. Archive its wallets first.' },
   'Cannot archive the last active currency.': { ar: 'لا يمكن أرشفة آخر عملة نشطة.', en: 'Cannot archive the last active currency.' },
   'Cannot archive the primary currency.': { ar: 'لا يمكن أرشفة العملة الرئيسية.', en: 'Cannot archive the primary currency.' },
   'Cannot change debt type after payments exist.': { ar: 'لا يمكن تغيير نوع الدين بعد وجود دفعات.', en: 'Cannot change debt type after payments exist.' },

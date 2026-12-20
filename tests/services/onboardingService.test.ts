@@ -42,7 +42,7 @@ describe('شاشة الدخول الأولى — ب5 (02 §4.0 / 01 §11.1)', ()
 
   it('يخلق العملة والمحفظة و18 تصنيفاً في معاملة واحدة وإعداداتها', async () => {
     const inp = await baseInput();
-    await completeOnboarding({ ...inp, initialBalanceStored: null });
+    await completeOnboarding({ ...inp, initialBalance: null });
 
     const currencies = await db.table('currencies').toArray();
     expect(currencies).toHaveLength(1);
@@ -92,7 +92,7 @@ describe('شاشة الدخول الأولى — ب5 (02 §4.0 / 01 §11.1)', ()
 
   it('ينشئ حركة رصيد بدئي عند إدخال الرصيد الحالي', async () => {
     const inp = await baseInput();
-    await completeOnboarding({ ...inp, initialBalanceStored: 500_000 });
+    await completeOnboarding({ ...inp, initialBalance: 500_000 });
 
     const initialEvents = await db
       .table('financialEvents')

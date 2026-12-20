@@ -28,7 +28,11 @@ export interface OnboardingCurrencyInput {
 export interface CompleteOnboardingInput {
   currency: OnboardingCurrencyInput;
   walletName: string;
-  initialBalanceStored?: number | null;
+  /**
+   * الرصيد البدئي كما يكتبه المستخدم (وحدات العرض، مثل 500 تعني 500.00).
+   * تحوّله createWallet إلى وحدات التخزين (×10^4) — لا تُمرَّر وحدات مخزّنة.
+   */
+  initialBalance?: number | null;
   /** اصطلاح getDay الموحد: 0 = الأحد … 6 = السبت (ع1 — مواصفة 2.13.0 §3.1). */
   firstDayOfWeek: number;
   themeMode?: 'light' | 'dark' | 'system';
@@ -125,7 +129,7 @@ export async function completeOnboarding(
     await createWallet({
       name: input.walletName,
       currencyId,
-      initialBalance: input.initialBalanceStored ?? undefined,
+      initialBalance: input.initialBalance ?? undefined,
     });
 
     // 3) التصنيفات الافتراضية الـ18.

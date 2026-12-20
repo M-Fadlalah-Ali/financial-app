@@ -90,13 +90,11 @@ await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 const seeded = await page.evaluate(async (names) => {
   const onb = await import('/src/services/onboardingService.ts');
-  // تنبيه: اسم المعامل يقول «مخزَّن» لكن completeOnboarding يمرره إلى
-  // createWallet الذي يعامله كوحدات عرض (×10^4) — خلل تسمية قديم مُبلَّغ
-  // عنه، فالقيمة هنا ٥٠٠ وحدة عرض = ٥٠٠٫٠٠ كما يقصد الفحص.
+  // الرصيد البدئي بوحدات العرض كما يكتبه المستخدم: 500 = ٥٠٠٫٠٠.
   const main = await onb.completeOnboarding({
     currency: { name: 'ريال سعودي', code: 'SAR', symbol: 'ر.س', decimalPlaces: 2 },
     walletName: names[0],
-    initialBalanceStored: 500,
+    initialBalance: 500,
     firstDayOfWeek: 0,
     themeMode: 'light',
   });

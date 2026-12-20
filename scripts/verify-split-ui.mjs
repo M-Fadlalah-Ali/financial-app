@@ -26,7 +26,7 @@ await page.evaluate(async () => {
   await onb.completeOnboarding({
     currency: { name: 'ريال سعودي', code: 'SAR', symbol: 'ر.س', decimalPlaces: 2 },
     walletName: 'المحفظة الرئيسية',
-    initialBalanceStored: 5_000_000,
+    initialBalance: 500, // ٥٠٠٫٠٠ — وحدات العرض كما يكتبها المستخدم
     firstDayOfWeek: 0,
     themeMode: 'light',
   });

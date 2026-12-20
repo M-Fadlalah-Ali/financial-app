@@ -93,7 +93,9 @@ export async function updateCurrency(
 /**
  * Archives a currency.
  * Rules: cannot archive the primary currency; cannot archive the last
- * active currency.
+ * active currency; cannot archive a currency that still has active
+ * wallets (2.27.0 — otherwise those wallets show on the main screen but
+ * vanish from the wallets overview and from every total).
  * Reference: 01 §2, 03 §3.1
  */
 export async function archiveCurrency(id: number): Promise<void> {
@@ -115,6 +117,17 @@ export async function archiveCurrency(id: number): Promise<void> {
   if (activeCount <= 1) {
     throw new ArchivedEntityError(
       'Cannot archive the last active currency.',
+    );
+  }
+
+  const activeWallets = await db
+    .table('wallets')
+    .filter((w) => !w.isArchived && w.currencyId === id)
+    .count();
+
+  if (activeWallets > 0) {
+    throw new ArchivedEntityError(
+      'Cannot archive a currency with active wallets. Archive its wallets first.',
     );
   }
 

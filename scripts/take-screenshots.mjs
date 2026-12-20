@@ -61,7 +61,7 @@ const seed = await page.evaluate(async () => {
   const mainWallet = await onb.completeOnboarding({
     currency: { name: 'ريال سعودي', code: 'SAR', symbol: 'ر.س', decimalPlaces: 2 },
     walletName: 'المحفظة الرئيسية',
-    initialBalanceStored: 5_000_000,
+    initialBalance: 500, // ٥٠٠٫٠٠ — وحدات العرض كما يكتبها المستخدم
     firstDayOfWeek: 0,
     themeMode: 'light',
   });
@@ -74,11 +74,14 @@ const seed = await page.evaluate(async () => {
   });
 
   const wal = await import('/src/services/walletService.ts');
+  // initialBalance لوحدات العرض (ما يكتبه المستخدم): 80 = ٨٠٫٠٠ و12 = ١٢٫٠٠.
+  // (قبل 2.27.0 كانت القيمتان 800_000 و120_000 بوحدات مخزّنة فظهر الرصيدان
+  // 800,000.00 و120,000.00 في اللقطات.)
   const cash = await wal.createWallet({
-    name: 'المحفظة النقدية', currencyId: sar.id, initialBalance: 800_000,
+    name: 'المحفظة النقدية', currencyId: sar.id, initialBalance: 80,
   });
   const usdWallet = await wal.createWallet({
-    name: 'محفظة الدولار', currencyId: usd, initialBalance: 120_000,
+    name: 'محفظة الدولار', currencyId: usd, initialBalance: 12,
   });
 
   const person = await import('/src/services/personService.ts');

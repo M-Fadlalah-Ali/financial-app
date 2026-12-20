@@ -30,7 +30,7 @@ await page.evaluate(async () => {
   await onb.completeOnboarding({
     currency: { name: 'دولار أمريكي', code: 'USD', symbol: '$', decimalPlaces: 2 },
     walletName: 'محفظة الدولار',
-    initialBalanceStored: 10_000_000, // 1,000$
+    initialBalance: 1000, // 1,000.00 دولار كما يكتبها المستخدم
     firstDayOfWeek: 0,
     themeMode: 'light',
   });

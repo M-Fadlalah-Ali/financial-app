@@ -77,7 +77,7 @@ export function OnboardingScreen({ onDone }: Props) {
       };
       const cleaned = parseAmountInput(balance).trim();
       if (cleaned !== '') {
-        input.initialBalanceStored = Number(cleaned);
+        input.initialBalance = Number(cleaned);
       }
       await completeOnboarding(input);
       onDone();

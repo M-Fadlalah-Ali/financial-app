@@ -15,6 +15,10 @@ import {
   unarchiveCurrency,
   updateCurrency,
 } from '../../src/services/currencyService';
+import {
+  archiveWallet,
+  createWallet,
+} from '../../src/services/walletService';
 
 describe('currencyService', () => {
   beforeEach(async () => {
@@ -165,6 +169,64 @@ describe('currencyService', () => {
       await reorderCurrencies([id1, id2], 'all');
       await expect(archiveCurrency(id1)).rejects.toThrow(
         ArchivedEntityError,
+      );
+    });
+
+    it('rejects archiving a currency that still has an active wallet (2.27.0)', async () => {
+      const id1 = await createCurrency({
+        name: 'USD',
+        code: 'USD',
+        decimalPlaces: 2,
+      });
+      await createCurrency({
+        name: 'EUR',
+        code: 'EUR',
+        decimalPlaces: 2,
+      });
+      await createWallet({ name: 'نقد', currencyId: id1, initialBalance: 100 });
+
+      await expect(archiveCurrency(id1)).rejects.toThrow(
+        'Cannot archive a currency with active wallets. Archive its wallets first.',
+      );
+
+      const stored = await db.table('currencies').get(id1);
+      expect(stored?.isArchived).toBe(false);
+    });
+
+    it('archives a currency whose wallets are all archived', async () => {
+      const id1 = await createCurrency({
+        name: 'USD',
+        code: 'USD',
+        decimalPlaces: 2,
+      });
+      await createCurrency({
+        name: 'EUR',
+        code: 'EUR',
+        decimalPlaces: 2,
+      });
+      const walletId = await createWallet({
+        name: 'نقد قديم',
+        currencyId: id1,
+        initialBalance: 50,
+      });
+      await archiveWallet(walletId);
+
+      await archiveCurrency(id1);
+
+      const stored = await db.table('currencies').get(id1);
+      expect(stored?.isArchived).toBe(true);
+    });
+
+    it('keeps the last-active rule ahead of the active-wallet rule', async () => {
+      const id = await createCurrency({
+        name: 'USD',
+        code: 'USD',
+        decimalPlaces: 2,
+      });
+      await createWallet({ name: 'نقد', currencyId: id });
+
+      await expect(archiveCurrency(id)).rejects.toThrow(
+        'Cannot archive the last active currency.',
       );
     });
   });
