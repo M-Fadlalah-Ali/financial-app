@@ -1,16 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
-import type {
-  Category,
-  Currency,
-  EventType,
-  FinancialEvent,
-  FinancialPlan,
-  PlanPayment,
-  Wallet,
-} from '../../db/types';
+import type { Category, Currency, EventType, FinancialEvent, Wallet } from '../../db/types';
 import { BottomBar, type BottomBarTab } from '../components/BottomBar';
+import { TopBar } from '../components/TopBar';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { formatAmount, formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
@@ -21,17 +14,16 @@ import {
   getBackupReminderState,
   type BackupReminderState,
 } from '../../services/backupReminderService';
-import { getMonthSummary } from '../../services/budgetService';
 import '../styles/main.css';
 
 interface Props {
   onNavigate?: (tab: BottomBarTab) => void;
   onOpenEventLog?: () => void;
   onOpenWallets?: () => void;
-  onOpenBudget?: () => void;
+  onOpenSettings?: () => void;
   onOpenSearch?: () => void;
   onOpenAdd?: () => void;
-  /** 2.18.0 — مدخل ركن التنبيهات من رأس الرئيسية. */
+  /** 2.18.0 — مدخل ركن التنبيهات؛ منذ 2.25.0 جرس الشريط العلوي. */
   onOpenNotifications?: () => void;
 }
 
@@ -55,14 +47,6 @@ function todayISO(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
-}
-
-/** 'YYYY-MM' للشهر الحالي — بطاقة الميزانية على الرئيسية. */
-function currentMonthISO(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
 }
 
 function signedAmount(
@@ -121,7 +105,7 @@ export function MainScreen({
   onNavigate,
   onOpenEventLog,
   onOpenWallets,
-  onOpenBudget,
+  onOpenSettings,
   onOpenSearch,
   onOpenAdd,
   onOpenNotifications,
@@ -177,47 +161,6 @@ export function MainScreen({
     return events.slice(0, 5);
   }, []);
 
-  // بطاقة الميزانية (ع5.3 — 02_ui_spec_2.11.0 §1.1): ملخص الشهر الحالي
-  // لكل عملة فيها ميزانيات. الشهر يُحسب داخل الاستعلام كي يتبع أي إعادة
-  // تشغيل للاستعلام كما يفعل todayISO أعلاه.
-  const budgetSummary = useLiveQuery(
-    () => getMonthSummary(currentMonthISO()),
-    [],
-  );
-
-  // بطاقة الخطط (ع6 — مواصفة 2.13.0 §3): كل خطة نشطة بشريط تقدمها.
-  // معادلة شاشة الخطط نفسها: المنفذة دفعة لها financialEventId —
-  // لا مصدر رقم ثانٍ.
-  const homePlans = useLiveQuery(async () => {
-    const [plans, payments] = await Promise.all([
-      db.table('financialPlans').toArray() as Promise<FinancialPlan[]>,
-      db.table('planPayments').toArray() as Promise<PlanPayment[]>,
-    ]);
-    const countByPlan = new Map<
-      number,
-      { executed: number; total: number }
-    >();
-    for (const p of payments) {
-      const entry =
-        countByPlan.get(p.planId) ?? { executed: 0, total: 0 };
-      entry.total += 1;
-      if (p.financialEventId !== undefined) entry.executed += 1;
-      countByPlan.set(p.planId, entry);
-    }
-    return plans
-      .filter((p) => !p.isArchived && p.status === 'active')
-      .sort((a, b) => a.id - b.id)
-      .map((plan) => {
-        const prog =
-          countByPlan.get(plan.id) ?? { executed: 0, total: 0 };
-        return {
-          plan,
-          executed: prog.executed,
-          total: prog.total,
-        };
-      });
-  }, []);
-
   const walletById = useMemo(() => {
     const m = new Map<number, Wallet>();
     if (wallets) for (const w of wallets) m.set(w.id, w);
@@ -239,8 +182,14 @@ export function MainScreen({
   if (data === undefined) {
     return (
       <div className="main-screen">
+        <TopBar
+          notifCount={notifCount}
+          onOpenSettings={onOpenSettings}
+          onOpenNotifications={onOpenNotifications}
+          onOpenSearch={onOpenSearch}
+        />
         <div className="main-body" />
-        <BottomBar onNavigate={onNavigate} />
+        <BottomBar onNavigate={onNavigate} onAdd={onOpenAdd} />
       </div>
     );
   }
@@ -252,6 +201,12 @@ export function MainScreen({
 
   return (
     <div className="main-screen">
+      <TopBar
+        notifCount={notifCount}
+        onOpenSettings={onOpenSettings}
+        onOpenNotifications={onOpenNotifications}
+        onOpenSearch={onOpenSearch}
+      />
       <div className="main-body">
         {reminder?.remind === true && !reminderDismissed && (
           <div className="backup-reminder" role="status">
@@ -266,7 +221,7 @@ export function MainScreen({
             <button
               type="button"
               className="backup-reminder-btn"
-              onClick={() => onNavigate?.('settings')}
+              onClick={() => onOpenSettings?.()}
             >
               {t('backup.reminder.action')}
             </button>
@@ -328,163 +283,6 @@ export function MainScreen({
               )}
             </>
           )}
-        </div>
-
-        {/* ركن التنبيهات (2.18.0 — ع3): جرس بشارته فوق مدخل البحث،
-            والعدّ مجموع المستحقات الثلاثة من منظور حي. */}
-        {onOpenNotifications !== undefined && (
-          <button
-            type="button"
-            className="notif-bell-row"
-            onClick={onOpenNotifications}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-            </svg>
-            <span className="notif-bell-label">
-              {t('notifications.opener')}
-            </span>
-            {notifCount > 0 && (
-              <span className="notif-badge">
-                {toDisplayDigits(String(notifCount))}
-              </span>
-            )}
-          </button>
-        )}
-
-        {/* مدخل البحث (ع4.1 — 02_ui_spec_2.11.0 §1.2): زر يشبه حقل
-            بحث يفتح شاشة البحث حيث يتركّز الإدخال. */}
-        <button
-          type="button"
-          className="search-opener"
-          onClick={onOpenSearch}
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="7" />
-            <line x1="21" y1="21" x2="16.5" y2="16.5" />
-          </svg>
-          <span>{t('search.opener')}</span>
-        </button>
-
-        {/* بطاقة الميزانية (ع5.3 — 02_ui_spec_2.11.0 §1.1): بين المحافظ
-            وحركات اليوم، رأسها يفتح شاشة الميزانية وجسمها ملخص الشهر. */}
-        <div className="main-card">
-          <button
-            type="button"
-            className="main-card-header"
-            onClick={onOpenBudget}
-          >
-            <span className="main-card-title">{t('budget.title')}</span>
-            <span className="main-card-arrow">←</span>
-          </button>
-          {budgetSummary !== undefined && budgetSummary.length > 0 ? (
-            <div className="budget-card-rows">
-              {budgetSummary.map((row) => (
-                <div key={row.currencyId} className="budget-card-pair">
-                  <div className="budget-card-row">
-                    <span className="budget-card-label">
-                      {t('budget.card.limits')}
-                    </span>
-                    <span>
-                      {row.currency
-                        ? formatAmountWithSymbol(
-                            row.totalBudget,
-                            row.currency,
-                          )
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="budget-card-row">
-                    <span className="budget-card-label">
-                      {t('budget.card.spent')}
-                    </span>
-                    <span
-                      className={
-                        row.totalSpent > row.totalBudget
-                          ? 'budget-card-over'
-                          : ''
-                      }
-                    >
-                      {row.currency
-                        ? formatAmountWithSymbol(
-                            row.totalSpent,
-                            row.currency,
-                          )
-                        : '—'}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="budget-card-hint">{t('budget.card.hint')}</div>
-          )}
-        </div>
-
-        {/* بطاقة الخطط (ع6 — مواصفة 2.13.0 §3): بين الميزانية وحركات
-            اليوم، رأسها يفتح تبويب الخطط وجسمها شرائط التقدم. */}
-        <div className="main-card">
-          <button
-            type="button"
-            className="main-card-header"
-            onClick={() => onNavigate?.('plans')}
-          >
-            <span className="main-card-title">{t('bottombar.plans')}</span>
-            <span className="main-card-arrow">←</span>
-          </button>
-          {homePlans !== undefined && homePlans.length > 0 ? (
-            <>
-              {homePlans.slice(0, 4).map(({ plan, executed, total }) => (
-                <div key={plan.id} className="home-plan-row">
-                  <div className="home-plan-head">
-                    <span className="home-plan-name">{plan.name}</span>
-                    <span className="home-plan-count">
-                      {tParams('common.xOfY', { x: executed, y: total })}
-                    </span>
-                  </div>
-                  <div className="home-plan-bar">
-                    <div
-                      className="home-plan-fill"
-                      style={{
-                        width: `${
-                          total > 0 ? (executed / total) * 100 : 0
-                        }%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-              {homePlans.length > 4 && (
-                <div className="home-plan-more">
-                  {tParams('main.morePlans', { n: homePlans.length - 4 })} {t('plan.openTabDot')}
-                </div>
-              )}
-            </>
-          ) : homePlans !== undefined ? (
-            <div className="budget-card-hint">
-              {t('plan.noneActiveHint')}
-            </div>
-          ) : null}
         </div>
 
         <div className="main-card">
@@ -600,27 +398,7 @@ export function MainScreen({
         </div>
       </div>
 
-      <BottomBar onNavigate={onNavigate} />
-
-      <button
-        type="button"
-        className="main-fab"
-        aria-label={t('events.addTx')}
-        onClick={onOpenAdd}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="28"
-          height="28"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-      </button>
+      <BottomBar onNavigate={onNavigate} onAdd={onOpenAdd} />
 
       <EditEventDialog
         open={editEventId !== null}

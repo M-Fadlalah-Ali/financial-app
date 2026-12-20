@@ -7,6 +7,14 @@ import {
   subscribeToUpdate,
 } from '../updateSignal';
 
+interface Props {
+  /**
+   * 2.25.0: في الشاشة الرئيسية تُزاح اللافتة تحت الشريط العلوي
+   * (ارتفاعه توكن --top-bar-height) كي لا تحجب مداخله الثلاثة.
+   */
+  belowTopBar?: boolean;
+}
+
 /**
  * لافتة تحديث التطبيق (R3 — جولة إصلاح QC 2.23.0).
  *
@@ -17,7 +25,7 @@ import {
  * بلا إشارة لا تُرسَم شيئاً (بصمة صفرية على البدء الطبيعي)، وداخل APK
  * أندرويد لا يوجد عامل خدمة أصلاً فلا تظهر اللافتة هناك أبداً.
  */
-export function UpdateBanner() {
+export function UpdateBanner({ belowTopBar = false }: Props) {
   const pending = useSyncExternalStore(
     subscribeToUpdate,
     isUpdatePending,
@@ -27,7 +35,12 @@ export function UpdateBanner() {
   if (!pending) return null;
 
   return (
-    <div className="update-banner" role="status">
+    <div
+      className={
+        belowTopBar ? 'update-banner update-banner-below-top-bar' : 'update-banner'
+      }
+      role="status"
+    >
       <span className="update-banner-text">
         {t('common.updateReady')}
       </span>

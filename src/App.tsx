@@ -170,8 +170,8 @@ export function App() {
 
   const handleNavigate = (tab: BottomBarTab) => {
     switch (tab) {
-      case 'settings':
-        setScreen({ kind: 'settings' });
+      case 'budget':
+        setScreen({ kind: 'budget' });
         return;
       case 'debts':
         setScreen({ kind: 'debts' });
@@ -214,7 +214,7 @@ export function App() {
           onNavigate={handleNavigate}
           onOpenEventLog={() => setScreen({ kind: 'eventLog' })}
           onOpenWallets={() => setScreen({ kind: 'walletsOverview' })}
-          onOpenBudget={() => setScreen({ kind: 'budget' })}
+          onOpenSettings={() => setScreen({ kind: 'settings' })}
           onOpenSearch={() => setScreen({ kind: 'search' })}
           onOpenAdd={() => setTxOpen(true)}
           onOpenNotifications={() => setScreen({ kind: 'notifications' })}
@@ -364,8 +364,12 @@ export function App() {
       <ThemeApplier />
       <LanguageApplier />
       {/* R3 (2.23.0): لافتة تحديث عند توفر نسخة جديدة — تُعرض فوق
-          كل المحتوى (وتحت النوافذ) بلا إشارة لا تُرسَم شيئاً. */}
-      <UpdateBanner />
+          كل المحتوى (وتحت النوافذ) بلا إشارة لا تُرسَم شيئاً.
+          2.25.0: في الرئيسية تنزل تحت الشريط العلوي كي لا تحجب
+          مداخله (الإعدادات والتنبيهات والبحث). */}
+      <UpdateBanner
+        belowTopBar={screen.kind === 'main' && onboardingDone !== false}
+      />
       {/* بوابة القفل (مغلق ع1): قبل أي محتوى — لا شاشات ولا حوارات.
           الإعداد الأول لا يمرّ من هنا (لا بيانات تُقفل قبل وجودها). */}
       {lockRequired === true && !unlocked && (

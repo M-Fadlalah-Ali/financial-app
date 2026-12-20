@@ -151,7 +151,9 @@
 .floating-input label {
   position: absolute;
   top: 50%;
-  right: 14px;
+  /* بطرف بداية السطر داخل الحقل: يميناً في العربية ويساراً في
+   * الإنجليزية (2.25.0) — كان right مثبَّتاً فيبقى يميناً في الاتجاهين. */
+  inset-inline-start: 14px;
   transform: translateY(-50%);
   background: var(--color-bg);
   padding: 0 4px;

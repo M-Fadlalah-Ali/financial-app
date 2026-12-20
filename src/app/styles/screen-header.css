@@ -32,11 +32,19 @@
   display: block;
 }
 
+/* السهم يشير يميناً (اتجاه الرجوع في العربية). في الإنجليزية يُعكس
+ * فيشير يساراً — 2.25.0، مع تفعيل انعكاس الاتجاه الحقيقي. */
+html[dir='ltr'] .screen-header-back svg {
+  transform: scaleX(-1);
+}
+
 .screen-header-title {
   flex: 1;
   font-family: inherit;
   font-size: 16px;
   font-weight: 700;
-  text-align: right;
+  /* start لا right: يلتصق العنوان بزر الرجوع في الاتجاهين (يميناً في
+   * العربية، يساراً في الإنجليزية) — 2.25.0 */
+  text-align: start;
   padding: 0 4px;
 }

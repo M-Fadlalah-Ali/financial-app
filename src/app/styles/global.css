@@ -34,7 +34,9 @@ body {
   /* الخط المعتمد — من سلّم التطبيق (tokens.css): Sahel ثم دعم النظام */
   font-family: var(--font-family);
   font-size: 15px;
-  direction: rtl;
+  /* لا اتجاه مثبَّت هنا: ورثَته body يغلب سمة dir على الجذر، فكانت
+   * الإنجليزية تُعلن ltr وتُرسَم rtl. الاتجاه مصدره وحده سمة dir على
+   * <html> (rtl في index.html، ويزامنها LanguageApplier مع لغة العرض). */
   /* منع سحب الصفحة لتحديثها ومنع اهتزاز التمرير داخل WebView */
   overscroll-behavior: none;
 }
@@ -132,6 +134,16 @@ select {
   border-radius: var(--radius-card);
   background: var(--color-card);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+
+/* 2.25.0: في الشاشة الرئيسية تنزل اللافتة تحت الشريط العلوي كي لا
+   تحجب مداخله الثلاثة (الإعدادات والتنبيهات والبحث) طوال انتظار
+   التحديث — فلا يُحبس مدخل خلف لافتة بلا زر إغلاق. */
+.update-banner-below-top-bar {
+  top: calc(
+    var(--top-bar-height, 52px) + 12px +
+      var(--safe-area-inset-top, env(safe-area-inset-top, 0px))
+  );
 }
 
 .update-banner-text {

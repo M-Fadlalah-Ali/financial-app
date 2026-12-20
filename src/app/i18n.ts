@@ -170,10 +170,17 @@ export const STRINGS: Record<string, Entry> = {
   'backup.reminder.action': { ar: 'تصدير', en: 'Export' },
   'backup.reminder.dismiss': { ar: 'لاحقاً', en: 'Later' },
 
-  /* الشريط السفلي */
-  'bottombar.settings': { ar: 'الإعدادات', en: 'Settings' },
-  'bottombar.debts': { ar: 'الديون', en: 'Debts' },
+  /* الشريط العلوي (الموجة 2 — القضبان والنقل): الأيقونات الثلاث بلا
+     اسم مكتوب؛ هذه النصوص لقارئ الشاشة وحده. */
+  'topbar.appName': { ar: 'التطبيق المالي', en: 'Financial App' },
+  'topbar.notificationsCount': { ar: 'التنبيهات: {n}', en: 'Alerts: {n}' },
+
+  /* الشريط السفلي (الموجة 2): الميزانية تبويب، والإعدادات انتقلت إلى
+     الشريط العلوي. الترتيب: الخطط، الديون، زر الإضافة، الميزانية،
+     التقارير. */
   'bottombar.plans': { ar: 'الخطط', en: 'Plans' },
+  'bottombar.debts': { ar: 'الديون', en: 'Debts' },
+  'bottombar.budget': { ar: 'الميزانية', en: 'Budget' },
   'bottombar.reports': { ar: 'التقارير', en: 'Reports' },
 
   /* شارة مصدر الحركة (الموجة 1 — المكوّنات المشتركة) */
@@ -327,10 +334,6 @@ export const STRINGS: Record<string, Entry> = {
 
   /* الميزانية الشهرية (ع5.3 — 02_ui_spec_2.11.0) */
   'budget.title': { ar: 'الميزانية الشهرية', en: 'Monthly budget' },
-  'budget.card.hint': {
-    ar: 'حدد ميزانية شهرك لكل تصنيف',
-    en: 'Set a monthly ceiling for each category',
-  },
   'budget.card.limits': { ar: 'الحدود', en: 'Ceilings' },
   'budget.card.spent': { ar: 'صُرف', en: 'Spent' },
   'budget.month.prev': { ar: 'الشهر السابق', en: 'Previous month' },
@@ -385,7 +388,6 @@ export const STRINGS: Record<string, Entry> = {
 
   /* البحث بالكلمة (ع4.1 — 02_ui_spec_2.11.0) */
   'search.title': { ar: 'البحث', en: 'Search' },
-  'search.opener': { ar: 'ابحث في بياناتك…', en: 'Search your data…' },
   'search.placeholder': { ar: 'اكتب كلمة أو أكثر…', en: 'Type one or more words…' },
   'search.hint.title': { ar: 'ابحث في كل ما كتبته', en: 'Search everything you wrote' },
   'search.hint.desc': {
@@ -1000,7 +1002,6 @@ export const STRINGS: Record<string, Entry> = {
   'plan.manualLine1': { ar: 'الخطة يدوية الجدولة — تُدار الدفعات من شاشة تفاصيل', en: 'Manually scheduled plan — payments are managed in the' },
   'plan.manualLine2': { ar: 'الخطة، والمبلغ الإجمالي محسوب من مجموعها.', en: 'plan details screen, and the total is their sum.' },
   'plan.noneActiveDot': { ar: 'لا توجد خطط نشطة.', en: 'No active plans.' },
-  'plan.noneActiveHint': { ar: 'لا خطط نشطة — أنشئ خطة من تبويب الخطط.', en: 'No active plans — create one from the Plans tab.' },
   'plan.noneArchivedDot': { ar: 'لا توجد خطط مؤرشفة.', en: 'No archived plans.' },
   'plan.noneCompletedDot': { ar: 'لا توجد خطط مكتملة.', en: 'No completed plans.' },
   'plan.noneDot': { ar: 'لا توجد خطط.', en: 'No plans.' },
@@ -1103,12 +1104,10 @@ export const STRINGS: Record<string, Entry> = {
   'debt.fromWalletColon': { ar: 'من المحفظة: ', en: 'From wallet: ' },
   'debt.paidColon': { ar: 'المسدَّد: ', en: 'Paid: ' },
   'debt.principalColon': { ar: 'أصل الدين: ', en: 'Principal: ' },
-  'main.morePlans': { ar: 'و{n} أخرى —', en: 'and {n} more —' },
   'main.sumOf': { ar: 'مجموع {name}', en: 'Sum of {name}' },
   'plan.deletePaymentN': { ar: 'حذف الدفعة {n}', en: 'Delete payment {n}' },
   'plan.manualFull2': { ar: 'جدولة يدوية — الدفعات تُدار يدوياً والإجمالي محسوب من مجموعها', en: 'Manual scheduling — payments are managed manually and the total is their sum' },
   'plan.nameRequiredDot': { ar: 'اسم الخطة مطلوب.', en: 'Plan name is required.' },
-  'plan.openTabDot': { ar: 'افتح تبويب الخطط.', en: 'open the Plans tab.' },
   'plan.paymentAmountN': { ar: 'مبلغ الدفعة {n}', en: 'Payment amount {n}' },
   'plan.paymentDateN': { ar: 'تاريخ الدفعة {n}', en: 'Payment date {n}' },
   'plan.walletTypeLockedDot': { ar: 'المحفظة والنوع مقفلان بعد وجود دفعات.', en: 'Wallet and type are locked once payments exist.' },

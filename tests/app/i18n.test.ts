@@ -144,6 +144,6 @@ describe('تخزين اللغة يبدّل أرقام العرض والنصوص'
     const stored = await db.table('settings').get('app_language');
     expect(stored?.value).toBe('en');
     setCurrentLanguage('en');
-    expect(t('bottombar.settings')).toBe('Settings');
+    expect(t('bottombar.budget')).toBe('Budget');
   });
 });

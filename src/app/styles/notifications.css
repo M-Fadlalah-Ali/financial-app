@@ -1,41 +1,5 @@
-/* ركن التنبيهات (2.18.0) */
-
-.notif-bell-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 14px;
-  margin-bottom: 10px;
-  cursor: pointer;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-field, 12px);
-  font: inherit;
-  text-align: inherit;
-}
-
-.notif-bell-row svg {
-  flex-shrink: 0;
-}
-
-.notif-bell-label {
-  flex: 1;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.notif-badge {
-  min-width: 22px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--color-danger, #c62828);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-}
+/* ركن التنبيهات (2.18.0). صف الجرس وشارته على الرئيسية انتقلا في
+   2.25.0 إلى الشريط العلوي بأيقونة وحدها (top-bar.css). */
 
 .notif-section {
   margin-top: 14px;

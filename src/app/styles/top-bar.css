@@ -1,0 +1,96 @@
+/**
+ * الشريط العلوي (الموجة 2 — القضبان والنقل): اسم التطبيق في بداية
+ * السطر وثلاثة مداخل بأيقوناتها وحدها في نهايته. يلتصق بأعلى الشاشة
+ * عند التمرير ويبقى أسفل منطقة الأمان (شريط الحالة) دائماً.
+ *
+ * الارتفاع توكن مشترك (--top-bar-height في tokens.css) لأن لافتة
+ * التحديث (global.css) تحسب إزاحتها تحته في الرئيسية كي لا تحجب
+ * مداخله. كل المواضع منطقية فينعكس الشريط تلقائياً في الإنجليزية.
+ *
+ * قاعدة الهوية: تمييز بالشكل لا بالأحمر — إلا إنذار بخلفية معكوسة،
+ * وشارة عدد التنبيهات المستحقة من هذا الاستثناء (كما كانت شارة
+ * الجرس قبل الموجة).
+ */
+.top-bar {
+  position: sticky;
+  top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  z-index: 41;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--top-bar-height, 52px);
+  padding-inline: 16px 6px;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.top-bar-title {
+  margin: 0;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: var(--font-weight-semibold, 600);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* لمس 44×44 كحد أدنى؛ الدائرة تظهر خلف الأيقونة عند التحويم والتركيز. */
+.top-bar-action {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: inherit;
+  cursor: pointer;
+}
+
+.top-bar-action:hover {
+  background: var(--color-button-bg);
+}
+
+.top-bar-action:focus,
+.top-bar-action:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: -2px;
+}
+
+.top-bar-action svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+/* شارة عدد التنبيهات المستحقة: مثبتة على زاوية زر الجرس وممدودة
+ * تلقائياً مع العدد. مرئية لنا، صامتة لقارئ الشاشة (العدد يُعلَن في
+ * اسم الزر نفسه فلا يُقرأ مرتين). */
+.top-bar-badge {
+  position: absolute;
+  top: 4px;
+  inset-inline-end: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--color-danger, #c62828);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

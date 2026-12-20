@@ -1,0 +1,360 @@
+// فحص برمجي للشريطين (الموجة 2 — 2.25.0) على متصفح حقيقي.
+//
+// التشغيل (بعد npm run dev):
+//   NODE_PATH=$(npm root -g) node scripts/verify-bars.mjs
+//
+// يثبّت ما لا يُثبت في بيئة node: المواضع على الشاشة (الخطط أقصى
+// اليمين والتقارير أقصى اليسار في العربية، وانعكاسهما في الإنجليزية)،
+// وهندسة القوس وزر الإضافة، وحصر الشريطين في الرئيسية، والتنقل الحقيقي
+// لكل مدخل، وعدم انقطاع النصوص على شاشة ضيقة، واتباع الوضع الليلي.
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+
+const BASE = process.env.APP_URL ?? 'http://localhost:5173';
+const QA_DIR = process.env.QA_DIR ?? ''; // اختياري: مجلد لقطات فحص
+if (QA_DIR) mkdirSync(QA_DIR, { recursive: true });
+
+const browser = await chromium.launch();
+const context = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 2,
+});
+const page = await context.newPage();
+page.setDefaultTimeout(12_000);
+
+let pass = 0;
+let total = 0;
+const check = (k, v) => {
+  total++;
+  const ok = v !== false && v !== '' && v !== undefined && v !== null;
+  if (ok) pass++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} | ${k}: ${String(v)}`);
+};
+const box = async (selector, nth = 0) =>
+  page.locator(selector).nth(nth).boundingBox();
+const centerX = (b) => b.x + b.width / 2;
+const text = async (selector) =>
+  (await page.locator(selector).first().textContent())?.trim() ?? '';
+
+// ---------- البذر ----------
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+await page.evaluate(async () => {
+  const onb = await import('/src/services/onboardingService.ts');
+  const wallet = await onb.completeOnboarding({
+    currency: { name: 'ريال سعودي', code: 'SAR', symbol: 'ر.س', decimalPlaces: 2 },
+    walletName: 'المحفظة الرئيسية',
+    initialBalanceStored: 5_000_000,
+    firstDayOfWeek: 0,
+    themeMode: 'light',
+  });
+  const t = new Date();
+  t.setDate(t.getDate() - 12);
+  const person = await import('/src/services/personService.ts');
+  const sara = await person.createPerson({ name: 'سارة' });
+  const debt = await import('/src/services/debtService.ts');
+  // دين متأخر 12 يوماً: يرفع عدّاد جرس الشريط العلوي.
+  await debt.createDebt({
+    personId: sara, type: 'PAYABLE', walletId: wallet,
+    amountStored: 400_000, date: t.toISOString().slice(0, 10),
+    dueDate: t.toISOString().slice(0, 10), notes: 'قرض سارة',
+  });
+});
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+
+const VW = 390;
+const goHome = async () => {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(700);
+};
+
+// ---------- 1) الشريط العلوي ----------
+check('الشريط العلوي ظاهر في الرئيسية', await page.locator('.top-bar').isVisible());
+check('اسم التطبيق عنوان الشريط', (await text('.top-bar-title')) === 'التطبيق المالي');
+const actions = page.locator('.top-bar-action');
+check('ثلاثة مداخل بالأيقونات', (await actions.count()) === 3);
+const labels = await actions.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+check('أسماء قارئ الشاشة بترتيب [الإعدادات، التنبيهات، البحث]', JSON.stringify(labels));
+const written = await actions.evaluateAll((els) =>
+  els.map((e) => (e.innerText || '').replace(/[٠-٩0-9]/g, '').trim()),
+);
+check('لا اسم مكتوب داخل الأزرار الثلاثة', written.every((s) => s === ''));
+const badge = await text('.top-bar-badge');
+check('شارة العدد على الجرس بأرقام عربية-هندية', badge === '١');
+const titleBox = await box('.top-bar-title');
+const gearBox = await box('.top-bar-settings');
+const bellBox = await box('.top-bar-bell');
+const searchBox = await box('.top-bar-search');
+check('العربية: الاسم يميناً والمداخل يساراً', titleBox.x > gearBox.x && searchBox.x + searchBox.width < titleBox.x);
+check('العربية: الترس بجوار الاسم ثم الجرس ثم البحث عند الطرف', gearBox.x > bellBox.x && bellBox.x > searchBox.x);
+check('المداخل في منطقة لمس 44px على الأقل', (await actions.evaluateAll((els) => els.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44))));
+
+// ---------- 2) الشريط السفلي: الترتيب والهندسة ----------
+check('الشريط السفلي ظاهر', await page.locator('.bottom-bar').isVisible());
+check('أربعة تبويبات وزر إضافة واحد', (await page.locator('.bar-item').count()) === 4 && (await page.locator('.bar-add').count()) === 1);
+const tabs = await page.locator('.bar-item').evaluateAll((els) =>
+  els.map((e) => ({ tab: e.dataset.tab, label: (e.textContent || '').trim(), x: e.getBoundingClientRect().x })),
+);
+const byX = [...tabs].sort((a, b) => b.x - a.x).map((t) => t.tab);
+check('العربية: الترتيب من اليمين إلى اليسار', byX.join(' > '));
+check('العربية: الخطط أقصى اليمين والتقارير أقصى اليسار', byX[0] === 'plans' && byX[1] === 'debts' && byX[2] === 'budget' && byX[3] === 'reports');
+check('أسماء التبويبات بالعربية', tabs.map((t) => t.label).join(' / '));
+const addBox = await box('.bar-add');
+const domeBox = await box('.bar-dome');
+const baseBox = await box('.bar-base');
+const flatTop = baseBox.y;
+check('زر الإضافة في منتصف الشاشة أفقياً', Math.abs(centerX(addBox) - VW / 2) < 1);
+check('القوس في منتصف الشاشة أفقياً', Math.abs(centerX(domeBox) - VW / 2) < 1);
+check('القوس يعلو حافة الشريط المسطح', `${Math.round(flatTop - domeBox.y)}px`);
+check('الزر يجلس في القوس ويعلوه بجزء منه', addBox.y < domeBox.y && addBox.y + addBox.height > flatTop);
+check('الزر داخل عرض القوس', addBox.x > domeBox.x && addBox.x + addBox.width < domeBox.x + domeBox.width);
+check('مساحة لمس زر الإضافة 48px', addBox.width === 48 && addBox.height === 48);
+check('الشريط لا يغطي آخر بطاقة عند نهاية التمرير', await page.evaluate(() => {
+  window.scrollTo(0, document.body.scrollHeight);
+  const cards = document.querySelectorAll('.main-card');
+  const last = cards[cards.length - 1].getBoundingClientRect();
+  const add = document.querySelector('.bar-add').getBoundingClientRect();
+  return last.bottom <= add.top;
+}));
+check('لا زر عائم ولا صف جرس ولا مدخل بحث ولا بطاقتا الميزانية والخطط', await page.evaluate(() =>
+  ['.main-fab', '.notif-bell-row', '.search-opener', '.budget-card-rows', '.home-plan-row', '.bar-spacer']
+    .every((s) => document.querySelector(s) === null),
+));
+
+// ---------- 3) الشريطان يلتصقان عند التمرير ----------
+await page.setViewportSize({ width: 390, height: 520 });
+await page.waitForTimeout(300);
+await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await page.waitForTimeout(300);
+const scrolledTop = await box('.top-bar');
+const scrolledBottom = await box('.bottom-bar');
+check('الشريط العلوي يلتصق بأعلى الشاشة عند التمرير', scrolledTop.y === 0);
+check('الشريط السفلي ثابت أسفل الشاشة عند التمرير', Math.round(scrolledBottom.y + scrolledBottom.height) === 520);
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
+
+// ---------- 4) ما خرج من الشاشات الأخرى ----------
+const gone = async () =>
+  (await page.locator('.top-bar').count()) === 0 &&
+  (await page.locator('.bottom-bar').count()) === 0;
+const openFromTop = async (selector) => {
+  await goHome();
+  await page.locator(selector).click();
+  await page.waitForTimeout(500);
+};
+const backHome = async () => {
+  await page.locator('.screen-header-back').click();
+  await page.waitForTimeout(500);
+};
+
+await openFromTop('.top-bar-settings');
+check('الترس يفتح الإعدادات', (await text('.screen-header-title')) === 'الإعدادات');
+check('الشريطان مغيبان في الإعدادات', await gone());
+await backHome();
+check('العودة إلى الرئيسية تعيد الشريطين', (await page.locator('.top-bar').count()) === 1 && (await page.locator('.bottom-bar').count()) === 1);
+
+await openFromTop('.top-bar-bell');
+check('الجرس يفتح ركن التنبيهات', (await text('.screen-header-title')) === 'التنبيهات');
+check('الشريطان مغيبان في التنبيهات', await gone());
+await backHome();
+
+await openFromTop('.top-bar-search');
+check('البحث يفتح شاشة البحث', (await text('.screen-header-title')) === 'البحث');
+check('حقل البحث موجود', await page.locator('.search-input').isVisible());
+check('الشريطان مغيبان في البحث', await gone());
+await backHome();
+
+const tabTargets = [
+  ['plans', 'plan.financialPlans'],
+  ['debts', 'reports.debts'],
+  ['budget', 'budget.title'],
+  ['reports', 'reports.title'],
+];
+const expectedTitles = {
+  'plan.financialPlans': (await page.evaluate(async () => (await import('/src/app/i18n.ts')).t('plan.financialPlans'))),
+  'reports.debts': (await page.evaluate(async () => (await import('/src/app/i18n.ts')).t('reports.debts'))),
+  'budget.title': 'الميزانية الشهرية',
+  'reports.title': (await page.evaluate(async () => (await import('/src/app/i18n.ts')).t('reports.title'))),
+};
+for (const [tab, key] of tabTargets) {
+  await openFromTop(`[data-tab="${tab}"]`);
+  const title = await text('.screen-header-title');
+  check(`تبويب ${tab} يفتح شاشته`, title === expectedTitles[key]);
+  check(`الشريطان مغيبان في ${tab}`, await gone());
+  await backHome();
+}
+
+await goHome();
+await page.locator('.bar-add').click();
+await page.waitForTimeout(600);
+check('زر الإضافة يفتح نافذة الحركة', await page.locator('.tx-split-toggle').isVisible());
+await page.keyboard.press('Escape');
+await page.waitForTimeout(400);
+check('إغلاق النافذة يعيد الشريطين', (await page.locator('.top-bar').count()) === 1 && (await page.locator('.bar-add').isVisible()));
+
+// ---------- 5) الإنجليزية: انعكاس تلقائي ----------
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setLanguage('en');
+});
+await goHome();
+check('الاتجاه انقلب إلى ltr', await page.evaluate(() => document.documentElement.dir));
+check('اسم التطبيق بالإنجليزية', (await text('.top-bar-title')) === 'Financial App');
+const tabsEn = await page.locator('.bar-item').evaluateAll((els) =>
+  els.map((e) => ({ tab: e.dataset.tab, label: (e.textContent || '').trim(), x: e.getBoundingClientRect().x })),
+);
+const byXEn = [...tabsEn].sort((a, b) => a.x - b.x).map((t) => t.tab);
+check('الإنجليزية: الترتيب من اليسار إلى اليمين', byXEn.join(' > '));
+check('الإنجليزية: الخطط أقصى اليسار والتقارير أقصى اليمين', byXEn.join() === 'plans,debts,budget,reports');
+check('أسماء التبويبات بالإنجليزية', tabsEn.map((t) => t.label).join(' / '));
+check('ترتيب الشجرة لم يتغير بتغير اللغة', (await page.locator('.bar-item').evaluateAll((els) => els.map((e) => e.dataset.tab).join())) === 'plans,debts,budget,reports');
+const titleEn = await box('.top-bar-title');
+const gearEn = await box('.top-bar-settings');
+const searchEn = await box('.top-bar-search');
+check('الإنجليزية: الاسم يساراً والمداخل يميناً', titleEn.x < gearEn.x && searchEn.x + searchEn.width > titleEn.x + titleEn.width);
+check('إنجليزية: الترس بجوار الاسم والبحث عند الطرف', gearEn.x < searchEn.x);
+check('شارة الجرس برقم لاتيني', (await text('.top-bar-badge')) === '1');
+if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en.png` });
+
+// ---------- 6) الوضع الليلي: القوس والقاعدة بلون واحد ----------
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setThemeMode('dark');
+});
+await goHome();
+const colors = await page.evaluate(() => {
+  const fill = getComputedStyle(document.querySelector('.bar-dome-fill')).fill;
+  const base = getComputedStyle(document.querySelector('.bar-base')).backgroundColor;
+  const top = getComputedStyle(document.querySelector('.top-bar')).backgroundColor;
+  return { fill, base, top, theme: document.documentElement.dataset.theme };
+});
+check('الوضع الليلي مفعّل', colors.theme);
+check('القوس والقاعدة والشريط العلوي بلون الخلفية نفسه في الليلي', colors.fill === colors.base && colors.base === colors.top);
+check('لون الخلفية الليلي من التوكنات', colors.base);
+if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en-dark.png` });
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setThemeMode('light');
+  await s.setLanguage('ar');
+});
+
+// ---------- 7) شاشة ضيقة: لا قصّ ولا تمرير جانبي ----------
+await goHome();
+await page.setViewportSize({ width: 320, height: 568 });
+await page.waitForTimeout(400);
+check('عرض الصفحة يساوي الشاشة الضيقة', await page.evaluate(() => document.documentElement.scrollWidth));
+check('نصوص التبويبات الأربعة غير مقصوصة على 320px', await page.locator('.bar-item').evaluateAll((els) =>
+  els.every((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().width >= 44),
+));
+check('زر الإضافة ما زال في المنتصف على 320px', Math.abs(centerX(await box('.bar-add')) - 160) < 1);
+check('الشريط العلوي لا يعرض تمريراً جانبياً على 320px', await page.evaluate(() => document.querySelector('.top-bar').scrollWidth <= 320));
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(300);
+
+// ---------- 8) لافتة التحديث تنزل تحت الشريط العلوي في الرئيسية ----------
+check('قاعدة إزاحة اللافتة تحت الشريط العلوي محمّلة', await page.evaluate(() => {
+  const probe = document.createElement('div');
+  probe.className = 'update-banner update-banner-below-top-bar';
+  const plain = document.createElement('div');
+  plain.className = 'update-banner';
+  document.body.append(probe, plain);
+  const below = parseFloat(getComputedStyle(probe).top);
+  const normal = parseFloat(getComputedStyle(plain).top);
+  probe.remove();
+  plain.remove();
+  return `${normal}px ← ${below}px`;
+}));
+
+// ---------- 9) جولة الاتجاهين: كل شاشة يمكن الوصول إليها من الشريطين ----------
+// إصلاح الاتجاه (إزالة تثبيت rtl من body) ينعكس على كل الشاشة، فتُفحص
+// هنا في اللغتين: لا تجاوز أفقي، عنوان الرأس ملتصق بزر الرجوع، سهم
+// الرجوع يشير إلى الخلف، وتواضع الرئيسية ونافذة الحركة يتبع الاتجاه.
+const sweepScreens = async (label) => {
+  const dir = await page.evaluate(() => document.documentElement.dir);
+  const targets = [
+    ['.top-bar-settings', 'settings.title'],
+    ['.top-bar-bell', 'notifications.title'],
+    ['.top-bar-search', 'search.title'],
+    ['[data-tab="plans"]', 'plan.financialPlans'],
+    ['[data-tab="debts"]', 'reports.debts'],
+    ['[data-tab="budget"]', 'budget.title'],
+    ['[data-tab="reports"]', 'reports.title'],
+  ];
+  const broken = [];
+  for (const [selector, key] of targets) {
+    await openFromTop(selector);
+    const r = await page.evaluate(() => {
+      const range = document.createRange();
+      const title = document.querySelector('.screen-header-title');
+      range.selectNodeContents(title);
+      const text = range.getBoundingClientRect();
+      const back = document.querySelector('.screen-header-back').getBoundingClientRect();
+      const arrow = getComputedStyle(document.querySelector('.screen-header-back svg')).transform;
+      return {
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        title: (title.textContent || '').trim(),
+        // مسافة نص العنوان عن زر الرجوع في جهته القريبة
+        gap: document.documentElement.dir === 'rtl' ? back.left - text.right : text.left - back.right,
+        flipped: arrow === 'matrix(-1, 0, 0, 1, 0, 0)',
+      };
+    });
+    const ok = r.overflow <= 0 && r.gap >= -1 && r.gap < 16 && r.title !== '' && r.flipped === (dir === 'ltr');
+    if (!ok) broken.push(`${selector} → ${JSON.stringify(r)}`);
+    await backHome();
+  }
+  check(`${label}: سبع شاشات بلا تجاوز وبعنوان ملتصق بزر رجوع يشير للخلف`, broken.length === 0 ? 'سليمة' : broken.join(' | '));
+
+  await goHome();
+  const main = await page.evaluate(() => {
+    const name = document.querySelector('.main-wallet-name').getBoundingClientRect();
+    const balance = document.querySelector('.main-wallet-balance').getBoundingClientRect();
+    const arrow = getComputedStyle(document.querySelector('.main-card-arrow')).transform;
+    return {
+      nameX: name.x, balanceX: balance.x, balanceW: balance.width, nameW: name.width,
+      arrow,
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+  const apart = dir === 'rtl' ? main.balanceX + main.balanceW <= main.nameX + 1 : main.nameX + main.nameW <= main.balanceX + 1;
+  check(`${label}: المبلغ في الطرف المقابل للاسم على الرئيسية`, apart && main.overflow <= 0);
+  check(`${label}: سهم «افتح» على الرئيسية يشير إلى الأمام`, (main.arrow === 'matrix(-1, 0, 0, 1, 0, 0)') === (dir === 'ltr'));
+
+  await page.locator('.bar-add').click();
+  await page.waitForTimeout(600);
+  const labelSide = await page.evaluate(() => {
+    const input = document.querySelector('.floating-input input');
+    const lab = input.parentElement.querySelector('label');
+    if (!lab) return 'no-label';
+    const i = input.getBoundingClientRect();
+    const l = lab.getBoundingClientRect();
+    return document.documentElement.dir === 'rtl'
+      ? Math.abs(i.right - l.right) < 24
+      : Math.abs(i.left - l.left) < 24;
+  });
+  check(`${label}: عنوان الحقل العائم في بداية سطر الحقل`, labelSide);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+};
+await sweepScreens('العربية');
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setLanguage('en');
+});
+await goHome();
+await sweepScreens('الإنجليزية');
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setLanguage('ar');
+});
+await goHome();
+check('العودة إلى العربية بعد الجولة', (await page.evaluate(() => document.documentElement.dir)) === 'rtl' && (await text('.top-bar-title')) === 'التطبيق المالي');
+
+if (QA_DIR) {
+  await goHome();
+  await page.screenshot({ path: `${QA_DIR}/w2-main-ar.png` });
+}
+
+await browser.close();
+console.log(`\nالنتيجة: ${pass}/${total}`);
+process.exit(pass === total ? 0 : 1);

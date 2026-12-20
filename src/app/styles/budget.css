@@ -1,63 +1,10 @@
 /*
- * تنسيقات الميزانية الشهرية (ع5.3 — 02_ui_spec_2.11.0) — بطاقة
- * الرئيسية وشاشة الميزانية ونافذتها. كل الألوان من متغيرات الهوية
- * (tokens.css) إلا الكهرماني البسيط لحالة 80%.
+ * تنسيقات الميزانية الشهرية (ع5.3 — 02_ui_spec_2.11.0) — شاشة
+ * الميزانية ونافذتها. كل الألوان من متغيرات الهوية (tokens.css) إلا
+ * الكهرماني البسيط لحالة 80%. بطاقة الرئيسية ومدخل البحث اللذان كانا
+ * هنا أُخرجا من سطح الرئيسية في 2.25.0 (الموجة 2): الميزانية تبويب
+ * في الشريط السفلي والبحث مدخل في الشريط العلوي.
  */
-
-/* ---------- بطاقة الرئيسية ---------- */
-
-.budget-card-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.budget-card-pair {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.budget-card-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-}
-
-.budget-card-label {
-  color: var(--color-fg-muted);
-}
-
-.budget-card-over {
-  color: var(--color-expense);
-  font-weight: 600;
-}
-
-.budget-card-hint {
-  color: var(--color-fg-muted);
-  font-size: 13px;
-  padding: 4px 0 2px;
-}
-
-/* ---------- مدخل البحث على الرئيسية ---------- */
-
-.search-opener {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-bg);
-  color: var(--color-fg-muted);
-  font-family: inherit;
-  font-size: 14px;
-  text-align: start;
-  cursor: text;
-}
 
 /* ---------- شاشة الميزانية ---------- */
 

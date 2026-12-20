@@ -235,24 +235,26 @@ const seed = await page.evaluate(async () => {
 console.log('بذر:', JSON.stringify(seed));
 if (seed.crossNotes?.length) console.warn(seed.crossNotes.join('\n'));
 
-// الرئيسية بعد البذر (ع6 — مواصفة 2.13.0 §6): البطاقات مع شرائط
-// الخطط الجديدة، ثم نافذة إضافة الحركة من زر + العائم.
+// الرئيسية بعد البذر (الموجة 2 — 2.25.0): الشريط العلوي (الاسم وثلاث
+// أيقونات) والسفلي بقوسه وزر الإضافة فيه، وبطاقة المحافظ وحركات اليوم.
 await home();
 await shot('main.png');
 
-// 0-ب) ركن التنبيهات (2.18.0 §4): الرئيسية ← الجرس — القاعدة
-// المستحقة والدين المتأخر ودفعة الخطة المطلوبة بشارتها على الرئيسية.
-// (قبل فتح نافذة الحركة كي لا يحجب الغطاء الجرس.)
-await page.locator('.notif-bell-row').click();
+// 0-ب) ركن التنبيهات (2.18.0 §4): الرئيسية ← جرس الشريط العلوي —
+// القاعدة المستحقة والدين المتأخر ودفعة الخطة المطلوبة بشارة عدّها
+// على الجرس. (قبل فتح نافذة الحركة كي لا يحجب الغطاء الشريطين.)
+await page.locator('.top-bar-bell').click();
 await page.waitForTimeout(400);
 await shot('notifications.png');
 await home();
 
-await page.locator('.main-fab').click();
+await page.locator('.bar-add').click();
 await page.waitForTimeout(400);
 await shot('add-transaction.png');
 
 // ---------- التنقل والالتقاط ----------
+// التبويبات بمحدداتها الثابتة (data-tab) لا بأرقامها الترتيبية: ترتيب
+// الشريط تغيّر في 2.25.0 [الخطط، الديون، +، الميزانية، التقارير].
 // 1) نظرة المحافظ: الرئيسية ← رأس بطاقة «المحافظ»
 await home();
 await page.getByRole('button', { name: 'المحافظ' }).click();
@@ -260,19 +262,19 @@ await shot('wallets-overview.png');
 
 // 2) تفاصيل الدين: الرئيسية ← الديون ← أول دين (اسم الشخص مضمون بالبذر)
 await home();
-await page.locator('.bar-item').nth(1).click();
+await page.locator('[data-tab="debts"]').click();
 await page.waitForTimeout(400);
 await page.getByText('أحمد').first().click();
 await shot('debt-details.png');
 
 // قائمة الديون (مكمّل خطوة 2): من الرئيسية ← تبويب الديون.
 await home();
-await page.locator('.bar-item').nth(1).click();
+await page.locator('[data-tab="debts"]').click();
 await shot('debts.png');
 
 // 3) الخطط وتفاصيلها
 await home();
-await page.locator('.bar-item').nth(2).click();
+await page.locator('[data-tab="plans"]').click();
 await shot('plans.png');
 await page.getByText('ادخار للصيف').first().click();
 await shot('plan-details.png');
@@ -280,12 +282,12 @@ await shot('plan-details.png');
 // 3-ب) الجدولة اليدوية (2.14.0 §5): تفاصيل الخطة اليدوية بأحوال
 // دفعاتها، ثم حوار الإنشاء بمحرّر الدفعات اليدوي.
 await home();
-await page.locator('.bar-item').nth(2).click();
+await page.locator('[data-tab="plans"]').click();
 await page.getByText('جمعية الحي').first().click();
 await shot('manual-plan-details.png');
 
 await home();
-await page.locator('.bar-item').nth(2).click();
+await page.locator('[data-tab="plans"]').click();
 await page.getByRole('button', { name: '+ إضافة خطة' }).click();
 await page.waitForTimeout(300);
 await page
@@ -302,7 +304,7 @@ await shot('plan-dialog-manual.png');
 // (النوع والفاصل والعدد تتعبى أمامه)، ثم نافذة الإدارة بقالب
 // البذر الخاص وزر حذفه ونموذج الإنشاء.
 await home();
-await page.locator('.bar-item').nth(2).click();
+await page.locator('[data-tab="plans"]').click();
 await page.getByRole('button', { name: '+ إضافة خطة' }).click();
 await page.waitForTimeout(300);
 await page
@@ -322,11 +324,11 @@ await shot('plan-templates-manage.png');
 // 4) التقارير الأربعة: بطاقات ReportsScreen بترتيبها المعلن
 // شاشة التقارير نفسها (البطاقات الأربع) قبل فتح كل تقرير.
 await home();
-await page.locator('.bar-item').nth(3).click();
+await page.locator('[data-tab="reports"]').click();
 await shot('reports.png');
 for (let i = 0; i < 4; i++) {
   await home();
-  await page.locator('.bar-item').nth(3).click();
+  await page.locator('[data-tab="reports"]').click();
   await page.waitForTimeout(400);
   const label = await page.locator('[role="button"]').nth(i).textContent();
   console.log('تقرير', i, '=', label?.trim());
@@ -371,23 +373,25 @@ await page.locator('.recurring-entry').click();
 await page.waitForTimeout(300);
 await shot('recurring.png');
 
-// 6) الميزانية الشهرية (ع5.3): الرئيسية ← رأس بطاقة الميزانية
+// 6) الميزانية الشهرية: تبويبها في الشريط السفلي (2.25.0)
 await home();
-await page.getByRole('button', { name: /الميزانية الشهرية/ }).click();
+await page.locator('[data-tab="budget"]').click();
 await shot('budget.png');
 
-// 7) البحث بالكلمة (ع4.1): الرئيسية ← مدخل البحث ← استعلام «احمد»
-// بلا همزة — يبرز التطبيع العربي المعلن في المواصفة §4.
+// 7) البحث بالكلمة (ع4.1): الرئيسية ← أيقونة البحث في الشريط العلوي
+// (2.25.0) ← استعلام «احمد» بلا همزة — يبرز التطبيع العربي المعلن
+// في المواصفة §4.
 await home();
-await page.locator('.search-opener').click();
+await page.locator('.top-bar-search').click();
 await page.locator('.search-input').fill('احمد');
 await page.waitForTimeout(600);
 await shot('search.png');
 
-// الإعدادات (ع7 — مواصفة 2.13.0 §6): تبويب عمومي بمنتقي اللغة
-// المميّز بتغطية الإنجليزية الجزئية — أول بند في الشريط السفلي.
+// الإعدادات (ع7 — مواصفة 2.13.0 §6): أيقونة الترس في الشريط العلوي
+// (2.25.0 — كانت تبويباً أول الشريط السفلي) بمنتقي اللغة المميّز
+// بتغطية الإنجليزية الكاملة.
 await home();
-await page.locator('.bar-item').nth(0).click();
+await page.locator('.top-bar-settings').click();
 await page.waitForTimeout(700);
 // أقسام الوسوم وتذكير الديون بعد قفل التطبيق — أسفل الشاشة الأولى؛
 // تمرير الصفحة حتى تقع المنطقة في الإطار (فحص عيني من 2.21.0).

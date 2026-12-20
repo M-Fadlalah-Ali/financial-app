@@ -5,10 +5,12 @@
 }
 
 .main-body {
-  /* تعويض الشريط السفلي الثابت + منطقة الأمان (ب8) */
+  /* تعويض الشريط السفلي الثابت: أطول نقطة فيه أعلى زر الإضافة في
+     القوس الأوسط (100px — هندسة 2.25.0 في bottom-bar.css) مع متنفس،
+     زائد منطقة الأمان */
   padding: 12px 16px;
   padding-bottom: calc(
-    100px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    116px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
   );
   flex: 1;
 }
@@ -39,7 +41,9 @@
   margin-bottom: 10px;
   border-bottom: 1px solid var(--color-border);
   cursor: pointer;
-  text-align: right;
+  /* start لا right (2.25.0): يتبع اتجاه السطر فيرسم يميناً في العربية
+   * ويساراً في الإنجليزية */
+  text-align: start;
   outline: none;
   box-shadow: none;
   appearance: none;
@@ -60,31 +64,15 @@
 }
 
 .main-card-arrow {
+  display: inline-block;
   font-size: 14px;
   color: var(--color-fg-muted);
 }
 
-/* ---------- FAB ---------- */
-
-.main-fab {
-  position: fixed;
-  /* علة مثبتة في اختبار 2.9.0: كان bottom=8px وz-index=30 والشريط السفلي
-     z-index=40 يغطيه فلا يُنقر منه إطلاقاً — يطفو الآن فوق الشريط بوضوح. */
-  bottom: calc(76px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
-  left: 50%;
-  transform: translateX(-50%);
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--color-fg);
-  color: var(--color-bg);
-  border: none;
-  cursor: pointer;
-  z-index: 45;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+/* سهم «افتح» يشير إلى طرف السطر البعيد: يساراً في العربية، ويميناً في
+ * الإنجليزية بانعكاسه — 2.25.0 */
+html[dir='ltr'] .main-card-arrow {
+  transform: scaleX(-1);
 }
 
 /* ---------- Wallet rows ---------- */
@@ -107,7 +95,10 @@
 
 .main-wallet-balance {
   font-size: 15px;
+  /* المبلغ في طرف السطر المقابل للاسم: يساراً في العربية ويميناً في
+   * الإنجليزية (2.25.0). السطر الأول احتياط لمتصفح لا يعرف end. */
   text-align: left;
+  text-align: end;
 }
 
 .main-totals {
@@ -256,6 +247,7 @@
   font-size: 15px;
   font-weight: var(--font-weight-semibold, 600);
   text-align: left;
+  text-align: end;
 }
 
 .wo-wallets {
@@ -319,53 +311,4 @@
   cursor: pointer;
   padding: 4px 6px;
   line-height: 1;
-}
-
-/* بطاقة الخطط على الرئيسية (ع6 — مواصفة 2.13.0 §3) — شرائط تقدم
-   مصغرة بنمط plan-progress في شاشة الخطط نفسه. */
-.home-plan-row {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.home-plan-row:last-child {
-  border-bottom: none;
-}
-
-.home-plan-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-  gap: 8px;
-}
-
-.home-plan-name {
-  font-size: 14px;
-}
-
-.home-plan-count {
-  font-size: 13px;
-  color: var(--color-fg-muted);
-  white-space: nowrap;
-}
-
-.home-plan-bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--color-button-bg);
-  overflow: hidden;
-}
-
-.home-plan-fill {
-  height: 100%;
-  background: var(--color-fg);
-  border-radius: 3px;
-  transition: width 0.2s ease;
-}
-
-.home-plan-more {
-  padding-top: 8px;
-  font-size: 13px;
-  color: var(--color-fg-muted);
 }

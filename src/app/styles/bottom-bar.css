@@ -1,46 +1,131 @@
 /**
  * الشريط السفلي مثبّت أسفل الشاشة دائماً (ملاحظة صاحب المشروع ⑧):
- * كان في تدفق الصفحة فيختفي تحت الطيّ على أجهزة يٌعِدّ WebView
+ * كان في تدفق الصفحة فيختفي تحت الطيّ على أجهزة يُعدّ WebView
  * المقيس فيها. تثبيته بإطار الشاشة يضمن ظهوره قبل أي تمرير.
- * الزر العائم يقف فوق فراغ .bar-spacer — نتركه علاقة طبقات بعد الزر.
+ *
+ * الموجة 2 (ملاحظة المالك ٢): لا زر عائم بعد اليوم — القاعدة المسطحة
+ * يرتفع حدّها الأوسط في قوس (SVG) يجلس عليه زر الإضافة.
+ *
+ * هندسة الطبقات (كل القيم من أسفل الشاشة):
+ *   · القاعدة: ارتفاع --bar-flat فوق منطقة الأمان، وحدّها العلوي بكسل
+ *     واحد عند حافة --bar-flat.
+ *   · القوس: SVG بارتفاع 30px قاعدته عند (--bar-flat − 1px)، فخطّه
+ *     الطرفي عند الحافة نفسها تماماً حيث حدّ القاعدة — فيلتحمان في
+ *     خط واحد متصل، وامتلاء القوس يستر حدّ القاعدة تحته فلا يظهر
+ *     خطّان. قمة القوس نحو 28px فوق حافة القاعدة.
+ *   · زر الإضافة: 48px، قاعدته 4px تحت حافة القاعدة، فيعلو نحو 16px
+ *     فوق قمة القوس ويجلس بقية جسمه فيه.
+ * توليفة القيم الثلاث متسقة: أطول نقطة في الشريط هي أعلى الزر عند
+ * 100px، و.padding-bottom في main.css (116px) يترك فوقها متنفساً.
  */
 .bottom-bar {
+  --bar-flat: 56px;
+  --bar-safe: var(
+    --safe-area-inset-bottom,
+    env(safe-area-inset-bottom, 0px)
+  );
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
   z-index: 40;
+}
+
+.bar-base {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--bar-flat) + var(--bar-safe));
+  background: var(--color-bg);
+  border-top: 1px solid var(--color-border);
+}
+
+.bar-dome {
+  position: absolute;
+  bottom: calc(var(--bar-flat) - 1px + var(--bar-safe));
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  width: 160px;
+  height: 30px;
+}
+
+.bar-dome-fill {
+  fill: var(--color-bg);
+}
+
+.bar-dome-line {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.bar-items {
+  position: relative;
   display: flex;
   flex-direction: row;
-  justify-content: center;
   align-items: stretch;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-bg);
-  /* احترام منطقة الإيماءات السفلية في أندرويد والإيفون */
-  padding-bottom: var(
-    --safe-area-inset-bottom,
-    env(safe-area-inset-bottom, 0px)
-  );
+  height: calc(var(--bar-flat) + var(--bar-safe));
+  padding-bottom: var(--bar-safe);
 }
 
 .bar-item {
-  flex: 0 1 auto;
+  flex: 1 1 0;
+  min-width: 0;
   background: transparent;
   border: none;
   color: inherit;
   font: inherit;
   font-size: 12px;
-  padding: 10px 16px;
+  padding: 0 2px;
   cursor: pointer;
   text-align: center;
+  white-space: nowrap;
 }
 
 .bar-item:hover {
   background: var(--color-button-bg);
 }
 
-/* فراغ في المنتصف بحجم الزر العائم. */
-.bar-spacer {
-  width: 85px;
-  flex-shrink: 0;
+.bar-item:focus,
+.bar-item:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: -2px;
+}
+
+/* موضع القوس في السطر: عرضه أضيق من القوس نفسه (160px) لأن القوس
+ * يعلو حافة القاعدة ولا يزاحم نصوص التبويبات التي تحته. */
+.bar-add-slot {
+  flex: 0 0 88px;
+}
+
+.bar-add {
+  position: absolute;
+  bottom: calc(52px + var(--bar-safe));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--color-fg);
+  color: var(--color-bg);
+  cursor: pointer;
+}
+
+.bar-add svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.bar-add:focus,
+.bar-add:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 3px;
 }
