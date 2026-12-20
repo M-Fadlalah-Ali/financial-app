@@ -22,6 +22,7 @@ import { DebtsReportScreen } from './app/screens/DebtsReportScreen';
 import { EventLogScreen } from './app/screens/EventLogScreen';
 import { RecurringScreen } from './app/screens/RecurringScreen';
 import { NotificationsScreen } from './app/screens/NotificationsScreen';
+import { NotifDrawer } from './app/components/NotifDrawer';
 import { WalletsOverviewScreen } from './app/screens/WalletsOverviewScreen';
 import { BudgetScreen } from './app/screens/BudgetScreen';
 import { SearchScreen } from './app/screens/SearchScreen';
@@ -141,7 +142,18 @@ export function App() {
   const lastBackAtRef = useRef(0);
   const exitHintTimerRef = useRef<number | undefined>(undefined);
 
+  // الموجة 4 (2.28.0): درج التنبيهات في الشاشة الرئيسية — يفتحه الجرس
+  // بدل الانتقال إلى الشاشة الكاملة (التي تبقى خلف «عرض الكل» في الدرج).
+  const [notifDrawerOpen, setNotifDrawerOpen] = useState(false);
+  const notifDrawerOpenRef = useRef(notifDrawerOpen);
+  notifDrawerOpenRef.current = notifDrawerOpen;
+
   const handleBack = useCallback(() => {
+    // د2: زر الرجوع يغلق الدرج أولاً — وما دام مفتوحاً لا يخرج من التطبيق.
+    if (notifDrawerOpenRef.current) {
+      setNotifDrawerOpen(false);
+      return;
+    }
     const parent = parentOf(screenRef.current);
     if (parent) {
       setScreen(parent);
@@ -217,7 +229,8 @@ export function App() {
           onOpenSettings={() => setScreen({ kind: 'settings' })}
           onOpenSearch={() => setScreen({ kind: 'search' })}
           onOpenAdd={() => setTxOpen(true)}
-          onOpenNotifications={() => setScreen({ kind: 'notifications' })}
+          // الموجة 4: الجرس يفتح الدرج — والشاشة الكاملة خلف «عرض الكل».
+          onOpenNotifications={() => setNotifDrawerOpen(true)}
         />
       );
       break;
@@ -386,6 +399,49 @@ export function App() {
             <div className="exit-hint" role="status">
               {t('common.exitHint')}
             </div>
+          )}
+          {/* الموجة 4: الدرج فوق الشاشة الرئيسية وتحت النوافذ، مع طبقة
+              خلفية شفافة تُغلق بالضغط عليها (د2). يُركَّب شرطياً كالحوارات
+              (د3) فلا استعلامات حية وهو مغلق. */}
+          {notifDrawerOpen && screen.kind === 'main' && onboardingDone === true && (
+            <>
+              <div
+                className="notif-drawer-backdrop"
+                aria-hidden="true"
+                onClick={() => setNotifDrawerOpen(false)}
+              />
+              <NotifDrawer
+                onClose={() => setNotifDrawerOpen(false)}
+                onOpenAll={() => {
+                  setNotifDrawerOpen(false);
+                  setScreen({ kind: 'notifications' });
+                }}
+                onOpenRecurring={() => {
+                  setNotifDrawerOpen(false);
+                  setScreen({ kind: 'recurring' });
+                }}
+                onOpenDebt={(debtId) => {
+                  setNotifDrawerOpen(false);
+                  setScreen({
+                    kind: 'debtDetails',
+                    debtId,
+                    from: 'notifications',
+                  });
+                }}
+                onOpenPlan={(planId) => {
+                  setNotifDrawerOpen(false);
+                  setScreen({
+                    kind: 'planDetails',
+                    planId,
+                    from: 'notifications',
+                  });
+                }}
+                onOpenSettings={() => {
+                  setNotifDrawerOpen(false);
+                  setScreen({ kind: 'settings' });
+                }}
+              />
+            </>
           )}
           {/* د3: تركيب شرطي — حوار مغلق لا يشغّل استعلاماته الحيّة */}
           {txOpen && (

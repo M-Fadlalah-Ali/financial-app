@@ -269,7 +269,9 @@ export function TransfersReportScreen({ onBack }: Props) {
 
                   <div className="tr-row-path">
                     <span className="tr-row-path-names">
-                      {src?.name ?? '—'} ← {dst?.name ?? '—'}
+                      {/* الموجة 4: المصدر أولاً ثم سهم التدفق المشترك الذي
+                          يقلبه اتجاه السطر (كان حرفاً ثابتاً ←). */}
+                      {src?.name ?? '—'} <span className="flow-arrow" aria-hidden="true">→</span> {dst?.name ?? '—'}
                     </span>
                   </div>
 

@@ -414,6 +414,26 @@ export const STRINGS: Record<string, Entry> = {
     ar: 'لا تنبيهات — كل شيء تحت السيطرة.',
     en: 'No alerts — everything is under control.',
   },
+
+  /* درج التنبيهات (الموجة 4 — 2.28.0) */
+  'notifDrawer.title': { ar: 'التنبيهات', en: 'Alerts' },
+  'notifDrawer.close': { ar: 'إغلاق درج التنبيهات', en: 'Close the alerts drawer' },
+  'notifDrawer.now': { ar: 'يحتاج انتباهك', en: 'Needs your attention' },
+  'notifDrawer.viewAll': { ar: 'عرض الكل', en: 'View all' },
+  'notifDrawer.logTitle': { ar: 'سجل الأحداث', en: 'Activity log' },
+  'notifDrawer.logEmpty': {
+    ar: 'لا أحداث بعد — ما يفعله التطبيق في الخلفية يُسجَّل هنا.',
+    en: 'No events yet — background activity will be recorded here.',
+  },
+  'notifDrawer.event.debtRemindersScheduled': {
+    ar: 'ذُكِّرت اليوم بديون: {names}',
+    en: 'Debt reminders scheduled today: {names}',
+  },
+  'notifDrawer.event.notificationPermissionMissing': {
+    ar: 'تذكير الديون مفعّل لكن إذن الإشعارات غير ممنوح — افتح الإعدادات لمنحه.',
+    en: 'Debt reminders are on but notification permission is missing — open Settings to grant it.',
+  },
+  'notifDrawer.openSettings': { ar: 'فتح الإعدادات', en: 'Open Settings' },
   'notifications.section.recurring': {
     ar: 'حركات متكررة مستحقة',
     en: 'Due recurring transactions',

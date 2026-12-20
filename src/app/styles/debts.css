@@ -101,6 +101,7 @@
   font-size: 15px;
   font-weight: 500;
   text-align: left;
+  text-align: end;
 }
 
 .debt-details-notes {
@@ -108,6 +109,7 @@
   font-weight: 400;
   color: var(--color-fg-muted);
   text-align: left;
+  text-align: end;
   word-break: break-word;
 }
 
@@ -147,6 +149,7 @@
   font-size: 15px;
   font-weight: 600;
   text-align: left;
+  text-align: end;
 }
 
 .payment-row-sub {

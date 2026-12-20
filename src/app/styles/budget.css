@@ -27,6 +27,23 @@
   cursor: pointer;
 }
 
+/* الموجة 4 (د8، س5): سهما الشهر يشيران إلى جهتيهما الخارجية. الرمزان
+ * ‹ و› صحيحان في الإنجليزية (السابق يساراً يشير يساراً، واللاحق
+ * يميناً يشير يميناً)؛ وفي العربية يجلس «السابق» يميناً و«التالي»
+ * يساراً فكانا يشيران إلى الداخل — القلب في العربية وحدها يوجههما
+ * إلى الخارج في اللغتين. */
+.nav-arrow-outward,
+.nav-arrow-inward {
+  display: inline-block;
+  font-size: 20px;
+  line-height: 1;
+}
+
+html[dir='rtl'] .nav-arrow-outward,
+html[dir='rtl'] .nav-arrow-inward {
+  transform: scaleX(-1);
+}
+
 .budget-month-label {
   font-size: 16px;
   font-weight: 600;

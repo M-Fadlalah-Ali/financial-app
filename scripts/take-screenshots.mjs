@@ -243,12 +243,15 @@ if (seed.crossNotes?.length) console.warn(seed.crossNotes.join('\n'));
 await home();
 await shot('main.png');
 
-// 0-ب) ركن التنبيهات (2.18.0 §4): الرئيسية ← جرس الشريط العلوي —
-// القاعدة المستحقة والدين المتأخر ودفعة الخطة المطلوبة بشارة عدّها
-// على الجرس. (قبل فتح نافذة الحركة كي لا يحجب الغطاء الشريطين.)
+// 0-ب) درج التنبيهات (الموجة 4 — 2.28.0): الرئيسية ← جرس الشريط العلوي
+// يفتح الدرج الجزئي — قسم «يحتاج انتباهك» (القاعدة المستحقة والدين
+// المتأخر ودفعة الخطة) وسجل الأحداث في الأسفل. (قبل فتح نافذة الحركة
+// كي لا يحجب الغطاء الشريطين.)
 await page.locator('.top-bar-bell').click();
-await page.waitForTimeout(400);
+await page.waitForTimeout(600);
 await shot('notifications.png');
+await page.locator('.notif-drawer-close').click();
+await page.waitForTimeout(300);
 await home();
 
 await page.locator('.bar-add').click();

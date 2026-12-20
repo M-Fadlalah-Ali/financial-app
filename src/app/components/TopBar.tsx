@@ -80,8 +80,12 @@ export function TopBar({
             <path d="M13.7 21a2 2 0 0 1-3.4 0" />
           </svg>
           {notifCount > 0 && (
+            /* الموجة 4 (د1): عرض العدد بسقف 99+ — الاسم لقارئ الشاشة
+               يبقى على العدد الحقيقي الكامل (أسفل هذا العنصر). */
             <span className="top-bar-badge" aria-hidden="true">
-              {toDisplayDigits(String(notifCount))}
+              {toDisplayDigits(
+                notifCount > 99 ? '99+' : String(notifCount),
+              )}
             </span>
           )}
         </button>

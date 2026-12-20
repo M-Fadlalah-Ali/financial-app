@@ -179,8 +179,15 @@ export function SearchScreen({
                           </div>
                           <div className="event-row-subtitle">
                             {hit.walletName}
-                            {hit.destinationWalletName &&
-                              ` → ${hit.destinationWalletName}`}
+                            {/* الموجة 4: سهم التدفق عنصر مستقل يقلبه اتجاه
+                                السطر — الرمز واحد دائماً والمصدر أولاً. */}
+                            {hit.destinationWalletName && (
+                              <>
+                                <span className="flow-arrow" aria-hidden="true">→</span>
+                                {' '}
+                                {hit.destinationWalletName}
+                              </>
+                            )}
                             {hit.categoryName && ` · ${hit.categoryName}`}
                             {e.notes && ` · ${e.notes}`}
                           </div>

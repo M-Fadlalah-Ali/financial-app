@@ -8,6 +8,7 @@ import {
   isDebtRemindersEnabled,
 } from './settingsService';
 import { daysBetweenISO } from './notificationsService';
+import { recordBackgroundEvent } from './notificationLogService';
 import type { ReminderChannel, ReminderItem } from './reminderChannel';
 import { t } from '../app/i18n';
 
@@ -178,6 +179,10 @@ export interface ReminderRunResult {
  * شُغِّل اليوم سابقاً → قف (عديم الازدواج)؛ وإلا احسب، استبعد
  * المذكَّرَين بتاريخ استحقاقه نفسه، جدول عبر القناة، وسجل المذكَّرين
  * واليوم — الإخفاق الأخير قفلة إما-كلا في سباق الفتح المتكرر.
+ *
+ * الموجة 4 §3.5: النتيجة تكتب حدثاً في سجل الخلفية — حدث جدولة عند
+ * التذكير الفعلي، وحدث نقص الإذن عند التوقف بسببه (مرة واحدة يومياً
+ * بقاعدة الدمج) — ولا يُكتب شيء في بقية الحالات.
  */
 export async function runDailyCheck(
   channel: ReminderChannel,
@@ -188,6 +193,8 @@ export async function runDailyCheck(
     return { ...zero, blocked: 'disabled' };
   }
   if ((await channel.checkPermission()) !== 'granted') {
+    const nowFull = new Date().toISOString();
+    await recordBackgroundEvent('notificationPermissionMissing', {}, nowFull);
     return { ...zero, blocked: 'permission' };
   }
   if ((await getLastRunISO()) === todayISOValue) {
@@ -211,6 +218,21 @@ export async function runDailyCheck(
   for (const r of due) map[String(r.debt.id)] = r.debt.dueDate as string;
   await setSentMap(map);
   await writeRaw(LAST_RUN_KEY, todayISOValue);
+
+  if (items.length > 0) {
+    // ثلاثة أسماء ثم «وأخرى» — سطر واحد للحدث لا قائمة كاملة.
+    const names = due
+      .slice(0, 3)
+      .map((r) => r.personName)
+      .join('، ');
+    const suffix = due.length > 3 ? ` (+${due.length - 3})` : '';
+    const nowFull = new Date().toISOString();
+    await recordBackgroundEvent(
+      'debtRemindersScheduled',
+      { names: names + suffix, count: due.length },
+      nowFull,
+    );
+  }
 
   return {
     scheduled: items.length,

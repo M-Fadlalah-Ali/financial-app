@@ -115,16 +115,22 @@
   font-size: 15px;
 }
 
-/* AmountField (ب4): حقل مبلغ مع زر مسح داخل نفس نمط floating-input */
+/* AmountField (ب4): حقل مبلغ مع زر مسح داخل نفس نمط floating-input.
+ * الموجة 4: زر المسح وحشوة النص عند طرف السطر المقابل للبداية (كما
+ * التسمية عند البداية): في العربية طرف الحقل الأيسر، وفي الإنجليزية
+ * الأيمن — فلا يجلس الزر فوق بداية الرقم في الإنجليزية. خصائص منطقية
+ * وحدها بلا احتياط فيزيائي: العنصر بعرض محدد مع left وright معاً يُعدّ
+ * مقيداً بفائض فيُهمل الطرف الثاني لصالح بداية السطر، فالاحتياط المزدوج
+ * يفسد خصائص النهاية (بخلاف نمط البداية المعتمد في التسمية). */
 
 .amount-field input {
-  padding-left: 48px;
+  padding-inline-end: 48px;
 }
 
 .amount-field .amount-clear {
   position: absolute;
   top: 50%;
-  left: 2px;
+  inset-inline-end: 2px;
   transform: translateY(-50%);
   width: 44px;
   height: 44px;

@@ -60,13 +60,15 @@ export function BudgetScreen({ onBack }: Props) {
 
       <div className="main-body">
         <div className="budget-month-nav">
+          {/* الموجة 4: سهم التنقل يشير نحو خارج السطر في جهته — الرمز نفسه
+              في اللغتين وقاعدة أنماط تقلبه مع الاتجاه (كزر «عرض الكل»). */}
           <button
             type="button"
             className="budget-month-btn"
             aria-label={t('budget.month.prev')}
             onClick={() => setMonth(shiftMonth(month, -1))}
           >
-            ‹
+            <span className="nav-arrow-outward" aria-hidden="true">‹</span>
           </button>
           <span className="budget-month-label">{monthLabel}</span>
           <button
@@ -75,7 +77,7 @@ export function BudgetScreen({ onBack }: Props) {
             aria-label={t('budget.month.next')}
             onClick={() => setMonth(shiftMonth(month, 1))}
           >
-            ›
+            <span className="nav-arrow-inward" aria-hidden="true">›</span>
           </button>
         </div>
 

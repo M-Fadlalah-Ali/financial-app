@@ -98,6 +98,21 @@ describe('TopBar — الموجة 2', () => {
     expect(badge).toContain('aria-hidden="true"');
   });
 
+  it('الموجة 4 (د1): الشارة بسقف 99+ — 99 كما هو و100 فأكثر «٩٩+»، والاسم الحقيقي كامل', () => {
+    setCurrentLanguage('ar');
+    expect(visibleText(actionButtons(render(99))[1])).toBe('٩٩');
+    expect(visibleText(actionButtons(render(100))[1])).toBe('٩٩+');
+    expect(visibleText(actionButtons(render(250))[1])).toBe('٩٩+');
+    // الاسم لقارئ الشاشة يبقى على العدد الحقيقي لا المقيَّد.
+    expect(ariaLabel(actionButtons(render(250))[1])).toBe('التنبيهات: ٢٥٠');
+  });
+
+  it('الموجة 4 (د1): السقف بالإنجليزية «99+» بأرقام لاتينية', () => {
+    setCurrentLanguage('en');
+    expect(visibleText(actionButtons(render(140))[1])).toBe('99+');
+    expect(ariaLabel(actionButtons(render(140))[1])).toBe('Alerts: 140');
+  });
+
   it('الإنجليزية: العنوان والمداخل بأسمائها الإنجليزية ورقم لاتيني', () => {
     setCurrentLanguage('en');
     const html = render(3);

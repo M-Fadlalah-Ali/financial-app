@@ -110,6 +110,7 @@
 .settings-row-amount {
   font-size: 15px;
   text-align: left;
+  text-align: end;
 }
 
 .settings-row-action {
@@ -134,7 +135,13 @@
 .settings-floating-add {
   position: fixed;
   bottom: calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
-  left: calc(16px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  /* الموجة 4: الزر عند طرف السطر المقابل لبدايته (نهاية السطر) —
+     يساراً في العربية ويميناً في الإنجليزية تلقائياً. خاصية منطقية
+     وحدها بلا احتياط فيزيائي: العنصر بعرض محدد مع left وright معاً
+     يُعدّ مقيداً بفائض فيُهمل الطرف الثاني دائماً لصالح بداية السطر —
+     فالاحتياط المزدوج يفسد خصائص النهاية (بخلاف نمط البداية المعتمد
+     في تسمية الحقول). هامش الأمان أكبر الجهتين لأن الطرف يتبع اللغة. */
+  inset-inline-end: calc(16px + max(var(--safe-area-inset-left, env(safe-area-inset-left, 0px)), var(--safe-area-inset-right, env(safe-area-inset-right, 0px))));
   padding: 12px 20px;
   background: var(--color-fg);
   color: var(--color-bg);

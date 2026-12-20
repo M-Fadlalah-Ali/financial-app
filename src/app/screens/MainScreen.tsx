@@ -11,6 +11,7 @@ import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import {t, useT} from '../i18n';
 import { toDisplayDigits } from '../i18n';
 import { listNotifications } from '../../services/notificationsService';
+import { countUnreadEvents } from '../../services/notificationLogService';
 import {
   getBackupReminderState,
   type BackupReminderState,
@@ -118,14 +119,18 @@ export function MainScreen({
   const [reminder, setReminder] = useState<BackupReminderState | null>(null);
 
   // 2.18.0 — شارة الجرس: مجموع التنبيهات الثلاثة محسوبة حية من
-  // مصادرها (منظور لا مخزن).
+  // مصادرها (منظور لا مخزن). الموجة 4 (د1): يُضاف إليه عدد أحداث
+  // الخلفية غير المقروءة من السجل، فتصفير حصتها بفتح الدرج وتصفى
+  // حصة المستحق بتسجيل أسبابه أو تسويته.
   const notifBundle = useLiveQuery(() => listNotifications(todayISO()), []);
-  const notifCount =
+  const unreadEvents = useLiveQuery(() => countUnreadEvents(), []);
+  const dueCount =
     notifBundle === undefined
       ? 0
       : notifBundle.dueRecurring.length +
         notifBundle.overdueDebts.length +
         notifBundle.duePlanPayments.length;
+  const notifCount = dueCount + (unreadEvents ?? 0);
   const [reminderDismissed, setReminderDismissed] = useState(false);
 
   useEffect(() => {

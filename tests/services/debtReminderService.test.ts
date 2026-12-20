@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/db/database';
 import { ValidationError } from '../../src/db/errors';
+import { listNotificationEvents } from '../../src/services/notificationLogService';
 import type { ReminderChannel } from '../../src/services/reminderChannel';
 import {
   composeReminderText,
@@ -225,5 +226,89 @@ describe('runDailyCheck — 2.21.0 §9.2 (التنسيق النهاضي)', () =>
     await setDebtReminderDays(1);
     const second = await runDailyCheck(channel, '2026-12-18');
     expect(second.scheduled).toBe(1); // غدًا فقط — الـ3 أيام خارج النافذة
+  });
+});
+
+describe('runDailyCheck — الموجة 4 §3.5: كتابة أحداث الخلفية في السجل', () => {
+  /** بذر يشبه seedDebt لكنه يضيف شخصاً جديداً لكل دين — أسماء مستقلة. */
+  async function seedDebtWithFreshPerson(input: {
+    dueDate: string;
+    personName: string;
+  }): Promise<void> {
+    const now = Date.now();
+    const personId = (await db.table('people').add({
+      name: input.personName, color: '', isArchived: false,
+      sortOrder: 0, notes: '', createdAt: now, updatedAt: now,
+    } as never)) as number;
+    await db.table('debts').add({
+      personId,
+      direction: 'I_OWE',
+      originalAmount: 100_000,
+      remainingAmount: 100_000,
+      status: 'active',
+      isArchived: false,
+      dueDate: input.dueDate,
+      currencyId: 1,
+      notes: '',
+      createdAt: now,
+      updatedAt: now,
+    } as never);
+  }
+
+  it('writes one event with names and count when reminders are scheduled', async () => {
+    await seedDebtWithFreshPerson({ dueDate: '2026-12-19', personName: 'أحمد' });
+    await seedDebtWithFreshPerson({ dueDate: '2026-12-20', personName: 'سارة' });
+    await runDailyCheck(fakeChannel('granted'), '2026-12-18');
+
+    const events = await listNotificationEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('debtRemindersScheduled');
+    expect(events[0].unread).toBe(true);
+    expect(String(events[0].data.names)).toContain('أحمد');
+    expect(String(events[0].data.names)).toContain('سارة');
+    expect(events[0].data.count).toBe(2);
+  });
+
+  it('caps names at three with (+n) and keeps the true count', async () => {
+    for (const name of ['أحمد', 'سارة', 'ليلى', 'نورة', 'هند']) {
+      await seedDebtWithFreshPerson({ dueDate: '2026-12-19', personName: name });
+    }
+    await runDailyCheck(fakeChannel('granted'), '2026-12-18');
+
+    const [event] = await listNotificationEvents();
+    expect(event.type).toBe('debtRemindersScheduled');
+    expect(event.data.count).toBe(5);
+    expect(String(event.data.names)).not.toContain('هند');
+    expect(String(event.data.names)).toContain('(+2)');
+  });
+
+  it('writes a permission-missing event once per day when enabled but unauthorized', async () => {
+    await seedDebt({ dueDate: '2026-12-19' });
+    const denied = await runDailyCheck(fakeChannel('denied'), '2026-12-18');
+    expect(denied.blocked).toBe('permission');
+
+    let events = await listNotificationEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('notificationPermissionMissing');
+
+    // إعادة الفحص في اليوم نفسه: الحدث يُدمج (مرة واحدة يومياً).
+    await runDailyCheck(fakeChannel('denied'), '2026-12-18');
+    events = await listNotificationEvents();
+    expect(events).toHaveLength(1);
+  });
+
+  it('writes nothing when disabled or already run or nothing is due', async () => {
+    await setDebtRemindersEnabled(false);
+    await runDailyCheck(fakeChannel('granted'), '2026-12-18');
+    expect(await listNotificationEvents()).toEqual([]);
+
+    await setDebtRemindersEnabled(true);
+    // لا دين في النافذة → جدولة صفر → لا حدث.
+    await runDailyCheck(fakeChannel('granted'), '2026-12-18');
+    expect(await listNotificationEvents()).toEqual([]);
+
+    // واليوم نفسه مرة ثانية → alreadyRun → لا حدث جديد.
+    await runDailyCheck(fakeChannel('granted'), '2026-12-18');
+    expect(await listNotificationEvents()).toEqual([]);
   });
 });

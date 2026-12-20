@@ -38,6 +38,7 @@
   font: inherit;
   font-size: 15px;
   text-align: right;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -133,6 +134,7 @@
   font-size: 15px;
   cursor: pointer;
   text-align: right;
+  text-align: start;
 }
 
 .onb-currency-row:hover {
@@ -160,6 +162,7 @@
   cursor: pointer;
   padding: 8px 4px;
   text-align: right;
+  text-align: start;
 }
 
 .onb-more:hover {

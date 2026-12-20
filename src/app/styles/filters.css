@@ -148,6 +148,7 @@
 .event-amount {
   font-size: 15px;
   text-align: left;
+  text-align: end;
   white-space: nowrap;
   flex-shrink: 0;
   display: flex;
@@ -159,6 +160,19 @@
   color: var(--color-fg-muted);
   font-size: 12px;
   padding: 0 2px;
+}
+
+/* الموجة 4 — سهم التدفق المشترك: يشير من المذكور أولاً (المصدر) إلى
+ * المذكور ثانياً (الوجهة). الرمز → يشير نحو نهاية السطر، وهو الصحيح في
+ * الإنجليزية (يسار ← يمين)، وينقلب في العربية لأن نهاية سطرها في اليسار.
+ * يُستعمل في سطر المحفظة وسطر المبلغ بين عملتين في السجل، وفي نتائج
+ * البحث، وفي مسار تحويلات التقرير. */
+.flow-arrow {
+  display: inline-block;
+}
+
+html[dir='rtl'] .flow-arrow {
+  transform: scaleX(-1);
 }
 
 .event-empty {

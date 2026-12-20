@@ -32,6 +32,13 @@ interface Props {
   onOpenRecurring?: () => void;
 }
 
+/**
+ * الموجة 4 — رمز التدفق المشترك: سهم واحد دائماً يشير من المذكور أولاً
+ * (المصدر) إلى المذكور ثانياً (الوجهة)، وتقلبه قاعدة `.flow-arrow` في
+ * الأنماط مع اتجاه السطر — فلا يعود سهم يعتمد على لغة العرض وحدها.
+ */
+const FLOW_ARROW = '→';
+
 const TYPE_LABELS = (key: EventType): string => ({
   INCOME: t('tx.type.income'),
   EXPENSE: t('tx.type.expense'),
@@ -489,7 +496,9 @@ function EventRow({
 
   const walletDisplay = (() => {
     if (isTransfer && destWallet) {
-      return `${sourceWallet?.name ?? '—'} → ${destWallet.name}`;
+      // الموجة 4: رمز التدفق واحد دائماً ويشير من المذكور أولاً (المصدر)
+      // إلى المذكور ثانياً (الوجهة)؛ قاعدة الأنماط تقلبه مع اتجاه السطر.
+      return `${sourceWallet?.name ?? '—'} ${FLOW_ARROW} ${destWallet.name}`;
     }
     return sourceWallet?.name ?? '—';
   })();
@@ -560,7 +569,7 @@ function EventRow({
               {formatAmount(event.amount, sourceCurrency.decimalPlaces)}{' '}
               {sourceCurrency.symbol ?? sourceCurrency.code}
             </span>
-            <span className="event-amount-arrow">←</span>
+            <span className="event-amount-arrow flow-arrow" aria-hidden="true">→</span>
             <span>
               {formatAmount(
                 event.destinationAmount ?? 0,

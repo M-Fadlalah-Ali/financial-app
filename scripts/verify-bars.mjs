@@ -55,14 +55,27 @@ await page.evaluate(async () => {
   const t = new Date();
   t.setDate(t.getDate() - 12);
   const person = await import('/src/services/personService.ts');
-  const sara = await person.createPerson({ name: 'سارة' });
   const debt = await import('/src/services/debtService.ts');
-  // دين متأخر 12 يوماً: يرفع عدّاد جرس الشريط العلوي.
-  await debt.createDebt({
-    personId: sara, type: 'PAYABLE', walletId: wallet,
-    amountStored: 400_000, date: t.toISOString().slice(0, 10),
-    dueDate: t.toISOString().slice(0, 10), notes: 'قرض سارة',
-  });
+  // دين متأخر 12 يوماً: يرفع عدّاد جرس الشريط العلوي. الموجة 4: أربعة
+  // ديون (أربعة أشخاص) حتى يتجاوز قسم «الديون» في الدرج حد المعاينة
+  // الثلاثي فيظهر زر «عرض الكل» الذي يفتح شاشة ركن التنبيهات الكاملة
+  // (مسارها الجديد بعد الموجة 4 — الجرس يفتح الدرج).
+  const names = ['سارة', 'ليلى', 'نورة', 'هند'];
+  for (const nm of names) {
+    const p = await person.createPerson({ name: nm });
+    await debt.createDebt({
+      personId: p, type: 'PAYABLE', walletId: wallet,
+      amountStored: 400_000, date: t.toISOString().slice(0, 10),
+      dueDate: t.toISOString().slice(0, 10), notes: `قرض ${nm}`,
+    });
+  }
+  // الموجة 4: نوقف تذكير الديون حتى لا يسجّل إقلاعُ التطبيق حدث
+  // «نقص إذن الإشعارات» (مفعّل افتراضياً ومتصفح الفحص بلا إذن) فيغيّر
+  // رقم الشارة المتوقع. الشارة تعكس المستحق وحده هنا.
+  const settings = await import('/src/services/settingsService.ts');
+  await settings.setDebtRemindersEnabled(false);
+  const log = await import('/src/services/notificationLogService.ts');
+  await log.clearNotificationEvents();
 });
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(900);
@@ -79,13 +92,13 @@ check('اسم التطبيق عنوان الشريط', (await text('.top-bar-tit
 const actions = page.locator('.top-bar-action');
 check('ثلاثة مداخل بالأيقونات', (await actions.count()) === 3);
 const labels = await actions.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
-check('أسماء قارئ الشاشة بترتيب [الإعدادات، التنبيهات، البحث]', labels.length === 3 && labels[0] === 'الإعدادات' && labels[1] === 'التنبيهات: ١' && labels[2] === 'البحث', JSON.stringify(labels));
+check('أسماء قارئ الشاشة بترتيب [الإعدادات، التنبيهات، البحث]', labels.length === 3 && labels[0] === 'الإعدادات' && labels[1] === 'التنبيهات: ٤' && labels[2] === 'البحث', JSON.stringify(labels));
 const written = await actions.evaluateAll((els) =>
   els.map((e) => (e.innerText || '').replace(/[٠-٩0-9]/g, '').trim()),
 );
 check('لا اسم مكتوب داخل الأزرار الثلاثة', written.every((s) => s === ''));
 const badge = await text('.top-bar-badge');
-check('شارة العدد على الجرس بأرقام عربية-هندية', badge === '١');
+check('شارة العدد على الجرس بأرقام عربية-هندية', badge === '٤');
 const titleBox = await box('.top-bar-title');
 const gearBox = await box('.top-bar-settings');
 const bellBox = await box('.top-bar-bell');
@@ -159,10 +172,16 @@ check('الشريطان مغيبان في الإعدادات', await gone());
 await backHome();
 check('العودة إلى الرئيسية تعيد الشريطين', (await page.locator('.top-bar').count()) === 1 && (await page.locator('.bottom-bar').count()) === 1);
 
+// الموجة 4 (2.28.0): الجرس يفتح درج التنبيهات لا شاشة كاملة — والشاشة
+// الكاملة تبقى خلف «عرض الكل» في الدرج. الشريطان يبقيان في الرئيسية
+// والدرج فوقهما (لوحة جزئية لا شاشة جديدة).
 await openFromTop('.top-bar-bell');
-check('الجرس يفتح ركن التنبيهات', (await text('.screen-header-title')) === 'التنبيهات');
-check('الشريطان مغيبان في التنبيهات', await gone());
-await backHome();
+check('الجرس يفتح درج التنبيهات (الموجة 4)', await page.locator('.notif-drawer').isVisible());
+check('الرئيسية خلف الدرج: الشريطان باقيان', (await page.locator('.top-bar').count()) === 1 && (await page.locator('.bottom-bar').count()) === 1);
+check('طبقة الإغلاق فوق الرئيسية وتحت الدرج', await page.locator('.notif-drawer-backdrop').isVisible());
+await page.locator('.notif-drawer-close').click();
+await page.waitForTimeout(400);
+check('إغلاق الدرج يعيد الرئيسية سليمة', (await page.locator('.top-bar').count()) === 1 && !(await page.locator('.notif-drawer').isVisible()));
 
 await openFromTop('.top-bar-search');
 check('البحث يفتح شاشة البحث', (await text('.screen-header-title')) === 'البحث');
@@ -219,7 +238,7 @@ const gearEn = await box('.top-bar-settings');
 const searchEn = await box('.top-bar-search');
 check('الإنجليزية: الاسم يساراً والمداخل يميناً', titleEn.x < gearEn.x && searchEn.x + searchEn.width > titleEn.x + titleEn.width);
 check('إنجليزية: الترس بجوار الاسم والبحث عند الطرف', gearEn.x < searchEn.x);
-check('شارة الجرس برقم لاتيني', (await text('.top-bar-badge')) === '1');
+check('شارة الجرس برقم لاتيني', (await text('.top-bar-badge')) === '4');
 if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en.png` });
 
 // ---------- 6) الوضع الليلي: القوس والقاعدة بلون واحد ----------
@@ -285,9 +304,11 @@ check(
 // الرجوع يشير إلى الخلف، وتواضع الرئيسية ونافذة الحركة يتبع الاتجاه.
 const sweepScreens = async (label) => {
   const dir = await page.evaluate(() => document.documentElement.dir);
+  // الموجة 4: الجرس يفتح درجاً لا شاشة، فشاشة «ركن التنبيهات» تُفتح
+  // هنا عبر الدرج: جرس ← «عرض الكل».
   const targets = [
     ['.top-bar-settings', 'settings.title'],
-    ['.top-bar-bell', 'notifications.title'],
+    ['@drawer-full', 'notifications.title'],
     ['.top-bar-search', 'search.title'],
     ['[data-tab="plans"]', 'plan.financialPlans'],
     ['[data-tab="debts"]', 'reports.debts'],
@@ -296,7 +317,25 @@ const sweepScreens = async (label) => {
   ];
   const broken = [];
   for (const [selector, key] of targets) {
-    await openFromTop(selector);
+    if (selector === '@drawer-full') {
+      // فتح شاشة ركن التنبيهات عبر الدرج (مسارها بعد الموجة 4).
+      await goHome();
+      await page.locator('.top-bar-bell').click();
+      await page.waitForTimeout(400);
+      const viewAll = page.locator('.notif-drawer .notif-link', {
+        hasText: /عرض الكل|View all/,
+      });
+      if ((await viewAll.count()) > 0) {
+        await viewAll.first().click();
+      } else {
+        // لا معروضات تتجاوز المعاينة → الوصول من زر «عرض الكل» الرئيسي
+        // في الدرج غير موجود؛ نفتح الشاشة عبر الحزمة الفارغة: زر العنوان.
+        await page.locator('.notif-drawer-title').click();
+      }
+      await page.waitForTimeout(500);
+    } else {
+      await openFromTop(selector);
+    }
     const r = await page.evaluate(() => {
       const range = document.createRange();
       const title = document.querySelector('.screen-header-title');
