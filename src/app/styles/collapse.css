@@ -1,0 +1,62 @@
+/* مكوّن الطي (الموجة 1 — المكوّنات المشتركة) */
+
+.collapse {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-card);
+  overflow: hidden;
+}
+
+.collapse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: var(--font-weight-semibold);
+  text-align: start;
+  cursor: pointer;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.collapse-toggle:hover {
+  background: var(--color-button-bg);
+}
+
+.collapse-title {
+  flex: 1;
+}
+
+.collapse-count {
+  color: var(--color-fg-muted);
+  font-size: 12px;
+  font-weight: var(--font-weight-regular);
+}
+
+.collapse-chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+/* السهم يشير للأسفل مطوياً، ويدور 180 درجة بالفتح — منطق فيزيائي
+   لا اتجاهي: يعمل في RTL وLTR كليهما بلا استثناء. */
+.collapse-toggle[aria-expanded='true'] .collapse-chevron {
+  transform: rotate(180deg);
+}
+
+.collapse-content {
+  border-top: 1px solid var(--color-border);
+  padding: 12px 14px;
+}
+
+.collapse-content[hidden] {
+  display: none;
+}

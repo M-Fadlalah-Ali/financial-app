@@ -176,6 +176,10 @@ export const STRINGS: Record<string, Entry> = {
   'bottombar.plans': { ar: 'الخطط', en: 'Plans' },
   'bottombar.reports': { ar: 'التقارير', en: 'Reports' },
 
+  /* شارة مصدر الحركة (الموجة 1 — المكوّنات المشتركة) */
+  'sourceBadge.manual': { ar: 'يدوي', en: 'Manual' },
+  'sourceBadge.generated': { ar: 'مولّد آلياً', en: 'Auto' },
+
   /* أيام الأسبوع (خيار اليوم الأول) */
   'day.saturday': { ar: 'السبت', en: 'Saturday' },
   'day.sunday': { ar: 'الأحد', en: 'Sunday' },

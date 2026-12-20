@@ -1,0 +1,77 @@
+/* القائمة المنسدلة (الموجة 1 — المكوّنات المشتركة) */
+
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.dropdown-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: var(--color-button-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.dropdown-trigger:hover {
+  border-color: var(--color-fg-muted);
+}
+
+.dropdown-chevron {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.dropdown-open .dropdown-chevron,
+.dropdown-trigger[aria-expanded='true'] .dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.dropdown-list {
+  position: absolute;
+  /* في RTL تلتصق بنهاية الزر (اليسار) وفي LTR ببدايته (اليمين) —
+     inset-inline-start مع صفر نسبي يتبع الاتجاه تلقائياً. */
+  inset-inline-end: 0;
+  top: calc(100% + 4px);
+  min-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  z-index: 50;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: calc(var(--radius-control) - 2px);
+  font-size: 14px;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.dropdown-option:hover,
+.dropdown-option-active {
+  background: var(--color-button-bg);
+}
+
+.dropdown-option[aria-selected='true'] {
+  font-weight: var(--font-weight-semibold);
+}

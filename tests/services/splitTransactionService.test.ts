@@ -11,10 +11,16 @@ import {
   updateSplitTransaction,
 } from '../../src/services/splitTransactionService';
 import type { FinancialEvent } from '../../src/db/types';
+import { addDays, todayISO } from '../../src/app/utils/date';
 
 /* ---------- تقسيم المعاملات — مواصفة 2.22.0 §10 ---------- */
 
 const NOW = Date.now();
+// تواريخ محسوبة لا حرفية: تاريخ صالح = اليوم، ورفض المستقبل = الغد.
+// القيم الحرفية السابقة («2026-12-19/20») انفجرت يوم صار «المستقبل»
+// هو اليوم نفسه (قنبلة تاريخ — 2.24.0)؛ الحساب يجعل الاختبار خالداً.
+const TODAY = todayISO();
+const TOMORROW = addDays(TODAY, 1);
 
 async function seedBase() {
   await db.table('currencies').bulkPut([
@@ -51,7 +57,7 @@ afterEach(async () => {
 const VALID = {
   type: 'EXPENSE' as const,
   walletId: 1,
-  date: '2026-12-19',
+  date: TODAY,
   totalAmountStored: 15_000, // 150.00 ر.س
   items: [
     { amountStored: 10_000, categoryId: 2, notes: 'خضار وفواكه' },
@@ -76,7 +82,7 @@ describe('createSplitTransaction — 2.22.0 §10.1', () => {
     expect(rows[1].eventGroupId).toBe(groupId);
     // المحفظة والتاريخ ينسخان لكل البنود.
     expect(rows.every((r) => r.sourceWalletId === 1)).toBe(true);
-    expect(rows.every((r) => r.date === '2026-12-19')).toBe(true);
+    expect(rows.every((r) => r.date === TODAY)).toBe(true);
     // الوسوم على رأس الفاتورة تصل لكل البنود.
     expect(rows.every((r) => r.tagIds?.[0] === 4)).toBe(true);
   });
@@ -136,7 +142,7 @@ describe('createSplitTransaction — 2.22.0 §10.1', () => {
 
   it('rejects future dates (the standing rule) and archived wallets', async () => {
     await expect(
-      createSplitTransaction({ ...VALID, date: '2026-12-20' }),
+      createSplitTransaction({ ...VALID, date: TOMORROW }),
     ).rejects.toThrow();
 
     await db.table('wallets').update(1, { isArchived: true });
@@ -187,7 +193,7 @@ describe('update/delete — 2.22.0 §10.1 (استبدال كامل)', () => {
     const groupId = await createSplitTransaction({ ...VALID });
     await db.table('financialEvents').add({
       id: 9_999, type: 'EXPENSE', sourceWalletId: 1, amount: 1,
-      date: '2026-12-19', createdAt: NOW, updatedAt: NOW,
+      date: TODAY, createdAt: NOW, updatedAt: NOW,
     } as FinancialEvent);
     await deleteSplitTransaction(groupId);
     // حذف المجموعة وحدها — الحركة الأجنبية باقية.
