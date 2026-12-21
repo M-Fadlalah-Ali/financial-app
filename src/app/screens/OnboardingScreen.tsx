@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import '../styles/onboarding.css';
 import { AmountField } from '../components/AmountField';
+import { CurrencyCatalogModal } from '../components/CurrencyCatalogModal';
 import { FloatingInput } from '../components/FloatingInput';
-import { Modal } from '../components/Modal';
 import {
   CURRENCY_CATALOG,
-  searchCatalogCurrencies,
   type CatalogCurrency,
 } from '../../domain/currencyCatalog';
 import {
@@ -76,7 +75,6 @@ export function OnboardingScreen({ onDone }: Props) {
         : CURRENCY_CATALOG.find((c) => c.code === draft.currencyCode) ?? null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [query, setQuery] = useState('');
   // نص المستخدم فقط ('' إن لم يكتب)؛ الاسم الافتراضي مشتق أدناه من لغة العرض
   const [walletName, setWalletName] = useState(draft.walletName);
   const [walletNameTouched, setWalletNameTouched] = useState(
@@ -97,12 +95,6 @@ export function OnboardingScreen({ onDone }: Props) {
     ? walletName
     : t('onboarding.defaultWalletName');
 
-  const groupTitles = (key: CatalogCurrency['group']): string => ({
-    pinned: t('common.mostUsed'),
-    arabic: t('currency.arabicOnes'),
-    world: t('tx.otherCountries'),
-  })[key];
-
   // كتابة المسودة بعد كل رسم: تحفظ آخر اختيار قبل أي إعادة تركيب
   useEffect(() => {
     draft.firstDay = firstDay;
@@ -111,8 +103,6 @@ export function OnboardingScreen({ onDone }: Props) {
     draft.walletNameTouched = walletNameTouched;
     draft.balance = balance;
   });
-
-  const results = useMemo(() => searchCatalogCurrencies(query), [query]);
 
   const requiredComplete =
     firstDay !== null && currency !== null && displayedWalletName.trim() !== '';
@@ -157,15 +147,6 @@ export function OnboardingScreen({ onDone }: Props) {
       setBusy(false);
     }
   };
-
-  const grouped =
-    query.trim() === ''
-      ? [
-          { title: groupTitles('pinned'), list: results.filter((c) => c.group === 'pinned') },
-          { title: groupTitles('arabic'), list: results.filter((c) => c.group === 'arabic') },
-          { title: groupTitles('world'), list: results.filter((c) => c.group === 'world') },
-        ]
-      : [{ title: t('search.results'), list: results }];
 
   return (
     <div className="onboarding">
@@ -267,66 +248,15 @@ export function OnboardingScreen({ onDone }: Props) {
         </p>
       </div>
 
-      <Modal
+      <CurrencyCatalogModal
         open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
         title={t('currency.choosePrimary')}
-      >
-        <div className="modal-body">
-          <input
-            className="onb-search"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('currency.searchHintDots')}
-            autoComplete="off"
-          />
-          <div className="onb-currency-list">
-            {grouped.map((g) =>
-              g.list.length === 0 ? null : (
-                <div key={g.title} className="onb-currency-group">
-                  <div className="onb-currency-group-title">
-                    {g.title}
-                  </div>
-                  {g.list.map((c) => (
-                    <button
-                      key={c.code}
-                      type="button"
-                      className="onb-currency-row"
-                      onClick={() => {
-                        setCurrency(c);
-                        setPickerOpen(false);
-                        setQuery('');
-                      }}
-                    >
-                      <span className="onb-currency-name">
-                        {c.name}
-                      </span>
-                      <span className="onb-currency-code">
-                        {c.code}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              ),
-            )}
-            {results.length === 0 && (
-              <div className="onb-currency-empty">
-                {t('search.noMatchingDot')}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="modal-footer">
-          <button
-            type="button"
-            className="modal-btn secondary"
-            onClick={() => setPickerOpen(false)}
-          >
-            {t('common.cancel')}
-          </button>
-        </div>
-      </Modal>
+        onClose={() => setPickerOpen(false)}
+        onPick={(c) => {
+          setCurrency(c);
+          setPickerOpen(false);
+        }}
+      />
     </div>
   );
 }

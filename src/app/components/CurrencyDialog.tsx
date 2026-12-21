@@ -8,6 +8,7 @@ import {
   updateCurrency,
 } from '../../services/currencyService';
 import { ConfirmDialog } from './ConfirmDialog';
+import { CurrencyCatalogModal } from './CurrencyCatalogModal';
 import { FloatingInput } from './FloatingInput';
 import { Modal } from './Modal';
 
@@ -30,9 +31,14 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
   const [confirmKind, setConfirmKind] = useState<
     'archive' | 'unarchive' | null
   >(null);
+  // 2.30.0: قائمة العملات الجاهزة (مشتركة مع شاشة الترحيب) في الإضافة وحدها
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setPickerOpen(false);
+      return;
+    }
     if (currency) {
       setName(currency.name);
       setCode(currency.code);
@@ -105,6 +111,26 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
       >
         <div className="modal-body">
           {error !== null && <div className="form-error">{error}</div>}
+
+          {!editing && (
+            <>
+              <div className="form-select">
+                <label className="form-select-label" htmlFor="cur-pick">
+                  {t('currency.pickFromList')}
+                </label>
+                <button
+                  type="button"
+                  id="cur-pick"
+                  className="onb-picker-btn"
+                  disabled={busy}
+                  onClick={() => setPickerOpen(true)}
+                >
+                  {t('currency.pickFromListBtn')}
+                </button>
+              </div>
+              <div className="form-select-hint">{t('currency.pickHint')}</div>
+            </>
+          )}
 
           <FloatingInput
             id="cur-name"
@@ -186,6 +212,21 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
           </button>
         </div>
       </Modal>
+
+      <CurrencyCatalogModal
+        open={!editing && pickerOpen}
+        title={t('currency.chooseFromList')}
+        onClose={() => setPickerOpen(false)}
+        onPick={(c) => {
+          // تُملأ الحقول ولا تُقفل: تبقى قابلة للتعديل بعدها
+          setName(c.name);
+          setCode(c.code);
+          setSymbol(c.symbol ?? '');
+          setDecimalPlaces(c.decimalPlaces);
+          setError(null);
+          setPickerOpen(false);
+        }}
+      />
 
       <ConfirmDialog
         open={confirmKind !== null}
