@@ -309,6 +309,117 @@ await page.waitForTimeout(300);
 check('الإنجليزية: التراجع لا يؤرشف', (await walletArchived('مدخرات قديمة')) === false);
 await setLang('ar');
 
+// =====================================================================
+// صف اللغة أعلى الترحيب + حقل الرصيد الظاهر دائماً (د5) — سياق جديد بلا بيانات
+// =====================================================================
+const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const p2 = await ctx2.newPage();
+p2.setDefaultTimeout(12_000);
+const readSetting = (key) => p2.evaluate(async (k) => {
+  const { db } = await import('/src/db/database.ts');
+  const row = await db.table('settings').where('key').equals(k).first();
+  return row ? row.value : null;
+}, key);
+const onbState = () => p2.evaluate(() => ({
+  dir: document.documentElement.dir,
+  title: document.querySelector('.onboarding-title')?.textContent ?? '',
+  firstDay: document.querySelector('#onb-first-day')?.value ?? '',
+  currency: document.querySelector('#onb-currency')?.textContent ?? '',
+  walletName: document.querySelector('#onb-wallet-name')?.value ?? '',
+  balance: document.querySelector('#onb-balance')?.value ?? '',
+  pressed: [...document.querySelectorAll('.onb-lang-btn')].map((b) => `${b.lang}=${b.getAttribute('aria-pressed')}`),
+}));
+
+await p2.goto(BASE, { waitUntil: 'networkidle' });
+await p2.waitForTimeout(800);
+{
+  const st = await onbState();
+  const langBox = await p2.locator('.onb-lang').boundingBox();
+  const titleBox = await p2.locator('.onboarding-title').boundingBox();
+  check('الترحيب يبدأ بالعربية: rtl والزر العربي مختار والصف أعلى العنوان',
+    st.dir === 'rtl' && st.pressed.join() === 'ar=true,en=false' && langBox.y < titleBox.y,
+    `dir=${st.dir}, lang.y=${langBox?.y}, title.y=${titleBox?.y}`);
+  check('الاسم الافتراضي للمحفظة بالعربية: الصندوق', st.walletName === 'الصندوق', st.walletName);
+  check('حقل الرصيد ظاهر بلا زر «المزيد من الخيارات»', (await p2.locator('#onb-balance').count()) === 1 &&
+    (await p2.locator('.onb-more').count()) === 0 && (await p2.locator('.onb-theme').count()) === 0);
+  check('ملاحظة التغطية الجزئية للإنجليزية ظاهرة', (await p2.locator('.onb-lang-note').innerText()) === 'الإنجليزية متاحة بتغطية جزئية.');
+  check('اللغة في الإعدادات قبل الاختيار: بلا صف (الافتراضية العربية)', (await readSetting('app_language')) === null);
+  await p2.screenshot({ path: `${SHOTS}/onboarding-ar.png` });
+}
+
+// اختيارات ثم تغيير اللغة: تُحفظ
+await p2.locator('#onb-first-day').selectOption('0');
+await p2.locator('#onb-currency').click();
+await p2.waitForTimeout(400);
+await p2.locator('.onb-currency-row', { hasText: 'SAR' }).first().click();
+await p2.waitForTimeout(300);
+await p2.locator('#onb-wallet-name').fill('مطعم البيت');
+await p2.locator('#onb-balance').fill('1250');
+await p2.waitForTimeout(200);
+await p2.locator('.onb-lang-btn[lang="en"]').click();
+await p2.waitForTimeout(900);
+{
+  const st = await onbState();
+  check('الضغط على English يقلب الشاشة فوراً: ltr والعنوان مترجم والزر الإنجليزي مختار',
+    st.dir === 'ltr' && st.title === 'Welcome to the Financial App' && st.pressed.join() === 'ar=false,en=true',
+    `dir=${st.dir}, title=${st.title}, pressed=${st.pressed}`);
+  check('الاختيارات بقيت بعد قلب اللغة: أول الأسبوع والعملة والاسم والرصيد',
+    st.firstDay === '0' && st.currency.includes('SAR') && st.walletName === 'مطعم البيت' && st.balance === '1,250',
+    `${st.firstDay} | ${st.currency} | ${st.walletName} | ${st.balance}`);
+  check('اللغة حُفظت في الإعدادات لحظة الاختيار', (await readSetting('app_language')) === 'en');
+  check('أسماء اللغتين بلغتهما في الإنجليزية أيضاً', (await p2.locator('.onb-lang-btn[lang="ar"]').innerText()) === 'العربية' &&
+    (await p2.locator('.onb-lang-btn[lang="en"]').innerText()) === 'English');
+  await p2.screenshot({ path: `${SHOTS}/onboarding-en.png` });
+}
+await p2.locator('.onb-lang-btn[lang="ar"]').click();
+await p2.waitForTimeout(900);
+{
+  const st = await onbState();
+  check('العودة إلى العربية تعيد rtl والاختيارات', st.dir === 'rtl' && st.firstDay === '0' && st.walletName === 'مطعم البيت' && st.balance === '1,250');
+  check('الاسم الذي كتبه المستخدم بيده لا يتبع اللغة', st.walletName === 'مطعم البيت');
+}
+
+// الاسم الافتراضي يتبع اللغة إن لم يُعدَّل
+const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const p3 = await ctx3.newPage();
+p3.setDefaultTimeout(12_000);
+await p3.goto(BASE, { waitUntil: 'networkidle' });
+await p3.waitForTimeout(800);
+await p3.locator('.onb-lang-btn[lang="en"]').click();
+await p3.waitForTimeout(900);
+check('من لم يعدّل الاسم: يتبع اللغة (Cash box في الإنجليزية)', (await p3.locator('#onb-wallet-name').inputValue()) === 'Cash box',
+  await p3.locator('#onb-wallet-name').inputValue());
+await p3.locator('.onb-lang-btn[lang="ar"]').click();
+await p3.waitForTimeout(900);
+check('وبالعودة: الصندوق', (await p3.locator('#onb-wallet-name').inputValue()) === 'الصندوق');
+await ctx3.close();
+
+// إتمام الترحيب بالإنجليزية: التطبيق كله إنجليزي والبيانات كما أُدخلت
+await p2.locator('.onb-lang-btn[lang="en"]').click();
+await p2.waitForTimeout(900);
+await p2.locator('.onb-start').click();
+await p2.waitForTimeout(1200);
+{
+  const saved = await p2.evaluate(async () => {
+    const { db } = await import('/src/db/database.ts');
+    const wallets = await db.table('wallets').toArray();
+    const events = await db.table('financialEvents').toArray();
+    const lang = await db.table('settings').where('key').equals('app_language').first();
+    return {
+      wallet: wallets[0]?.name,
+      balance: events.find((e) => e.type === 'INITIAL_BALANCE')?.amount,
+      lang: lang?.value,
+      dir: document.documentElement.dir,
+      onboardingGone: document.querySelector('.onboarding') === null,
+    };
+  });
+  check('بعد الإتمام: الترحيب اختفى والتطبيق إنجليزي (ltr والمهداف en)',
+    saved.onboardingGone && saved.dir === 'ltr' && saved.lang === 'en', JSON.stringify(saved));
+  check('المحفظة باسم المستخدم ورصيدها 1,250 كما أُدخلا قبل تغيير اللغة مرتين',
+    saved.wallet === 'مطعم البيت' && saved.balance === 12_500_000, `${saved.wallet} / ${saved.balance}`);
+}
+await ctx2.close();
+
 console.log(`\n${pass}/${total} فحوص ناجحة`);
 await browser.close();
 process.exit(pass === total ? 0 : 1);

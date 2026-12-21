@@ -13,6 +13,46 @@
   max-width: 420px;
 }
 
+/* الموجة 5 — د5: صف اللغة أعلى الشاشة — زران كلٌّ بلغته الأصلية،
+   والاختيار الحالي معبّأ. في طرف السطر المقابل للبداية كي لا يزاحم
+   العنوان، وملاحظة التغطية الجزئية تحته. */
+.onb-lang {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.onb-lang-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.onb-lang-btn.active {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-color: var(--color-fg);
+  font-weight: 600;
+}
+
+.onb-lang-btn:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+
+.onb-lang-note {
+  margin: -12px 0 20px;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+}
+
 .onboarding-title {
   font-size: 22px;
   font-weight: 700;
@@ -42,36 +82,6 @@
   cursor: pointer;
 }
 
-/* اختيار الوضع (نهاري/ليلي/النظام) */
-
-.onb-theme {
-  margin-bottom: 24px;
-}
-
-.onb-theme-group {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.onb-theme-opt {
-  flex: 1;
-  min-height: 44px;
-  padding: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.onb-theme-opt.active {
-  background: var(--color-fg);
-  color: var(--color-bg);
-  border-color: var(--color-fg);
-}
 
 /* زر «ابدأ» */
 
@@ -152,22 +162,6 @@
   color: var(--color-fg-muted);
 }
 
-/* ع4 — زر «المزيد من الخيارات» الظاهر فوراً (مواصفة 2.13.0 §2.2). */
-.onb-more {
-  background: none;
-  border: none;
-  color: var(--color-fg-muted);
-  font: inherit;
-  font-size: 14px;
-  cursor: pointer;
-  padding: 8px 4px;
-  text-align: right;
-  text-align: start;
-}
-
-.onb-more:hover {
-  opacity: 0.85;
-}
 
 /* ع7 — سطر الثقة في ذيل شاشة الدخول (مواصفة 2.13.0 §2.3). */
 .onb-privacy {
