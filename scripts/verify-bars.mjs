@@ -133,7 +133,10 @@ check(
   `${addBox.width}×${addBox.height} ${addStyle.radius}`,
 );
 const rise = flatTop - addBox.y;
-check('الزر يعلو حافة الشريط المسطح بنحو 28px (نصفه فوقها ونصفها تحتها)', Math.abs(rise - 28) <= 1, `${rise.toFixed(1)}px`);
+// 2.30.0 — موضع الزر يُقاس من الحافة السفلية للشريط (أمر المالك)، لا من حدّه العلوي
+const gapBelow = baseBox.y + baseBox.height - (addBox.y + addBox.height);
+check('2.30.0: أسفل زر الإضافة فوق الحافة السفلية للشريط بمسافة 8px', Math.abs(gapBelow - 8) <= 1, `${gapBelow.toFixed(1)}px`);
+check('2.30.0: بروز الزر فوق حدّ الشريط العلوي 8px (كان 28px)', Math.abs(rise - 8) <= 1, `${rise.toFixed(1)}px`);
 check('نصوص التبويبات الأربعة لا تمر تحت زر الإضافة', await page.evaluate(() => {
   const a = document.querySelector('.bar-add').getBoundingClientRect();
   return [...document.querySelectorAll('.bar-item')].every((e) => {

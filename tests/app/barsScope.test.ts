@@ -84,6 +84,19 @@ describe('حارس نطاق الموجة 2 — الشريطان في الرئي�
     expect(add).toContain('width: 56px');
     expect(add).toContain('height: 56px');
   });
+
+  it('2.30.0: موضع زر الإضافة يُقاس من الحافة السفلية للشريط بمتغير المسافة', () => {
+    const css = read(join(APP, 'styles', 'bottom-bar.css'));
+    const bar = css.match(/\.bottom-bar\s*\{[^}]*\}/)?.[0] ?? '';
+    const add = css.match(/\.bar-add\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(bar).toMatch(/--bar-add-gap:\s*8px/);
+    expect(add).toContain('bottom: calc(var(--bar-add-gap) + var(--bar-safe))');
+    // الهندسة القديمة (المركز على حدّ القاعدة) اختفت
+    expect(add).not.toContain('--bar-flat) - 28px');
+    // تعويض المحتوى يتبع أعلى نقطة جديدة: 8px + 56px + 32px متنفساً
+    const main = read(join(APP, 'styles', 'main.css'));
+    expect(main).toMatch(/padding-bottom: calc\(\s*96px \+/);
+  });
 });
 
 describe('حارس نطاق الموجة 2 — ما خرج من سطح الرئيسية', () => {
