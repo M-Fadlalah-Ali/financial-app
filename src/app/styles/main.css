@@ -277,6 +277,73 @@ html[dir='ltr'] .main-card-arrow {
   text-align: end;
 }
 
+/* قسم «محافظ مؤرشفة» المطوي (الموجة 5 — د3): داخل قسم العملة تحت
+   محافظها؛ صفوفه بلا أرصدة، الاسم باهت وعلامة الحالة بجانبه، وزر
+   الاسترجاع في الطرف المقابل للاسم. */
+.wo-archived {
+  padding: 0 12px;
+}
+
+/* صف المؤرشفة نسخة من صف المحفظة (اسم في طرف، زر في الطرف المقابل)
+   بفئته الخاصة: صفوف النظرة النشطة (main-wallet-row) محصورة في
+   الشاشة نفسها بحارس نطاق، وهذا الصف مكوّن مستقل بلا رصيد. */
+.wo-archived-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.wo-archived-row + .wo-archived-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.wo-archived-row .main-wallet-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wo-archived-badge {
+  flex: none;
+  font-size: 10px;
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  color: var(--color-fg-muted);
+  white-space: nowrap;
+}
+
+.wo-restore {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 6px);
+  background: var(--color-button-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.wo-restore:hover {
+  border-color: var(--color-fg);
+}
+
+.wo-restore:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+
+.wo-restore-error {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  color: var(--color-danger, #b00020);
+}
+
 .empty-state {
   padding: 24px 16px;
   text-align: center;

@@ -1126,6 +1126,11 @@ export const STRINGS: Record<string, Entry> = {
   'wallet.lockedLinkedPlan': { ar: 'مقفلة — مرتبطة بخطة', en: 'locked — linked to a plan' },
   'wallet.noneActiveDot': { ar: 'لا توجد محافظ نشطة.', en: 'No active wallets.' },
   'wallet.noneHint': { ar: 'لا توجد محافظ. يُرجى إنشاء محفظة أولاً.', en: 'No wallets — please create one first.' },
+  // الموجة 5 — د3: قسم المحافظ المؤرشفة المطوي في نظرة المحافظ
+  'wallet.archivedSection': { ar: 'محافظ مؤرشفة', en: 'Archived wallets' },
+  'wallet.archivedBadge': { ar: 'مؤرشفة', en: 'Archived' },
+  'wallet.restoreName': { ar: 'استرجاع {name}', en: 'Restore {name}' },
+  'wallet.restoreFailed': { ar: 'لم تنجح الاسترجاع. حاول مرة أخرى.', en: 'Restore failed — please try again.' },
   'wallet.notFoundDot': { ar: 'المحفظة غير موجودة.', en: 'Wallet not found.' },
   'wallet.openingBalanceOptional': { ar: 'الرصيد البدئي (اختياري)', en: 'Opening balance (optional)' },
   'wallet.openingReadOnlyDot': { ar: 'هذا الرصيد البدئي للعرض فقط. للتعديل، انتقل إلى إدارة المحفظة من الإعدادات.', en: 'This opening balance is read-only — edit it from wallet management in Settings.' },

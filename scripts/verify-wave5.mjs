@@ -170,6 +170,80 @@ check('الإنجليزية: التصفية تعمل', (await rowCount()) === 1,
 await page.screenshot({ path: `${SHOTS}/range-100-1000-en.png` });
 await setLang('ar');
 
+// =====================================================================
+// قسم «محافظ مؤرشفة» المطوي في نظرة المحافظ (د3)
+// =====================================================================
+const openOverview = async () => {
+  await page.locator('.main-card-view-all').first().click();
+  await page.waitForTimeout(600);
+};
+await openOverview();
+const headTotalBefore = await page.locator('.wo-head-total').first().innerText();
+check('قبل الأرشفة: لا قسم للمؤرشفة', (await page.locator('.collapse').count()) === 0);
+await page.keyboard.press('Escape').catch(() => {});
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+
+// نؤرشف محفظتين جديدتين برصيد (الرصيد لا يظهر في القسم ولا يدخل في الإجمالي)
+const archivedInfo = await page.evaluate(async () => {
+  const wal = await import('/src/services/walletService.ts');
+  const a = await wal.createWallet({ name: 'مدخرات قديمة', currencyId: 1, initialBalance: 300 });
+  const b = await wal.createWallet({ name: 'محفظة مجمدة', currencyId: 1, initialBalance: 0 });
+  await wal.archiveWallet(a);
+  await wal.archiveWallet(b);
+  return { a, b };
+});
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForTimeout(700);
+await openOverview();
+
+const section = page.locator(`#wo-archived-${await page.evaluate(async () => (await (await import('/src/db/database.ts')).db.table('currencies').toArray())[0].id)}`).first();
+const sections = page.locator('.wo-section .collapse');
+check('قسم «محافظ مؤرشفة» ظاهر أسفل قسم العملة (مرة واحدة)', (await sections.count()) === 1);
+check('مطوٍ افتراضياً', (await page.locator('.collapse-toggle').first().getAttribute('aria-expanded')) === 'false');
+check('العدد في العنوان: 2', (await page.locator('.collapse-count').first().innerText()) === '2');
+check('الصفوف مخفية والطي مغلق', !(await page.locator('.wo-archived-row').first().isVisible()));
+check('لا أرصدة في القسم المؤرشف', (await page.locator('.wo-archived .main-wallet-balance').count()) === 0);
+check('إجمالي العملة لم يتغير بأرشفة محفظة برصيد 300', (await page.locator('.wo-head-total').first().innerText()) === headTotalBefore,
+  `${headTotalBefore} ← ${await page.locator('.wo-head-total').first().innerText()}`);
+await page.screenshot({ path: `${SHOTS}/archived-collapsed-ar.png` });
+
+await page.locator('.collapse-toggle').first().click();
+await page.waitForTimeout(300);
+check('الفتح يعرض الصفين: الاسم وحالة الأرشفة وزر الاسترجاع', (await page.locator('.wo-archived-row').count()) === 2 &&
+  (await page.locator('.wo-archived-row').first().isVisible()) &&
+  (await page.locator('.wo-archived-badge').first().innerText()) === 'مؤرشفة' &&
+  (await page.locator('.wo-restore').count()) === 2);
+check('أسماء المؤرشفة: مدخرات قديمة ومحفظة مجمدة', (await page.locator('.wo-archived-row').nth(0).innerText()).includes('مدخرات قديمة') &&
+  (await page.locator('.wo-archived-row').nth(1).innerText()).includes('محفظة مجمدة'));
+check('اسم زر الاسترجاع للقارئ الشاشة باسم المحفظة', (await page.locator('.wo-restore').first().getAttribute('aria-label')) === 'استرجاع مدخرات قديمة');
+check('المؤرشفة ليست في قائمة المحافظ النشطة', !((await page.locator('.wo-wallets').first().innerText()).includes('مدخرات قديمة')));
+const restoreBox = await page.locator('.wo-restore').first().boundingBox();
+const nameBox = await page.locator('.wo-archived-row .main-wallet-name').first().boundingBox();
+check('زر الاسترجاع في الطرف المقابل للاسم (يسار العربية)، بارتفاع لمس 44', restoreBox && nameBox && restoreBox.x < nameBox.x && Math.abs(restoreBox.height - 44) < 1,
+  `restore.x=${restoreBox?.x}, name.x=${nameBox?.x}, h=${restoreBox?.height}`);
+await page.screenshot({ path: `${SHOTS}/archived-open-ar.png` });
+
+await page.locator('.wo-restore').first().click();
+await page.waitForTimeout(500);
+check('الاسترجاع يعيد المحفظة إلى قائمة عملتها النشطة', (await page.locator('.wo-wallets').first().innerText()).includes('مدخرات قديمة'));
+check('بعد الاسترجاع: بقيت مؤرشفة واحدة والعدد 1', (await page.locator('.wo-archived-row').count()) === 1 &&
+  (await page.locator('.collapse-count').first().innerText()) === '1' &&
+  !((await page.locator('.wo-archived').first().innerText()).includes('مدخرات قديمة')));
+check('لا رسالة خطأ بعد استرجاع ناجح', (await page.locator('.wo-restore-error').count()) === 0);
+
+// الإنجليزية
+await setLang('en');
+await openOverview();
+check('الإنجليزية: عنوان القسم والعدد', (await page.locator('.collapse-title').first().innerText()) === 'Archived wallets' &&
+  (await page.locator('.collapse-count').first().innerText()) === '1');
+await page.locator('.collapse-toggle').first().click();
+await page.waitForTimeout(300);
+check('الإنجليزية: الحالة والزر', (await page.locator('.wo-archived-badge').first().innerText()) === 'Archived' &&
+  (await page.locator('.wo-restore').first().innerText()) === 'Restore');
+await page.screenshot({ path: `${SHOTS}/archived-open-en.png` });
+await setLang('ar');
+
 console.log(`\n${pass}/${total} فحوص ناجحة`);
 await browser.close();
 process.exit(pass === total ? 0 : 1);

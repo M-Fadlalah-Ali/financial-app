@@ -22,6 +22,11 @@ export interface WalletsGroup {
   wallets: WalletWithBalance[];
   /** مجموع أرصدة محافظ المجموعة (وحدات ×10^4). */
   total: number;
+  /**
+   * محافظ هذه العملة المؤرشفة (الموجة 5 — د3): أسماؤها لحساب العدد
+   * وزر الاستعادة فقط — لا رصيد يُحسب لها ولا تدخل في total.
+   */
+  archived: Wallet[];
 }
 
 export interface WalletsOverview {
@@ -117,18 +122,34 @@ export async function computeWalletsOverview(): Promise<WalletsOverview> {
   // العملة المؤرشفة/المفقودة تُستبعد كما تُستبعد من totals.
   const groups: WalletsGroup[] = [];
   const groupByCurrency = new Map<number, WalletsGroup>();
+  const ensureGroup = (currency: Currency): WalletsGroup => {
+    let group = groupByCurrency.get(currency.id);
+    if (!group) {
+      group = { currency, wallets: [], total: 0, archived: [] };
+      groupByCurrency.set(currency.id, group);
+      groups.push(group);
+    }
+    return group;
+  };
   for (const wb of walletsWithBalance) {
     const currency = currencyById.get(wb.wallet.currencyId);
     if (!currency || currency.isArchived) continue;
 
-    let group = groupByCurrency.get(currency.id);
-    if (!group) {
-      group = { currency, wallets: [], total: 0 };
-      groupByCurrency.set(currency.id, group);
-      groups.push(group);
-    }
+    const group = ensureGroup(currency);
     group.wallets.push(wb);
     group.total += wb.balance;
+  }
+
+  // المحافظ المؤرشفة تلحق قسم عملتها إن كانت العملة نشطة (الموجة 5 —
+  // د3): بترتيبها النسبي، بلا رصيد ولا حساب في total. العملة المؤرشفة
+  // تُستبعد كما تُستبعد من totals فلا قسم لها ولا مؤرشفة فيه.
+  const archivedWallets = wallets
+    .filter((w) => w.isArchived)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  for (const w of archivedWallets) {
+    const currency = currencyById.get(w.currencyId);
+    if (!currency || currency.isArchived) continue;
+    ensureGroup(currency).archived.push(w);
   }
 
   return {

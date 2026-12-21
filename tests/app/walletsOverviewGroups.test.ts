@@ -99,6 +99,43 @@ describe('computeWalletsOverview — أقسام العملة (groups)', () => {
     expect(data.groups[0].total).toBe(7_000_000_000); // 700.00 بوحدات المخزن
     // التوازي القائم: totals تتخطى العملة المؤرشفة كذلك.
     expect(data.totals.map((t) => t.currency.id)).toEqual([sarId]);
+    // الموجة 5 — د3: المؤرشفة تُعرض للاسترجاع في قسم عملتها، بلا رصيد
+    // ولا حساب في total؛ والعملة المؤرشفة كلها (ومحفظتها) بلا قسم.
+    expect(data.groups[0].archived.map((w) => w.id)).toEqual([archivedId]);
+    expect(data.wallets.some((w) => w.wallet.id === archivedId)).toBe(false);
+  });
+
+  it('8. الموجة 5 — د3: قسم العملة يحمل مؤرشفته بترتيبها النسبي، وتبقى وحده بلا محافظ نشطة', async () => {
+    const sarId = await createCurrency({ name: 'ريال', code: 'SAR', decimalPlaces: 2 });
+    await createWallet({ name: 'نشطة', currencyId: sarId, initialBalance: 100_000 });
+    const a1 = await createWallet({ name: 'أولى مؤرشفة', currencyId: sarId });
+    const a2 = await createWallet({ name: 'ثانية مؤرشفة', currencyId: sarId });
+    const a3 = await createWallet({ name: 'ثالثة مؤرشفة', currencyId: sarId });
+    await db.table('wallets').update(a1, { isArchived: true });
+    await db.table('wallets').update(a2, { isArchived: true });
+    await db.table('wallets').update(a3, { isArchived: true });
+
+    const data = await computeWalletsOverview();
+    expect(data.groups.length).toBe(1);
+    expect(data.groups[0].archived.map((w) => w.id)).toEqual([a1, a2, a3]);
+    expect(data.groups[0].wallets.map((w) => w.wallet.name)).toEqual(['نشطة']);
+    // مجموع القسم من النشطة فقط
+    expect(data.groups[0].total).toBe(1_000_000_000);
+  });
+
+  it('9. الموجة 5 — د3: كل محافظ العملة مؤرشفة: القسم قائم بمؤرشفته وخانتا wallets وtotal فارغتان', async () => {
+    const sarId = await createCurrency({ name: 'ريال', code: 'SAR', decimalPlaces: 2 });
+    const only = await createWallet({ name: 'الوحيدة', currencyId: sarId, initialBalance: 50_000 });
+    await db.table('wallets').update(only, { isArchived: true });
+
+    const data = await computeWalletsOverview();
+    expect(data.wallets).toEqual([]);
+    expect(data.totals).toEqual([]);
+    expect(data.hasActiveCurrency).toBe(true);
+    expect(data.groups.length).toBe(1);
+    expect(data.groups[0].wallets).toEqual([]);
+    expect(data.groups[0].total).toBe(0);
+    expect(data.groups[0].archived.map((w) => w.id)).toEqual([only]);
   });
 
   it('5. رصيد صفري يعرض ويجمع', async () => {
