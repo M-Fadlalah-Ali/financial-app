@@ -61,15 +61,19 @@ await page.evaluate(async () => {
     updatedAt: now,
   });
   const log = await import('/src/services/notificationLogService.ts');
+  // بتاريخ اليوم لا بتاريخ ثابت: الإقلاع يسجّل حدث نقص الإذن لليوم
+  // نفسه فيندمج مع هذا (النوع الواحد في اليوم يُدمج)، فتبقى الحسابات ثابتة
+  // في أي يوم يُشغَّل الفحص (تاريخ ثابت كان يعدّ حدثين بعد يوم واحد).
+  const today = new Date().toISOString().slice(0, 10);
   await log.recordBackgroundEvent(
     'debtRemindersScheduled',
     { names: 'أحمد، سارة', count: 2 },
-    '2026-12-20T09:30:00',
+    `${today}T09:30:00`,
   );
   await log.recordBackgroundEvent(
     'notificationPermissionMissing',
     {},
-    '2026-12-20T10:00:00',
+    `${today}T10:00:00`,
   );
 });
 await page.reload({ waitUntil: 'networkidle' });
