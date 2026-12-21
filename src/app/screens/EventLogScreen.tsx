@@ -6,13 +6,17 @@ import type {
   Tag,
   Category,
   Currency,
+  EventSource,
   EventType,
   FinancialEvent,
   Wallet,
 } from '../../db/types';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { SourceBadge } from '../components/SourceBadge';
+import { eventSourceOf } from '../../domain/eventSource';
 import '../styles/recurring.css';
+import '../styles/source-badge.css';
 import { formatAmount } from '../utils/format';
 import { formatAmountInput } from '../utils/amountInput';
 import {
@@ -68,6 +72,9 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [categoryId, setCategoryId] = useState<number | 'all'>('all');
   // 2.20.0 §8.2 — فلتر الوسم.
   const [tagFilter, setTagFilter] = useState<number | 'none' | 'all'>('all');
+  // 2.30.0 — مرشح المصدر: يدوي (أدخله المستخدم) أو مولّد (من قاعدة متكررة
+  // أو دفعة خطة). ما قبل 2.30.0 بلا الحقل يُقرأ يدوياً فيُظهر مع «يدوي».
+  const [sourceFilter, setSourceFilter] = useState<'all' | EventSource>('all');
   const [sortDesc, setSortDesc] = useState(true);
   const [editEventId, setEditEventId] = useState<number | null>(null);
   // الموجة 5 — د2: نطاق المبلغ «من–إلى» بوحدات العرض كما يكتبه المستخدم.
@@ -111,6 +118,9 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
 
       if (typeFilter !== 'all' && e.type !== typeFilter) return false;
       if (categoryId !== 'all' && e.categoryId !== categoryId) return false;
+      if (sourceFilter !== 'all' && eventSourceOf(e) !== sourceFilter) {
+        return false;
+      }
 
       if (tagFilter !== 'all') {
         const ids = e.tagIds ?? [];
@@ -156,6 +166,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
     currencyId,
     amountFrom,
     amountTo,
+    sourceFilter,
   ]);
 
   // لعرض علامة «مختارة» على الخانة المفعّلة فقط (نص غير رقمي لا يُعلَّم)
@@ -351,6 +362,23 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                   {TYPE_LABELS(k)}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div className="filter-cell">
+            <span className="filter-label">{t('common.source')}</span>
+            <select
+              className={`filter-select${
+                sourceFilter !== 'all' ? ' selected' : ''
+              }`}
+              value={sourceFilter}
+              onChange={(e) =>
+                setSourceFilter(e.target.value as 'all' | EventSource)
+              }
+            >
+              <option value="all">{t('common.all')}</option>
+              <option value="manual">{t('sourceBadge.manual')}</option>
+              <option value="generated">{t('sourceBadge.generated')}</option>
             </select>
           </div>
 
@@ -579,6 +607,10 @@ function EventRow({
             <span className="event-row-date">{dateDisplay}</span>
           )}
           <span>{typeLabel}</span>
+          {/* 2.30.0 — شارة المصدر على المولّد وحده: اليدوي هو الغالب */}
+          {eventSourceOf(event) === 'generated' && (
+            <SourceBadge source="generated" />
+          )}
           {isSplitFirst && splitCount !== undefined && (
             <span className="event-split-badge">
               {t('tx.split.badge')} ·{' '}

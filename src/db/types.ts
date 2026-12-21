@@ -283,6 +283,17 @@ export interface Setting {
   updatedAt: number;
 }
 
+// 2.30.0 — مصدر الحركة: أدخلها المستخدم بيده، أو ولّدها التطبيق له من
+// قاعدة متكررة أو من دفعة خطة.
+export const EVENT_SOURCE = {
+  MANUAL: 'manual',
+  GENERATED: 'generated'
+} as const;
+
+// 2.30.0
+export type EventSource =
+  (typeof EVENT_SOURCE)[keyof typeof EVENT_SOURCE];
+
 // 03 §3.5
 export interface FinancialEvent {
   // 03 §3.5
@@ -346,6 +357,10 @@ export interface FinancialEvent {
     // 2.20.0 §8.2 — الوسوم الحاملة للحركة (حتى 5 معرفات). اختياري:
   // الصفوف والملفات القديمة بلا الحقل تعمل كما هي.
   tagIds?: number[];
+
+  // 2.30.0 — مصدر الحركة. اختياري: الصفوف والملفات القديمة بلا الحقل
+  // تُقرأ «يدوي» (قراءة واحدة في eventSourceOf)؛ لا دليل على غير ذلك.
+  source?: EventSource;
 
 updatedAt: number;
 }

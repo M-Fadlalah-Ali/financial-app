@@ -270,6 +270,7 @@ export async function createDebt(input: CreateDebtInput): Promise<number> {
       debtId,
       debtType: input.type,
       date: input.date,
+      source: 'manual',
       createdAt: now,
       updatedAt: now,
     })) as number;
@@ -594,6 +595,7 @@ export async function addPayment(input: AddPaymentInput): Promise<number> {
       debtType: debt.type,
       date: input.date,
       notes: input.notes,
+      source: 'manual',
       createdAt: now,
       updatedAt: now,
     })) as number;
@@ -607,6 +609,7 @@ export async function addPayment(input: AddPaymentInput): Promise<number> {
         date: input.date,
         categoryId: input.feeCategoryId,
         eventGroupId: eventId,
+        source: 'manual',
         createdAt: now,
         updatedAt: now,
       })) as number;
@@ -750,6 +753,7 @@ export async function updatePayment(
         date: input.date,
         categoryId: finalFeeCategoryId,
         eventGroupId: oldEvent.id,
+        source: 'manual',
         createdAt: now,
         updatedAt: now,
       });

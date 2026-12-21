@@ -164,6 +164,7 @@ export async function createTransfer(
       adjustmentDirection: undefined,
       adjustmentNote: undefined,
       initialBalanceMarker: undefined,
+      source: 'manual',
       createdAt: now,
       updatedAt: now,
     };
@@ -185,6 +186,7 @@ export async function createTransfer(
         date: input.date,
         categoryId: input.feeCategoryId,
         eventGroupId: transferId,
+        source: 'manual',
         createdAt: now,
         updatedAt: now,
       });
@@ -322,6 +324,7 @@ export async function updateTransfer(
         date: input.date,
         categoryId: finalFeeCategoryId,
         eventGroupId: transferId,
+        source: 'manual',
         createdAt: now,
         updatedAt: now,
       });

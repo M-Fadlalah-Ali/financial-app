@@ -65,6 +65,7 @@ export async function createWallet(input: {
           sourceWalletId: walletId,
           amount: stored,
           initialBalanceMarker: walletId,
+          source: 'manual',
           createdAt: now,
           updatedAt: now,
         });

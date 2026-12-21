@@ -3,6 +3,7 @@ import { listEventsTouchingWallet } from '../db/walletEventsQuery';
 import type {
   AdjustmentDirection,
   Category,
+  EventSource,
   EventType,
   FinancialEvent,
   Wallet,
@@ -34,6 +35,11 @@ export interface CreateStandardEventInput {
   date: string;
   categoryId?: number;
   notes?: string;
+  /**
+   * 2.30.0 — مصدر الحركة: «يدوي» ما لم يُذكر غير ذلك؛ ويذكره مسار
+   * تولّد الحركة من قاعدة متكررة بـ«generated».
+   */
+  source?: EventSource;
 }
 
 export interface CreateAdjustmentInput {
@@ -203,6 +209,7 @@ export async function createStandardEvent(
       adjustmentDirection: undefined,
       adjustmentNote: undefined,
       initialBalanceMarker: undefined,
+      source: input.source ?? 'manual',
       createdAt: now,
       updatedAt: now,
     };
@@ -260,6 +267,7 @@ export async function createAdjustment(
       adjustmentDirection: input.direction,
       adjustmentNote: input.adjustmentNote,
       initialBalanceMarker: undefined,
+      source: 'manual',
       createdAt: now,
       updatedAt: now,
     };
@@ -531,6 +539,7 @@ export async function createInitialBalance(
       adjustmentDirection: undefined,
       adjustmentNote: undefined,
       initialBalanceMarker: walletId,
+      source: 'manual',
       createdAt: now,
       updatedAt: now,
     };

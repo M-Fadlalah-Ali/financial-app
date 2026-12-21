@@ -128,6 +128,7 @@ function buildRow(
     adjustmentNote: undefined,
     initialBalanceMarker: undefined,
     tagIds: input.tagIds,
+    source: 'manual',
     createdAt: now,
     updatedAt: now,
   };

@@ -276,7 +276,8 @@ export async function recordDueRecurring(
     }
 
     // مسار إنشاء الحركة القائم بكل قيوده (رصيد المحفظة، التصنيف) —
-    // فشله يمنع تقدم التاريخ بالمعاملة الذرية نفسها.
+    // فشله يمنع تقدم التاريخ بالمعاملة الذرية نفسها. ومصدرها (2.30.0)
+    // «مولّد»: خرجت من القاعدة لا من نافذة الإضافة.
     const eventId = await createStandardEvent({
       type: rule.type,
       walletId: rule.walletSourceId,
@@ -284,6 +285,7 @@ export async function recordDueRecurring(
       date: rule.nextDate,
       categoryId: rule.categoryId,
       notes: rule.notes,
+      source: 'generated',
     });
 
     const probe = nextOccurrenceProbe(rule.nextDate);

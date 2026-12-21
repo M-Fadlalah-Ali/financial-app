@@ -561,6 +561,8 @@ export const STRINGS: Record<string, Entry> = {
   'common.settingUp': { ar: 'جارٍ الإعداد', en: 'Setting up…' },
   'common.sortOrder': { ar: 'الترتيب', en: 'Sort order' },
   'common.sortOrderShort': { ar: 'ترتيب', en: 'Sort order' },
+  // 2.30.0 — مرشح المصدر في سجل الحركات (يدوي / مولّد آلياً)
+  'common.source': { ar: 'المصدر', en: 'Source' },
   'common.status': { ar: 'الحالة', en: 'Status' },
   'common.sum': { ar: 'المجموع', en: 'Sum' },
   'common.sumShort': { ar: 'مجموع', en: 'Sum' },

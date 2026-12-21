@@ -837,6 +837,7 @@ export async function executePlanPayment(
         adjustmentDirection: undefined,
         adjustmentNote: undefined,
         initialBalanceMarker: undefined,
+        source: 'generated',
         createdAt: now,
         updatedAt: now,
       };
@@ -867,6 +868,7 @@ export async function executePlanPayment(
           date: input.date,
           categoryId: input.feeCategoryId,
           eventGroupId: transferId,
+          source: 'generated',
           createdAt: now,
           updatedAt: now,
         });
@@ -981,6 +983,7 @@ export async function executePlanPayment(
       adjustmentDirection: undefined,
       adjustmentNote: undefined,
       initialBalanceMarker: undefined,
+      source: 'generated',
       createdAt: now,
       updatedAt: now,
     };
