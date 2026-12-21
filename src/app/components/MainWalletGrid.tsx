@@ -1,5 +1,6 @@
+import { Fragment } from 'react';
 import type { Currency, Wallet } from '../../db/types';
-import { pickMainWallets, walletCardLines } from '../utils/mainWalletCards';
+import { amountWrapPieces, pickMainWallets, walletCardLines } from '../utils/mainWalletCards';
 
 interface Props {
   /** محافظ الرئيسية بأرصدتها، بترتيبها المعتمد كما يردها نظرة المحافظ. */
@@ -12,6 +13,10 @@ interface Props {
  * بطاقات في السطر، ثلاثة أسطر في كل بطاقة، وسقف ست محافظ — ما زاد يُترك
  * لنظرة المحافظ خلف «عرض الكل». مكوّن عرض خالص بلا استعلام ولا حالة،
  * فيُختبر رسمه الحقيقي في بيئة node.
+ *
+ * الرصيد نص واحد متصل كما في كل الشاشات؛ بعد كل فاصلة آلاف موضع التفاف
+ * رخو (wbr) فقط، فيلتف الرصيد الطويل بين مجموعتيه عند ضيق البطاقة ولا
+ * يُعكس ترتيب أرقامه (تصحيح 2.29.0 — انظر amountWrapPieces).
  */
 export function MainWalletGrid({ rows, currencyById }: Props) {
   return (
@@ -32,10 +37,11 @@ export function MainWalletGrid({ rows, currencyById }: Props) {
               {lines.name}
             </span>
             <span className="main-wallet-line main-wallet-line-amount">
-              {lines.amountGroups.map((group, i) => (
-                <span key={i} className="main-wallet-amount-group">
-                  {group}
-                </span>
+              {amountWrapPieces(lines.amount).map((piece, i, all) => (
+                <Fragment key={i}>
+                  {piece}
+                  {i < all.length - 1 && <wbr />}
+                </Fragment>
               ))}
             </span>
             <span className="main-wallet-line main-wallet-line-currency">

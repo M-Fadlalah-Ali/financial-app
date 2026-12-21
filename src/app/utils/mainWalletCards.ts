@@ -20,29 +20,33 @@ export interface WalletCardLines {
   name: string;
   /** السطر الثاني: الرصيد بعملة المحفظة رقماً وحده، بلا رمز. */
   amount: string;
-  /**
-   * الرصيد نفسه مقسّماً إلى مجموعات الآلاف، الفاصلة تُلحق بمجموعتها:
-   * «٩٨,» و«٧٦٥.٤٣». بطاقة بعرض الثلث قد لا تتسع للرقم في سطر واحد،
-   * فيلتف بين مجموعتين لا داخل رقم — فلا ينكسر الرصيد إلى نصفي رقم.
-   */
-  amountGroups: string[];
   /** السطر الثالث: اسم العملة، ثم رمزها أو رمزها المختصر احتياطاً. */
   currency: string;
 }
 
-/** تقسيم رقم معروض إلى مجموعات يصح الالتفاف بينها وبينها وحدها. */
-export function splitAmountGroups(amount: string): string[] {
-  const groups: string[] = [];
+/**
+ * قطع الرصيد المعروض يتبع كل قطعةٍ موضع التفافٍ رخو (wbr): الفاصلة تُلحق
+ * بقطعتها — «٩٨,» ثم «٧٦٥.٤٣». بطاقة بعرض الثلث قد لا تتسع للرقم في
+ * سطر واحد، فيلتف بعدها بين مجموعتين لا داخل رقم.
+ *
+ * القطع نص متصل لا صناديق منفصلة (تصحيح 2.29.0): كان كل قطعة صندوقاً
+ * مستقلاً فكانت صناديقُ الآلاف والآحاد تُرتَّب في السطر العربي من اليمين
+ * إلى اليسار، فيظهر الرصيد معكوساً — الآلاف يميناً والآحاد يساراً — بخلاف
+ * كل شاشة تعرض الرقم نصاً واحداً. موضع الالتفاف الرخو لا يفصل النص،
+ * فترتيب الأرقام كما في بقية الشاشات.
+ */
+export function amountWrapPieces(amount: string): string[] {
+  const pieces: string[] = [];
   let current = '';
   for (const ch of amount) {
     current += ch;
     if (ch === ',') {
-      groups.push(current);
+      pieces.push(current);
       current = '';
     }
   }
-  if (current !== '') groups.push(current);
-  return groups.length > 0 ? groups : [amount];
+  if (current !== '') pieces.push(current);
+  return pieces.length > 0 ? pieces : [amount];
 }
 
 /**
@@ -70,7 +74,6 @@ export function walletCardLines(
   return {
     name: wallet.name,
     amount,
-    amountGroups: splitAmountGroups(amount),
     currency: currencyLabel,
   };
 }

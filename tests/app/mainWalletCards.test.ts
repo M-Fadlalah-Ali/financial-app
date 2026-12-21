@@ -11,8 +11,8 @@ import { MainWalletGrid } from '../../src/app/components/MainWalletGrid';
 import { computeWalletsOverview } from '../../src/app/hooks/useWalletsOverview';
 import {
   MAIN_WALLETS_CAP,
+  amountWrapPieces,
   pickMainWallets,
-  splitAmountGroups,
   walletCardLines,
 } from '../../src/app/utils/mainWalletCards';
 import { db } from '../../src/db/database';
@@ -62,10 +62,10 @@ const currency = (patch: Partial<Currency> = {}): Currency =>
 
 const tileNames = (html: string) =>
   [...html.matchAll(/main-wallet-line-name">([^<]*)</g)].map((m) => m[1]);
-/** نص الرصيد كاملاً: سطر الرصيد مجموعات منفصلة تُجمع لتُقارن. */
+/** نص الرصيد كاملاً كما يقرأه القارئ: وسوم مواضع الالتفاف تُنزع وحدها. */
 const tileAmounts = (html: string) =>
-  [...html.matchAll(/main-wallet-line-amount">([\s\S]*?)<\/span><\/span>/g)].map((m) =>
-    [...m[1].matchAll(/main-wallet-amount-group">([^<]*)/g)].map((g) => g[1]).join(''),
+  [...html.matchAll(/main-wallet-line-amount">([\s\S]*?)<\/span>(?=\s*<span class="main-wallet-line main-wallet-line-currency")/g)].map((m) =>
+    m[1].replace(/<[^>]*>/g, ''),
   );
 
 describe('pickMainWallets — سقف الست', () => {
@@ -97,7 +97,6 @@ describe('walletCardLines — أسطر البطاقة الثلاثة', () => {
     expect(lines).toEqual({
       name: 'نقد',
       amount: '١٢٣,٤٥٦.٧٩',
-      amountGroups: ['١٢٣,', '٤٥٦.٧٩'],
       currency: 'ريال سعودي',
     });
   });
@@ -140,24 +139,24 @@ describe('walletCardLines — أسطر البطاقة الثلاثة', () => {
   });
 });
 
-describe('splitAmountGroups — الرصيد يلتف بين مجموعاته لا داخل رقم', () => {
-  it('الفاصلة تلحق بمجموعتها والكسور تبقى مع المجموعة الأخيرة', () => {
-    expect(splitAmountGroups('١,٢٣٤,٥٦٧.٨٩')).toEqual(['١,', '٢٣٤,', '٥٦٧.٨٩']);
-    expect(splitAmountGroups('٩٨,٧٦٥.٤٣')).toEqual(['٩٨,', '٧٦٥.٤٣']);
-    expect(splitAmountGroups('٥٠,٠٠٠')).toEqual(['٥٠,', '٠٠٠']);
+describe('amountWrapPieces — مواضع الالتفاف الرخو بعد كل فاصلة آلاف', () => {
+  it('كل قطعة تنتهي بالفاصلة التي تليها والكسور تبقى مع المجموعة الأخيرة', () => {
+    expect(amountWrapPieces('١,٢٣٤,٥٦٧.٨٩')).toEqual(['١,', '٢٣٤,', '٥٦٧.٨٩']);
+    expect(amountWrapPieces('٩٨,٧٦٥.٤٣')).toEqual(['٩٨,', '٧٦٥.٤٣']);
+    expect(amountWrapPieces('٥٠,٠٠٠')).toEqual(['٥٠,', '٠٠٠']);
   });
 
-  it('رصيد بلا فواصل مجموعة واحدة: الرقم والسالب والصفر', () => {
-    expect(splitAmountGroups('٧٥٠.٠٠')).toEqual(['٧٥٠.٠٠']);
-    expect(splitAmountGroups('-١٥٠.٠٠')).toEqual(['-١٥٠.٠٠']);
-    expect(splitAmountGroups('٠.٠٠')).toEqual(['٠.٠٠']);
+  it('رصيد بلا فواصل قطعة واحدة: الرقم والسالب والصفر', () => {
+    expect(amountWrapPieces('٧٥٠.٠٠')).toEqual(['٧٥٠.٠٠']);
+    expect(amountWrapPieces('-١٥٠.٠٠')).toEqual(['-١٥٠.٠٠']);
+    expect(amountWrapPieces('٠.٠٠')).toEqual(['٠.٠٠']);
     // المبلغ الخام الاحتياطي (عملة مفقودة) بلا فواصل
-    expect(splitAmountGroups('250000')).toEqual(['250000']);
+    expect(amountWrapPieces('250000')).toEqual(['250000']);
   });
 
-  it('لا يُفقد حرف ولا يُكرر: concatenation المجموعات هو الرصيد نفسه', () => {
+  it('لا يُفقد حرف ولا يُكرر: concatenation القطع هو الرصيد نفسه', () => {
     for (const amount of ['١,٢٣٤,٥٦٧.٨٩', '٩٨,٧٦٥.٤٣', '5,000', '7', '']) {
-      expect(splitAmountGroups(amount).join('')).toBe(amount);
+      expect(amountWrapPieces(amount).join('')).toBe(amount);
     }
   });
 });
@@ -185,13 +184,20 @@ describe('MainWalletGrid — الرسم الحقيقي للشبكة', () => {
     expect(html).toContain('main-wallet-line-currency">ريال سعودي</span>');
   });
 
-  it('الرصيد مجموعات منفصلة لا تنكسر داخلها، ومجموعها نص الرصيد نفسه', () => {
+  it('الرصيد نص واحد متصل: بعد كل فاصلة موضع التفاف رخو فقط، لا صناديق منفصلة (2.29.0)', () => {
     const html = render([{ wallet: wallet(1, 'بنك'), balance: 987_654_300 }]);
-    const groups = [...html.matchAll(/main-wallet-amount-group">([^<]*)</g)].map((m) => m[1]);
-    expect(groups).toEqual(['٩٨,', '٧٦٥.٤٣']);
+    expect(html).toMatch(/main-wallet-line-amount">٩٨,<wbr\/>٧٦٥\.٤٣<\/span>/);
     expect(tileAmounts(html)).toEqual(['٩٨,٧٦٥.٤٣']);
-    // كل مجموعة سطر لا يلتف داخلها
-    expect(html.match(/main-wallet-amount-group/g)).toHaveLength(2);
+    // لا صندوق مستقل لكل مجموعة: صناديق الآلاف والآحاد كانت تُرتَّب يميناً
+    // فيساراً في العربية فيظهر الرصيد معكوساً
+    expect(html).not.toContain('main-wallet-amount-group');
+    expect(html.match(/<wbr\/>/g)).toHaveLength(1);
+  });
+
+  it('رصيد بلا فاصلة آلاف: نص واحد بلا أي موضع التفاف', () => {
+    const html = render([{ wallet: wallet(1, 'نقد'), balance: 7_500_000 }]);
+    expect(html).toContain('main-wallet-line-amount">٧٥٠.٠٠</span>');
+    expect(html).not.toContain('<wbr');
   });
 
   it('اسم المحفظة الكامل في سمة title للاطلاع عند الاختصار', () => {
@@ -316,10 +322,8 @@ describe('حارس نطاق الموجة 3 — ما خرج من الشاشة ا�
     expect(tiles).toContain('text-align: start');
     expect(tiles).toContain('text-overflow: ellipsis');
     expect(tiles).toContain('overflow-wrap: anywhere');
-    // الرصيد يلتف بين مجموعاته: مجموعاته كتل لا تنكسر داخلها
-    const group = css.match(/\.main-wallet-amount-group\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(group).toContain('white-space: nowrap');
-    expect(group).toContain('display: inline-block');
+    // قاعدة صناديق المجموعات القديمة حُذفت: الرصيد نص واحد متصل
+    expect(css).not.toContain('main-wallet-amount-group');
     // ورقة الشاشة الضيقة داخل قواعد البطاقة ولم تخرج عنها
     expect(tiles).toContain('@media (max-width: 360px)');
   });

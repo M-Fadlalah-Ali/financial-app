@@ -75,6 +75,47 @@ const readTiles = () =>
     }),
   );
 
+/**
+ * الرصيد كما تراه العين: موضع كل حرف (Range) يُرتَّب سطراً سطراً، وفي
+ * السطر من اليسار إلى اليمين. سطر الأرقام سليم إذا كان مقروءاً بهذا
+ * الترتيب هو نفسه نص الرصيد: الآلاف في أقصى اليسار والآحاد في أقصى
+ * اليمين، كما في كل شاشة (تصحيح 2.29.0 — كانت قطع الآلاف والآحاد
+ * صناديق مستقلة تُرتَّب يميناً فيساراً في العربية).
+ */
+const readVisualAmounts = () =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('.main-wallet-card')].map((card) => {
+      const el = card.querySelector('.main-wallet-line-amount');
+      const chars = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const str = node.textContent;
+        for (let i = 0; i < str.length; i++) {
+          const range = document.createRange();
+          range.setStart(node, i);
+          range.setEnd(node, i + 1);
+          const r = range.getBoundingClientRect();
+          chars.push({ ch: str[i], x: r.x, y: r.y });
+        }
+      }
+      const lines = [];
+      for (const c of [...chars].sort((a, b) => a.y - b.y || a.x - b.x)) {
+        const line = lines.find((l) => Math.abs(l.y - c.y) < 4);
+        if (line) line.chars.push(c);
+        else lines.push({ y: c.y, chars: [c] });
+      }
+      return {
+        logical: el.textContent,
+        lines: lines.map((l) => l.chars.sort((a, b) => a.x - b.x).map((c) => c.ch).join('')),
+      };
+    }),
+  );
+const digitsOrdered = (list) =>
+  list.length > 0 &&
+  list.every((t) => t.lines.join('') === t.logical && t.lines.every((l) => l.length > 0));
+const describeAmounts = (list) => list.map((t) => `${t.logical} ← ${t.lines.join('⏎')}`).join(' | ');
+
 // ---------- البذر: أربع عملات ومحافظ ثماني ----------
 const WALLET_NAMES = [
   'المحفظة الرئيسية', // ١ — من التهيئة
@@ -118,6 +159,17 @@ const seeded = await page.evaluate(async (names) => {
 }, WALLET_NAMES);
 check('بُذرت ثماني محافظ في أربع عملات', seeded === 8, `${seeded}`);
 await goHome();
+const arDigits = await readVisualAmounts();
+check(
+  'العربية: أرقام الرصيد بترتيبها المعتمد — الآلاف يساراً والآحاد يميناً كما في بقية الشاشات',
+  digitsOrdered(arDigits),
+  describeAmounts(arDigits),
+);
+check(
+  'العربية: رصيد فيه فاصلة آلاف يبدأ من اليسار بأول رقم منطقي فيه',
+  arDigits.filter((t) => t.logical.includes(',')).every((t) => t.lines[0][0] === t.logical[0]),
+  describeAmounts(arDigits.filter((t) => t.logical.includes(','))),
+);
 
 // الأرقام المتوقعة مكتوبة هنا بمعزل عن شيفرته — لا تُستخدم دوال التطبيق.
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
@@ -301,6 +353,12 @@ check(
   arrowsEn.length === 2 && arrowsEn.every((a) => a === 'matrix(-1, 0, 0, 1, 0, 0)'),
   arrowsEn.join(' / '),
 );
+const enDigits = await readVisualAmounts();
+check(
+  'الإنجليزية: أرقام الرصيد بترتيبها المعتمد، والالتفاف إن حدث بعد الفاصلة',
+  digitsOrdered(enDigits) && enDigits.every((t) => t.lines.slice(0, -1).every((l) => l.endsWith(','))),
+  describeAmounts(enDigits),
+);
 if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w3-main-en.png` });
 await page.evaluate(async () => {
   const s = await import('/src/services/settingsService.ts');
@@ -312,25 +370,43 @@ await goHome();
 await page.setViewportSize({ width: 320, height: 568 });
 await page.waitForTimeout(400);
 const narrow = await page.evaluate(() => {
+  const readVisualLines = (el) => {
+    const chars = [];
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const str = node.textContent;
+      for (let i = 0; i < str.length; i++) {
+        const range = document.createRange();
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        chars.push({ ch: str[i], x: r.x, y: r.y });
+      }
+    }
+    const rows = [];
+    for (const c of [...chars].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      const row = rows.find((l) => Math.abs(l.y - c.y) < 4);
+      if (row) row.chars.push(c);
+      else rows.push({ y: c.y, chars: [c] });
+    }
+    return rows.map((l) => l.chars.sort((a, b) => a.x - b.x).map((c) => c.ch).join(''));
+  };
   const card = document.querySelectorAll('.main-card')[0].getBoundingClientRect();
   const tiles = [...document.querySelectorAll('.main-wallet-card')].map((t) => {
     const r = t.getBoundingClientRect();
     const amount = t.querySelector('.main-wallet-line-amount');
     const fontSize = parseFloat(getComputedStyle(amount).fontSize);
-    // مجموعات الرصيد: كل مجموعة سطر واحد داخل البطاقة
-    const groups = [...t.querySelectorAll('.main-wallet-amount-group')].map((g) => {
-      const b = g.getBoundingClientRect();
-      return { text: g.textContent, y: b.y, x: b.x, right: b.right, h: b.height, sw: g.scrollWidth, cw: g.clientWidth };
-    });
-    const lineCount = new Set(groups.map((g) => Math.round(g.y))).size;
+    // سطور الرصيد كما تُرى: كل سطر يقرأ من اليسار إلى اليمين
+    const lines = readVisualLines(amount);
     return {
       x: r.x,
       y: r.y,
       h: r.height,
       right: r.right,
       amountClipped: amount.scrollWidth > amount.clientWidth + 1,
-      groups,
-      groupLines: lineCount,
+      logical: amount.textContent,
+      lines,
       fontSize,
     };
   });
@@ -343,22 +419,23 @@ check(
 );
 check('320px: ما زالت ثلاث بطاقات في السطر', new Set(narrow.tiles.map((t) => Math.round(t.y))).size === 2);
 check('320px: الرصيد لا يُقصّ أفقياً (يلتف داخل البطاقة عند الحاجة)', narrow.tiles.every((t) => !t.amountClipped));
-// كل مجموعة (مثل «٢٣٤.٥٦٧») سطر واحد لا يُكسر ولا يخرج من بطاقته، والالتفاف
-// — إن حدث — بين مجموعتين فقط فلا يتجاوز الرصيد سطرين.
+// الرصيد نص واحد متصل: أرقامه بترتيبها المعتمد، والالتفاف — إن حدث —
+// بعد فاصلة الآلاف فقط فلا يتجاوز سطرين ولا يُكسر داخل رقم.
 check(
-  '320px: الرصيد يلتف بين مجموعاته لا داخل رقم',
+  '320px: أرقام الرصيد بترتيبها المعتمد والالتفاف بعد الفاصلة فقط ولا يتجاوز سطرين',
   narrow.tiles.every(
     (t) =>
-      t.groupLines <= 2 &&
-      t.groups.every((g) => g.sw <= g.cw + 1 && g.h <= t.fontSize * 1.8 && g.x >= t.x - 1 && g.right <= t.right + 1),
+      t.lines.join('') === t.logical &&
+      t.lines.length <= 2 &&
+      t.lines.slice(0, -1).every((l) => l.endsWith(',')),
   ),
-  narrow.tiles.map((t) => `${t.groups.map((g) => g.text).join('')} في ${t.groupLines} سطر`).join(' | '),
+  narrow.tiles.map((t) => `${t.logical} ← ${t.lines.join('⏎')}`).join(' | '),
 );
-const wrapped = narrow.tiles.filter((t) => t.groups.length > 1);
+const wrapped = narrow.tiles.filter((t) => t.lines.length > 1);
 check(
-  '320px: الرصيد الطويل فعلاً يلتف سطرين بين مجموعتين لا داخل رقم',
-  wrapped.length > 0 && wrapped.some((t) => t.groupLines === 2) && wrapped.every((t) => t.groups[0].text.endsWith(',')),
-  wrapped.map((t) => t.groups.map((g) => g.text).join('⏎')).join(' | '),
+  '320px: الرصيد الطويل فعلاً يلتف سطرين بعد الفاصلة لا داخل رقم',
+  wrapped.length > 0 && wrapped.every((t) => t.lines.length === 2 && t.lines[0].endsWith(',')),
+  wrapped.map((t) => t.lines.join('⏎')).join(' | '),
 );
 check(
   '320px: بطاقات الصف الواحد متساوية الارتفاع',
