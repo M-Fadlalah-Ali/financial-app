@@ -10,8 +10,10 @@ import { setCurrentLanguage } from '../../src/app/i18n';
  * اختبارات الحاسبة (الموجة 5 — البند 1): بيئة node تثبّت الرسم الأولي
  * (renderToString) — زر الحاسبة بجوار زر المسح في حقل المبلغ، وهيكل
  * اللوحة المفتوحة وأسماء أزرارها للقارئ الشاشة في اللغتين. حساب التعبير
- * نفسه في tests/domain/calculatorExpression.test.ts، والتفاعل الحقيقي
- * (الكتابة ثم الإدراج في الحقل) في روافع المتصفح scripts/verify-calculator.mjs.
+ * نفسه في tests/domain/calculatorExpression.test.ts، وانتقالات الحالة
+ * (2.30.0: «=» للناتج فقط وما بعده) في tests/domain/calculatorState.test.ts،
+ * والتفاعل الحقيقي (الكتابة ثم الإدراج في الحقل) في روافع المتصفح
+ * scripts/verify-calculator.mjs.
  */
 
 // data-key يحمل رمز التعبير (× تُخزّن * و÷ تُخزّن /) — الرموز الظاهرة على الأزرار
@@ -102,11 +104,34 @@ describe('CalculatorPanel — هيكل اللوحة', () => {
     expect(gridKeys(html)).toEqual(KEYS_ORDER);
   });
 
-  it('زر «=» معطَّل ما دام لا ناتج صالح للإدراج (تعبير فارغ)', () => {
+  it('زر «=» معطَّل ما دام لا ناتج له (تعبير فارغ)', () => {
     const html = renderToString(
       createElement(CalculatorPanel, { open: true, onClose: () => {}, onInsert: () => {} }),
     );
     expect(html).toMatch(/class="calc-key calc-key-equals" data-key="=" aria-label="[^"]*" disabled/);
+  });
+
+  it('2.30.0: زر «إدراج الناتج في المبلغ» عريض تحت الشبكة ومعطَّل بلا ناتج، وتلميح يشرح الفصل', () => {
+    setCurrentLanguage('ar');
+    const html = renderToString(
+      createElement(CalculatorPanel, { open: true, onClose: () => {}, onInsert: () => {} }),
+    );
+    // الزر خارج شبكة الأزرار (لا يُحسب واحداً منها) وبعدها في الترتيب
+    const gridEnd = html.indexOf('</div>', html.indexOf('<div class="calc-grid">'));
+    const insertAt = html.indexOf('<button type="button" class="calc-insert"');
+    expect(insertAt).toBeGreaterThan(gridEnd);
+    expect(html).toMatch(/<button type="button" class="calc-insert" disabled="">إدراج الناتج في المبلغ<\/button>/);
+    expect(html).toContain('زر = يُظهر الناتج ويُبقي الحاسبة مفتوحة');
+    setCurrentLanguage('ar');
+  });
+
+  it('2.30.0: زر الإدراج باسمه في الإنجليزية', () => {
+    setCurrentLanguage('en');
+    const html = renderToString(
+      createElement(CalculatorPanel, { open: true, onClose: () => {}, onInsert: () => {} }),
+    );
+    expect(html).toMatch(/<button type="button" class="calc-insert"[^>]*>Insert the result into the amount<\/button>/);
+    setCurrentLanguage('ar');
   });
 
   it('أسماء الأزرار للقارئ الشاشة بالعربية: الرقم اسمه نفسه والعملية اسمها', () => {
@@ -122,7 +147,7 @@ describe('CalculatorPanel — هيكل اللوحة', () => {
     expect(names).toContain('%:نسبة مئوية');
     expect(names).toContain('C:مسح الحاسبة');
     expect(names).toContain('.:فاصلة عشرية');
-    expect(names).toContain('=:إدراج الناتج في المبلغ');
+    expect(names).toContain('=:يساوي');
     expect(names).toContain('7:7');
     setCurrentLanguage('ar');
   });
@@ -134,7 +159,7 @@ describe('CalculatorPanel — هيكل اللوحة', () => {
     );
     const names = keyNames(html);
     expect(names).toContain('*:Multiply');
-    expect(names).toContain('=:Insert the result into the amount');
+    expect(names).toContain('=:Equals');
     expect(html).toContain('<h2 class="modal-title">Calculator</h2>');
     setCurrentLanguage('ar');
   });

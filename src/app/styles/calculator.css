@@ -1,6 +1,9 @@
 /* لوحة الحاسبة (الموجة 5 — 2.29.0): نافذة طافية فوق نافذة النموذج،
  * سطرا عملية وناتج، وشبكة أزرار 4×5. الأعمدة تتبع اتجاه السطر بلا أي
- * يمين أو يسار مثبّت، فتنعكس الشبكة في الإنجليزية تلقائياً. */
+ * يمين أو يسار مثبّت، فتنعكس الشبكة في الإنجليزية تلقائياً.
+ * 2.30.0: زر «إدراج الناتج في المبلغ» عريض تحت الشبكة (الإدراج فعل
+ * منفصل عن «=»)، وبعد «=» يتبادل سطرا العرض أدوارهما كعادة الحاسبات:
+ * تصغر العملية «12×4=» ويكبر الناتج مكانها. */
 
 .calc-body {
   padding: 12px 16px 16px;
@@ -108,6 +111,53 @@
 .calc-key-equals:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* بعد «=»: العملية تنزل في الصغر والبهوت، والناتج يكبر مكانها */
+.calc-display-evaluated .calc-expr {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--color-fg-muted);
+}
+
+.calc-display-evaluated .calc-result {
+  font-size: 18px;
+  font-weight: var(--font-weight-semibold, 600);
+  color: inherit;
+}
+
+/* زر الإدراج: الفعل الرئيسي في اللوحة، عريض بعرض الشبكة تحتها */
+.calc-insert {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--color-fg);
+  border-radius: var(--radius-control, 6px);
+  background: var(--color-fg);
+  color: var(--color-bg);
+  font: inherit;
+  font-size: 15px;
+  font-weight: var(--font-weight-semibold, 600);
+  cursor: pointer;
+}
+
+.calc-insert:hover:enabled {
+  opacity: 0.88;
+}
+
+.calc-insert:disabled {
+  background: var(--color-card);
+  color: inherit;
+  border-color: var(--color-border);
+  opacity: 0.4;
+  cursor: default;
+}
+
+.calc-insert:focus,
+.calc-insert:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
 }
 
 .calc-hint {

@@ -955,9 +955,11 @@ export const STRINGS: Record<string, Entry> = {
   'common.categoryOptional': { ar: 'التصنيف (اختياري)', en: 'Category (optional)' },
   'common.chooseDash': { ar: '— اختر —', en: '— Choose —' },
   'common.clearAmount': { ar: 'مسح المبلغ', en: 'Clear amount' },
-  /* الحاسبة بجوار زر المسح (الموجة 5 — 2.29.0) */
+  /* الحاسبة بجوار زر المسح (الموجة 5 — 2.29.0)؛ 2.30.0: «=» للناتج
+   * وزر إدراج منفصل يكتبه في المبلغ */
   'calc.title': { ar: 'الحاسبة', en: 'Calculator' },
   'calc.open': { ar: 'افتح الحاسبة', en: 'Open calculator' },
+  'calc.equals': { ar: 'يساوي', en: 'Equals' },
   'calc.insert': { ar: 'إدراج الناتج في المبلغ', en: 'Insert the result into the amount' },
   'calc.clear': { ar: 'مسح الحاسبة', en: 'Clear calculator' },
   'calc.backspace': { ar: 'حذف آخر إدخال', en: 'Delete last entry' },
@@ -971,7 +973,7 @@ export const STRINGS: Record<string, Entry> = {
   'calc.point': { ar: 'فاصلة عشرية', en: 'Decimal point' },
   'calc.expression': { ar: 'العملية', en: 'Expression' },
   'calc.result': { ar: 'الناتج', en: 'Result' },
-  'calc.hint': { ar: 'اكتب العملية ثم اضغط = لإدراج الناتج في المبلغ. النسبة المئوية بعد الجمع أو الطرح تُحسب من الرقم الذي قبلها: 1000+5% = 1050.', en: 'Type the calculation, then press = to insert the result into the amount. A percent right after + or − is taken from the number before it: 1000+5% = 1050.' },
+  'calc.hint': { ar: 'زر = يُظهر الناتج ويُبقي الحاسبة مفتوحة، وزر «إدراج الناتج في المبلغ» يكتبه في المبلغ. النسبة المئوية بعد الجمع أو الطرح تُحسب من الرقم الذي قبلها: 1000+5% = 1050.', en: 'The = button shows the result and keeps the calculator open; the button "Insert the result into the amount" writes it into the amount. A percent right after + or − is taken from the number before it: 1000+5% = 1050.' },
   'common.deleteForeverHint': { ar: 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.', en: 'This item will be deleted permanently. This cannot be undone.' },
   'common.hideHint': { ar: 'ستُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.', en: 'This item will be hidden from the default view. It can be restored later.' },
   // الموجة 5 — د4: تأكيد الأرشفة باسم العنصر (مؤنث: محفظة/تصنيف، مذكر:

@@ -2,20 +2,19 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Modal';
 import { t } from '../i18n';
 import {
-  appendCalculatorKey,
+  applyCalculatorInput,
   calculatorKeyToSymbol,
-  closeParens,
-  deleteLastCalculatorKey,
-  evaluateExpression,
+  calculatorResult,
+  EMPTY_CALCULATOR_STATE,
   isInsertableCalculatorResult,
-  roundCalculatorResult,
+  type CalculatorState,
 } from '../../domain/calculatorExpression';
 import '../styles/calculator.css';
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  /** ينادى بقيمة الناتج بوحدات العرض عندما يضغط المستخدم «=». */
+  /** ينادى بقيمة الناتج بوحدات العرض عندما يضغط المستخدم «إدراج الناتج في المبلغ». */
   onInsert: (value: number) => void;
 }
 
@@ -52,14 +51,20 @@ const KEYS: KeyDef[] = [
   { key: 'C', label: 'C', nameKey: 'calc.clear', kind: 'fn' },
   { key: '0', label: '0', kind: 'digit' },
   { key: '.', label: '.', nameKey: 'calc.point', kind: 'digit' },
-  { key: '=', label: '=', nameKey: 'calc.insert', kind: 'equals' },
+  { key: '=', label: '=', nameKey: 'calc.equals', kind: 'equals' },
 ];
 
 /**
  * لوحة الحاسبة (الموجة 5 — 2.29.0): نافذة طافية فوق نافذة النموذج يفتحها
  * الزر الذي بجوار زر مسح المبلغ. تُقيَّم العملية بمقيّم `domain` بلا eval،
- * والناتج الحي يظهر أثناء الكتابة، وزر «=» يسلّم الناتج مقرَّباً للحقل
- * ويغلق اللوحة.
+ * والناتج الحي يظهر أثناء الكتابة.
+ *
+ * 2.30.0 (بأمر المالك): فصلان لا فعل واحد. «=» يُظهر الناتج فقط ويبقي
+ * اللوحة مفتوحة (يصير سطر العملية «12×4=» ويكبر الناتج مكانه)، فيمكن
+ * المتابعة منه: رقم يبدأ عملية جديدة وعملية تكمل من الناتج. والإدراج
+ * في الحقل فعل صريح منفصل: زر «إدراج الناتج في المبلغ» تحت الشبكة يكتب
+ * الناتج مقرَّباً في الحقل ويغلق اللوحة. منطق الحالة كلها في
+ * applyCalculatorInput (طبقة الحساب) وهذه اللوحة عرض وأزرار فقط.
  *
  * الأرقام في اللوحة لاتينية كما في حقل المبلغ الذي ستُكتب فيه (سياسة
  * الإدخال: التخزين لاتيني دائماً) — لا تخلط لوحةُ الإدخال نظامَي أرقام.
@@ -71,13 +76,13 @@ const KEYS: KeyDef[] = [
  * أو Escape) على من يستعمل التطبيق في المتصفح.
  */
 export function CalculatorPanel({ open, onClose, onInsert }: Props) {
-  const [expression, setExpression] = useState('');
+  const [state, setState] = useState<CalculatorState>(EMPTY_CALCULATOR_STATE);
   const bodyRef = useRef<HTMLDivElement>(null);
 
   // كل فتح يبدأ بحاسبة فارغة، ويأخذ الصندوق التركيز لتلتقط لوحة المفاتيح.
   useEffect(() => {
     if (open) {
-      setExpression('');
+      setState(EMPTY_CALCULATOR_STATE);
       bodyRef.current?.focus();
     }
   }, [open]);
@@ -86,45 +91,34 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
   // الجلسة السابقة لحظة إعادة الفتح. الطرق كلها تمر من هنا: × والطبقة
   // الخلفية وزر الرجوع (onClose من النافذة) وEscape والإدراج.
   const close = () => {
-    setExpression('');
+    setState(EMPTY_CALCULATOR_STATE);
     onClose();
   };
 
-  const press = (key: string) => {
-    if (key === 'C') {
-      setExpression('');
-      return;
-    }
-    if (key === '⌫') {
-      setExpression((e) => deleteLastCalculatorKey(e));
-      return;
-    }
-    if (key === '=') {
-      insert();
-      return;
-    }
-    setExpression((e) => appendCalculatorKey(e, key) ?? e);
-  };
-
-  const result = () =>
-    roundCalculatorResult(evaluateExpression(closeParens(expression)));
+  const apply = (key: string) => setState((s) => applyCalculatorInput(s, key));
 
   const insert = () => {
-    const value = result();
+    const value = calculatorResult(state);
     if (value === null || value < 0) return;
     onInsert(value);
     close();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' || e.key === '=') {
+    // Enter بعد «=» يدرج الناتج الظاهر (التأكيد الثاني)؛ وقبله يعمل عمل «=»
+    if (e.key === 'Enter' && state.evaluated) {
       e.preventDefault();
       insert();
       return;
     }
+    if (e.key === 'Enter' || e.key === '=') {
+      e.preventDefault();
+      apply('=');
+      return;
+    }
     if (e.key === 'Backspace') {
       e.preventDefault();
-      setExpression((v) => deleteLastCalculatorKey(v));
+      apply('⌫');
       return;
     }
     if (e.key === 'Escape') {
@@ -134,19 +128,21 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
     }
     if (e.key === 'Delete') {
       e.preventDefault();
-      setExpression('');
+      apply('C');
       return;
     }
     const symbol = calculatorKeyToSymbol(e.key);
     if (symbol !== null) {
       e.preventDefault();
-      setExpression((v) => appendCalculatorKey(v, symbol) ?? v);
+      apply(symbol);
     }
   };
 
   // الناتج الحي؛ سالبه يظهر ولا يُدرج (حقل المبلغ لا يقبل السالب)
-  const preview = result();
+  const preview = calculatorResult(state);
   const insertable = isInsertableCalculatorResult(preview);
+  // بعد «=» يُذكر التعبير كما كُتب مع «=» في آخره كعادة الحاسبات
+  const shownExpression = state.expression === '' ? '0' : state.evaluated ? `${state.expression}=` : state.expression;
 
   return (
     <Modal open={open} onClose={close} title={t('calc.title')}>
@@ -156,10 +152,10 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
         tabIndex={-1}
         onKeyDown={onKeyDown}
       >
-        <div className="calc-display" dir="ltr">
+        <div className={`calc-display${state.evaluated ? ' calc-display-evaluated' : ''}`} dir="ltr">
           <div className="calc-lines">
             <div className="calc-expr" aria-label={t('calc.expression')}>
-              {expression === '' ? '0' : expression}
+              {shownExpression}
             </div>
             <div className="calc-result" aria-label={t('calc.result')}>
               = {preview === null ? '—' : String(preview)}
@@ -170,8 +166,8 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
             className="calc-backspace"
             data-key="⌫"
             aria-label={t('calc.backspace')}
-            disabled={expression === ''}
-            onClick={() => press('⌫')}
+            disabled={state.expression === ''}
+            onClick={() => apply('⌫')}
           >
             ⌫
           </button>
@@ -186,14 +182,22 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
                 className={`calc-key calc-key-${k.kind}`}
                 data-key={k.key}
                 aria-label={name}
-                disabled={k.kind === 'equals' && !insertable}
-                onClick={() => press(k.key)}
+                disabled={k.kind === 'equals' && preview === null}
+                onClick={() => apply(k.key)}
               >
                 {k.label}
               </button>
             );
           })}
         </div>
+        <button
+          type="button"
+          className="calc-insert"
+          disabled={!insertable}
+          onClick={insert}
+        >
+          {t('calc.insert')}
+        </button>
         <p className="calc-hint">{t('calc.hint')}</p>
       </div>
     </Modal>

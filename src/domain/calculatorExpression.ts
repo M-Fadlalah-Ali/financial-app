@@ -197,7 +197,8 @@ export function roundCalculatorResult(value: number | null): number | null {
  * ناتج يصلح للكتابة في حقل المبلغ: قيمة موجبة. حقل المبلغ لا يقبل
  * الإشارة السالبة (المبالغ مقادير موجبة والصرف يحدد نوع الحركة)، فناتج
  * سالب (5−10) لا يُكتب — وإلا أسقط الحقلُ الإشارةَ وصار
- * «5» خطأً. اللوحة تعطّل زر «=» ويبقى الناتج ظاهراً ليفهم المستخدم.
+ * «5» خطأً. اللوحة تعطّل زر «إدراج الناتج في المبلغ» ويبقى الناتج ظاهراً
+ * ليفهم المستخدم (2.30.0).
  */
 export function isInsertableCalculatorResult(value: number | null): boolean {
   return value !== null && value >= 0;
@@ -292,4 +293,62 @@ export function calculatorKeyToSymbol(key: string): string | null {
   if (key === '+' || key === '-' || key === '*' || key === '/' || key === '%') return key;
   if (key === '(' || key === ')') return key;
   return null;
+}
+
+/** حالة الحاسبة: ما كُتب، وهل ضُغط «=» عليه. */
+export interface CalculatorState {
+  /** التعبير برموزه كما يظهر في سطر العملية (الضرب × والقسمة ÷). */
+  expression: string;
+  /**
+   * true بعد «=» (2.30.0): التعبير بقي كما كُتب ولم يُستبدل بالناتج،
+   * والناتج هو قيمته المحسوبة. يعرضه سطر العملية بـ«=» في آخره.
+   */
+  evaluated: boolean;
+}
+
+export const EMPTY_CALCULATOR_STATE: CalculatorState = { expression: '', evaluated: false };
+
+/** ناتج الحالة بوحدات العرض (مقرَّب)، أو null إن لم يكن لها ناتج. */
+export function calculatorResult(state: CalculatorState): number | null {
+  return roundCalculatorResult(evaluateExpression(closeParens(state.expression)));
+}
+
+/**
+ * يطبّق دخلاً واحداً على الحاسبة ويعيد الحالة الجديدة (2.30.0 — بأمر
+ * المالك: «المساواة للمساواة فقط دون الإدراج»). الدخل رمز تعبير (رقم
+ * أو عملية أو قوس أو نسبة) أو أحد الأزرار الخاصة: C و⌫ و=.
+ *
+ * «=» لا يُدرج شيئاً ولا يغلق اللوحة: يحسب الناتج فقط ويُعلِم الحالة
+ * أنه قُيّمت، والإدراج في المبلغ فعل منفصل تناديه اللوحة بزر «إدراج
+ * الناتج في المبلغ». بعد «=»:
+ *   · رقم أو فاصلة يبدأ عملية جديدة (يكتب فوق القيمة السابقة)؛
+ *   · عملية تكمل من الناتج (12×4= ثم +3 تعطي 51+3)؛
+ *   · الحذف يعيد الناتج تعبيراً قابلاً للتحرير ثم يحذف آخر رقم فيه.
+ * ما لا معنى له في موضعه لا يغيّر الحالة (قسمة على صفر ثم «=»، أو
+ * إدخال رفضته قواعد appendCalculatorKey).
+ */
+export function applyCalculatorInput(state: CalculatorState, key: string): CalculatorState {
+  if (key === 'C') return EMPTY_CALCULATOR_STATE;
+  if (key === '=') {
+    return calculatorResult(state) === null ? state : { ...state, evaluated: true };
+  }
+  if (key === '⌫') {
+    if (!state.evaluated) {
+      return { ...state, expression: deleteLastCalculatorKey(state.expression) };
+    }
+    const value = calculatorResult(state);
+    return {
+      expression: value === null ? '' : deleteLastCalculatorKey(String(value)),
+      evaluated: false,
+    };
+  }
+  if (!state.evaluated) {
+    return { ...state, expression: appendCalculatorKey(state.expression, key) ?? state.expression };
+  }
+  const value = calculatorResult(state);
+  const seed = /^[0-9.]$/.test(key) || value === null ? '' : String(value);
+  return {
+    expression: appendCalculatorKey(seed, key) ?? seed,
+    evaluated: false,
+  };
 }
