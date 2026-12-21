@@ -124,7 +124,8 @@
  * يفسد خصائص النهاية (بخلاف نمط البداية المعتمد في التسمية). */
 
 .amount-field input {
-  padding-inline-end: 48px;
+  /* زران عند طرف النهاية: الحاسبة (44) ثم المسح (44) + هامشان */
+  padding-inline-end: 92px;
 }
 
 .amount-field .amount-clear {

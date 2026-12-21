@@ -1,0 +1,146 @@
+/* لوحة الحاسبة (الموجة 5 — 2.29.0): نافذة طافية فوق نافذة النموذج،
+ * سطرا عملية وناتج، وشبكة أزرار 4×5. الأعمدة تتبع اتجاه السطر بلا أي
+ * يمين أو يسار مثبّت، فتنعكس الشبكة في الإنجليزية تلقائياً. */
+
+.calc-body {
+  padding: 12px 16px 16px;
+  outline: none;
+}
+
+/* سطر العرض يسار-إلى-يمين دوماً: الأرقام والعمليات تُكتب كما في الحاسبات */
+.calc-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  direction: ltr;
+  background: var(--color-button-bg);
+  border-radius: var(--radius-control, 6px);
+  padding: 8px 8px 8px 12px;
+  margin-bottom: 12px;
+}
+
+.calc-lines {
+  flex: 1;
+  min-width: 0;
+  text-align: end;
+}
+
+.calc-expr {
+  min-height: 24px;
+  font-size: 18px;
+  font-weight: var(--font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.calc-result {
+  min-height: 18px;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.calc-backspace {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 6px);
+  background: var(--color-card);
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.calc-backspace:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.calc-key {
+  min-height: 48px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 6px);
+  background: var(--color-card);
+  color: inherit;
+  font: inherit;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.calc-key:hover {
+  background: var(--color-button-bg);
+}
+
+.calc-key:focus,
+.calc-key:focus-visible,
+.calc-backspace:focus,
+.calc-backspace:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+
+.calc-key-op,
+.calc-key-fn {
+  background: var(--color-button-bg);
+  font-size: 22px;
+}
+
+.calc-key-equals {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-color: var(--color-fg);
+  font-size: 22px;
+}
+
+.calc-key-equals:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.calc-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-fg-muted);
+}
+
+/* زر الحاسبة في حقل المبلغ: بجوار زر المسح عند الطرف نفسه */
+.amount-field .amount-calc {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 46px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-fg-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.amount-field .amount-calc svg {
+  width: 22px;
+  height: 22px;
+}
+
+.amount-field .amount-calc:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
