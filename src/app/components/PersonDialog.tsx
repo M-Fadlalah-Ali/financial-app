@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import type { Person } from '../../db/types';
 import {
@@ -140,7 +140,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? t('common.hideHint')
+            ? tParams('archive.confirmM', { name: person?.name ?? '' })
             : confirmKind === 'unarchive'
             ? t('common.restoreHint')
             : t('common.deleteForeverHint')
@@ -152,6 +152,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
             ? t('common.unarchive')
             : t('common.delete')
         }
+        cancelLabel={confirmKind === 'archive' ? t('common.revert') : undefined}
         danger={confirmKind === 'delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}

@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -103,9 +103,9 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
 
   const handleArchive = async () => {
     const ok = await confirm({
-      message:
-        t('debt.archiveHintDot'),
+      message: tParams('debt.archiveConfirmDot', { name: person?.name ?? '' }),
       confirmLabel: t('common.archive'),
+      cancelLabel: t('common.revert'),
     });
     if (!ok) return;
     try {

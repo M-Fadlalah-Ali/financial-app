@@ -244,6 +244,71 @@ check('الإنجليزية: الحالة والزر', (await page.locator('.wo-
 await page.screenshot({ path: `${SHOTS}/archived-open-en.png` });
 await setLang('ar');
 
+// =====================================================================
+// تأكيد الأرشفة باسم العنصر (د4) — من نافذة المحفظة في الإعدادات
+// =====================================================================
+const openWalletDialog = async (title) => {
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(600);
+  await page.locator('.top-bar-settings').click();
+  await page.waitForTimeout(600);
+  await page.locator('.settings-tab').nth(1).click(); // المحافظ
+  await page.waitForTimeout(500);
+  await page.locator('.settings-row', { hasText: title }).first().click();
+  await page.waitForTimeout(500);
+};
+const walletArchived = (name) => page.evaluate(async (n) => {
+  const { db } = await import('/src/db/database.ts');
+  const w = (await db.table('wallets').toArray()).find((x) => x.name === n);
+  return w ? w.isArchived === true : null;
+}, name);
+const confirmOverlay = () => page.locator('.modal-overlay').last();
+
+await openWalletDialog('دولار نقد');
+await page.locator('.modal-btn', { hasText: /^أرشفة$/ }).first().click();
+await page.waitForTimeout(400);
+check('نافذة التأكيد تذكر اسم المحفظة بين معلّمي التنصيص',
+  (await confirmOverlay().locator('.modal-body').innerText()).startsWith('أرشفة ‹دولار نقد›؟'),
+  (await confirmOverlay().locator('.modal-body').innerText()).slice(0, 40));
+check('النص الكامل: تختفي من القوائم والتقارير والاستعادة',
+  (await confirmOverlay().locator('.modal-body').innerText()).includes('ويبقى تاريخها كاملاً في التقارير، ويمكنك استعادتها لاحقاً.'));
+check('الزران «تراجع» و«أرشفة»', (await confirmOverlay().locator('.modal-btn.secondary').innerText()) === 'تراجع' &&
+  (await confirmOverlay().locator('.modal-btn.primary, .modal-btn.danger').innerText()) === 'أرشفة');
+check('التأكيد ليس زر خطر (الأرشفة قابلة للاستعادة)', (await confirmOverlay().locator('.modal-btn.danger').count()) === 0);
+await page.screenshot({ path: `${SHOTS}/archive-confirm-ar.png` });
+
+await confirmOverlay().locator('.modal-btn.secondary').click();
+await page.waitForTimeout(400);
+check('«تراجع» يغلق التأكيد وتبقى نافذة المحفظة والمحفظة نشطة',
+  (await page.locator('.modal-overlay').count()) === 1 && (await walletArchived('دولار نقد')) === false);
+
+await page.locator('.modal-btn', { hasText: /^أرشفة$/ }).first().click();
+await page.waitForTimeout(300);
+await confirmOverlay().locator('.modal-btn.primary').click();
+await page.waitForTimeout(500);
+check('«أرشفة» يؤرشف فعلاً ويغلق النافذة', (await walletArchived('دولار نقد')) === true && (await page.locator('.modal-overlay').count()) === 0);
+
+// الإنجليزية: محفظة أخرى، ثم تراجع
+await setLang('en');
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(600);
+await page.locator('.top-bar-settings').click();
+await page.waitForTimeout(600);
+await page.locator('.settings-tab').nth(1).click();
+await page.waitForTimeout(500);
+await page.locator('.settings-row', { hasText: 'مدخرات قديمة' }).first().click();
+await page.waitForTimeout(500);
+await page.locator('.modal-btn', { hasText: /^Archive$/ }).first().click();
+await page.waitForTimeout(400);
+check('الإنجليزية: النص بالاسم والزران Cancel/Archive',
+  (await confirmOverlay().locator('.modal-body').innerText()).startsWith('Archive ‹مدخرات قديمة›?') &&
+  (await confirmOverlay().locator('.modal-btn.secondary').innerText()) === 'Cancel' &&
+  (await confirmOverlay().locator('.modal-btn.primary').innerText()) === 'Archive');
+await confirmOverlay().locator('.modal-btn.secondary').click();
+await page.waitForTimeout(300);
+check('الإنجليزية: التراجع لا يؤرشف', (await walletArchived('مدخرات قديمة')) === false);
+await setLang('ar');
+
 console.log(`\n${pass}/${total} فحوص ناجحة`);
 await browser.close();
 process.exit(pass === total ? 0 : 1);

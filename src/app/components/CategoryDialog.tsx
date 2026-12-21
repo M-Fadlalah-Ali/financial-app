@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import type { Category, CategoryType } from '../../db/types';
 import {
@@ -277,7 +277,7 @@ export function CategoryDialog({
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? t('common.hideHint')
+            ? tParams('archive.confirmF', { name: category?.name ?? '' })
             : confirmKind === 'unarchive'
             ? t('common.restoreHint')
             : confirmKind === 'fee-rename'
@@ -297,6 +297,7 @@ export function CategoryDialog({
             ? t('common.delete')
             : t('common.delete')
         }
+        cancelLabel={confirmKind === 'archive' ? t('common.revert') : undefined}
         danger={confirmKind === 'delete' || confirmKind === 'fee-delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}

@@ -973,6 +973,12 @@ export const STRINGS: Record<string, Entry> = {
   'calc.hint': { ar: 'اكتب العملية ثم اضغط = لإدراج الناتج في المبلغ. النسبة المئوية بعد الجمع أو الطرح تُحسب من الرقم الذي قبلها: 1000+5% = 1050.', en: 'Type the calculation, then press = to insert the result into the amount. A percent right after + or − is taken from the number before it: 1000+5% = 1050.' },
   'common.deleteForeverHint': { ar: 'سيتم حذف هذا العنصر نهائياً. لا يمكن التراجع.', en: 'This item will be deleted permanently. This cannot be undone.' },
   'common.hideHint': { ar: 'ستُخفى هذا العنصر من العرض الافتراضي. يمكن استرجاعه لاحقاً.', en: 'This item will be hidden from the default view. It can be restored later.' },
+  // الموجة 5 — د4: تأكيد الأرشفة باسم العنصر (مؤنث: محفظة/تصنيف، مذكر:
+  // شخص)، وزر التراجع. العملات مستثناة (تمنعها قاعدة 2.27.0) وتبقى على
+  // common.hideHint.
+  'common.revert': { ar: 'تراجع', en: 'Cancel' },
+  'archive.confirmF': { ar: 'أرشفة ‹{name}›؟ تختفي من القوائم ويبقى تاريخها كاملاً في التقارير، ويمكنك استعادتها لاحقاً.', en: 'Archive ‹{name}›? It disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
+  'archive.confirmM': { ar: 'أرشفة ‹{name}›؟ يختفي من القوائم ويبقى تاريخه كاملاً في التقارير، ويمكنك استعادته لاحقاً.', en: 'Archive ‹{name}›? It disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
   'common.hideOptionsUp': { ar: 'أخفِ الخيارات ▴', en: 'Hide options ▴' },
   'common.loadingEllipsis': { ar: 'جارٍ التحميل…', en: 'Loading…' },
   'common.moreOptionsDown': { ar: 'المزيد من الخيارات ▾', en: 'More options ▾' },
@@ -990,7 +996,7 @@ export const STRINGS: Record<string, Entry> = {
   'currency.searchHintDots': { ar: 'ابحث باسم العملة أو الدولة أو الرمز…', en: 'Search by currency name, country, or symbol…' },
   'currency.symbolOptional': { ar: 'الرمز (اختياري)', en: 'Symbol (optional)' },
   'debt.addPlus': { ar: '+ إضافة دين', en: '+ Add debt' },
-  'debt.archiveHintDot': { ar: 'سيُوضع هذا الدين في الأرشيف، يمكنك مراجعته هناك.', en: 'This debt goes to the archive — you can review it there.' },
+  'debt.archiveConfirmDot': { ar: 'أرشفة دين ‹{name}›؟ يختفي من القوائم ويبقى تاريخه كاملاً في التقارير، ويمكنك استعادته لاحقاً.', en: 'Archive the debt of ‹{name}›? It disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
   'debt.cannotDeleteWithPaymentsDot': { ar: 'لا يمكن حذف دين مرتبط بدفعات. يمكنك أرشفته بدلاً من ذلك، أو حذف الدفعات أولًا.', en: 'Cannot delete a debt with payments — archive it instead, or delete the payments first.' },
   'debt.dueDateOptional': { ar: 'تاريخ الاستحقاق (اختياري، YYYY-MM-DD)', en: 'Due date (optional, YYYY-MM-DD)' },
   'debt.noneArchivedDot': { ar: 'لا توجد ديون مؤرشفة.', en: 'No archived debts.' },

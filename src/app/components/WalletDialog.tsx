@@ -1,4 +1,4 @@
-import {t, resolveServiceError} from '../i18n';
+import {t, tParams, resolveServiceError} from '../i18n';
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -285,7 +285,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
         open={confirmKind !== null}
         message={
           confirmKind === 'archive'
-            ? t('common.hideHint')
+            ? tParams('archive.confirmF', { name: wallet?.name ?? '' })
             : confirmKind === 'unarchive'
             ? t('common.restoreHint')
             : t('common.deleteForeverHint')
@@ -297,6 +297,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
             ? t('common.unarchive')
             : t('common.delete')
         }
+        cancelLabel={confirmKind === 'archive' ? t('common.revert') : undefined}
         danger={confirmKind === 'delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}
