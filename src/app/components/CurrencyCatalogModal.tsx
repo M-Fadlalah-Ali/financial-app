@@ -3,7 +3,7 @@ import {
   searchCatalogCurrencies,
   type CatalogCurrency,
 } from '../../domain/currencyCatalog';
-import { useT } from '../i18n';
+import { useLanguage, useT } from '../i18n';
 import { Modal } from './Modal';
 import '../styles/onboarding.css';
 
@@ -25,9 +25,15 @@ interface Props {
  * يختلف باختلاف السياق (الترحيب يعرض العملة المختارة، ونافذة العملة
  * تدعو إلى الاختيار). أسماء الأصناف onb-* باقية كما كانت في الترحيب:
  * الأنماط في onboarding.css وفحوص المتصفح تعتمد عليها.
+ *
+ * 2.31.0 (بأمر المالك: «عالج أسماء العملات بالإنكليزية» ضمن إتمام تغطية
+ * الإنجليزية): الاسم والدولة المعروضان يتبعان لغة الواجهة — العربية
+ * بالعربية والإنجليزية بالإنجليزية — والبحث يقبل الاسمين معاً وأياً كان
+ * بلسان الواجهة. الرمز (code) بلا ترجمة كما كان.
  */
 export function CurrencyCatalogModal({ open, title, onPick, onClose }: Props) {
   const t = useT();
+  const lang = useLanguage();
   const [query, setQuery] = useState('');
 
   // تُفتح القائمة من جديدة نظيفة: البحث السابق لا يعود
@@ -35,7 +41,13 @@ export function CurrencyCatalogModal({ open, title, onPick, onClose }: Props) {
     if (!open) setQuery('');
   }, [open]);
 
-  const results = useMemo(() => searchCatalogCurrencies(query), [query]);
+  const results = useMemo(
+    () => searchCatalogCurrencies(query, lang),
+    [query, lang],
+  );
+
+  const nameOf = (c: CatalogCurrency): string =>
+    lang === 'en' ? c.nameEn : c.name;
 
   const groupTitles = (key: CatalogCurrency['group']): string => ({
     pinned: t('common.mostUsed'),
@@ -75,7 +87,7 @@ export function CurrencyCatalogModal({ open, title, onPick, onClose }: Props) {
                     className="onb-currency-row"
                     onClick={() => onPick(c)}
                   >
-                    <span className="onb-currency-name">{c.name}</span>
+                    <span className="onb-currency-name">{nameOf(c)}</span>
                     <span className="onb-currency-code">{c.code}</span>
                   </button>
                 ))}

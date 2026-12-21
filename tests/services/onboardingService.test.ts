@@ -24,6 +24,8 @@ async function baseInput(): Promise<{
       symbol: '$',
       decimalPlaces: 2,
       country: 'الولايات المتحدة',
+      nameEn: 'United States dollar',
+      countryEn: 'United States',
       group: 'pinned',
     },
     walletName: 'الصندوق',

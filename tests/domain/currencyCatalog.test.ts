@@ -66,3 +66,23 @@ describe('بحث الكتالوج — ب5', () => {
     expect(searchCatalogCurrencies('زدزفس')).toHaveLength(0);
   });
 });
+
+describe('أسماء العملات بالإنجليزية — 2.31.0', () => {
+  it('لكل عملة اسم إنجليزي ودولة إنجليزية غير فارغين', () => {
+    for (const c of CURRENCY_CATALOG) {
+      expect(c.nameEn.trim(), c.code).not.toBe('');
+      expect(c.countryEn.trim(), c.code).not.toBe('');
+    }
+  });
+
+  it('البحث يقبل الاسم الإنجليزي والدولة الإنجليزية كما العربي', () => {
+    expect(searchCatalogCurrencies('Saudi riyal').map((c) => c.code)).toContain('SAR');
+    expect(searchCatalogCurrencies('Saudi Arabia').map((c) => c.code)).toContain('SAR');
+    expect(searchCatalogCurrencies('الريال السعودي').map((c) => c.code)).toContain('SAR');
+  });
+
+  it('البحث الإنجليزي يميز العملة عن غيرها (دقة النتائج)', () => {
+    expect(searchCatalogCurrencies('Kuwaiti dinar').map((c) => c.code)).toEqual(['KWD']);
+    expect(searchCatalogCurrencies('Precious metal').map((c) => c.code).sort()).toEqual(['XAG', 'XAU']);
+  });
+});

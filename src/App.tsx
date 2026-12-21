@@ -37,6 +37,7 @@ import { OnboardingScreen } from './app/screens/OnboardingScreen';
 import { LockScreen } from './app/screens/LockScreen';
 import { isOnboardingDone } from './services/onboardingService';
 import { isAppLockEnabled } from './services/appLockService';
+import { setLanguage } from './services/settingsService';
 import { todayISO } from './app/utils/date';
 import { bootstrapDebtReminders } from './services/debtReminderService';
 import type { BottomBarTab } from './app/components/BottomBar';
@@ -120,7 +121,17 @@ export function App() {
   useEffect(() => {
     let alive = true;
     void isOnboardingDone().then((done) => {
-      if (alive) setOnboardingDone(done);
+      if (!alive) return;
+      setOnboardingDone(done);
+      // 2.31.0 (بأمر المالك: «أوافق على عرضك»): أول تشغيل فقط — يبدأ
+      // الترحيب بلغة الجهاز إن كانت إنجليزية، وبالعربية في كل حالة أخرى.
+      // بعد الضغط الأول تصبح للغة المحفوظة قُدْمة؛ وحفظ صريح من المستخدم
+      // (صف اللغة أو الإعدادات) يظل هو الحكم. لا يُكتب شيء في القاعدة
+      // إلا إذا اختلف الافتراضي الجديد عن المحفوظ غيابه.
+      if (done === false) {
+        const deviceLang = navigator.language?.toLowerCase() ?? '';
+        if (deviceLang.startsWith('en')) void setLanguage('en');
+      }
     });
     return () => {
       alive = false;
