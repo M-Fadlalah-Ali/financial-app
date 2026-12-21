@@ -57,6 +57,47 @@
   color-scheme: only dark;
 }
 
+/* الموجة 5 — د2: نطاق المبلغ «من–إلى» خانتان في خلية واحدة بأسلوب
+ * الخانات المجاورة (نفس الحجم والحدود وعلامة «مختارة») */
+.filter-cell-range {
+  min-width: 132px;
+  max-width: 168px;
+}
+
+.filter-range {
+  display: flex;
+  gap: 4px;
+}
+
+.filter-range-input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  font-size: 12px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: inherit;
+  text-align: center;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-range-input::placeholder {
+  color: var(--color-fg-muted);
+  opacity: 1;
+}
+
+.filter-range-input.selected {
+  background: var(--color-button-bg);
+  color: var(--color-fg);
+  font-weight: 600;
+  border-color: var(--color-fg);
+}
+
 .filter-custom-range {
   display: flex;
   gap: 8px;

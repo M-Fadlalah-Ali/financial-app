@@ -14,6 +14,11 @@ import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import '../styles/recurring.css';
 import { formatAmount } from '../utils/format';
+import { formatAmountInput } from '../utils/amountInput';
+import {
+  eventAmountWithinRange,
+  parseAmountRange,
+} from '../utils/amountRange';
 import { formatDateShort } from '../utils/date';
 import { useFirstDayOfWeek } from '../hooks/useFirstDayOfWeek';
 import {
@@ -65,6 +70,9 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [tagFilter, setTagFilter] = useState<number | 'none' | 'all'>('all');
   const [sortDesc, setSortDesc] = useState(true);
   const [editEventId, setEditEventId] = useState<number | null>(null);
+  // الموجة 5 — د2: نطاق المبلغ «من–إلى» بوحدات العرض كما يكتبه المستخدم.
+  const [amountFrom, setAmountFrom] = useState('');
+  const [amountTo, setAmountTo] = useState('');
 
   const tagsEnabled = useTagsEnabled();
 
@@ -91,10 +99,15 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
     );
     const walletById = new Map<number, Wallet>();
     for (const w of data.wallets) walletById.set(w.id, w);
+    // نطاق مغلق بوحدات التخزين؛ الطرف الفارغ أو غير الرقمي مفتوح
+    const amountRange = parseAmountRange(amountFrom, amountTo);
 
     return data.events.filter((e) => {
       if (from !== undefined && (e.date ?? '') < from) return false;
       if (to !== undefined && (e.date ?? '') > to) return false;
+      if (!eventAmountWithinRange(e.amount, e.destinationAmount, amountRange)) {
+        return false;
+      }
 
       if (typeFilter !== 'all' && e.type !== typeFilter) return false;
       if (categoryId !== 'all' && e.categoryId !== categoryId) return false;
@@ -141,7 +154,15 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
     categoryId,
     walletId,
     currencyId,
+    amountFrom,
+    amountTo,
   ]);
+
+  // لعرض علامة «مختارة» على الخانة المفعّلة فقط (نص غير رقمي لا يُعلَّم)
+  const range = useMemo(
+    () => parseAmountRange(amountFrom, amountTo),
+    [amountFrom, amountTo],
+  );
 
   const sortedEvents = useMemo(() => {
     const copy = [...filteredEvents];
@@ -241,6 +262,32 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="filter-cell filter-cell-range">
+            <span className="filter-label">{t('common.amount')}</span>
+            <div className="filter-range">
+              <input
+                className={`filter-range-input${range.min !== null ? ' selected' : ''}`}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={t('common.from')}
+                aria-label={`${t('common.amount')} — ${t('common.from')}`}
+                value={amountFrom}
+                onChange={(e) => setAmountFrom(formatAmountInput(e.target.value))}
+              />
+              <input
+                className={`filter-range-input${range.max !== null ? ' selected' : ''}`}
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={t('common.to')}
+                aria-label={`${t('common.amount')} — ${t('common.to')}`}
+                value={amountTo}
+                onChange={(e) => setAmountTo(formatAmountInput(e.target.value))}
+              />
+            </div>
           </div>
 
           <div className="filter-cell">
