@@ -53,10 +53,10 @@ describe('WalletsEmptyHint — الرسم', () => {
     setCurrentLanguage('ar');
   });
 
-  it('كل المحافظ مؤرشفة: الرئيسية توجّه إلى الإعدادات (لا قسم مؤرشفة فيها)', () => {
+  it('كل المحافظ مؤرشفة: الرئيسية توجّه إلى النظرة و«محافظ مؤرشفة» (2.31.0)', () => {
     setCurrentLanguage('ar');
     expect(hint([group(1)], 'home')).toBe(
-      'كل محافظك مؤرشفة. لتسترجيع واحدة: الإعدادات ← المحافظ، ثم اختر «مؤرشف».',
+      'كل محافظك مؤرشفة. لتسترجيع واحدة: «عرض الكل» بجانب العنوان، ثم افتح «محافظ مؤرشفة» أسفل عملتها واضغط «استرجاع».',
     );
     setCurrentLanguage('ar');
   });
@@ -73,7 +73,7 @@ describe('WalletsEmptyHint — الرسم', () => {
       'All your wallets are archived. Open "Archived wallets" under a currency and tap "Restore" for the one you want back.',
     );
     expect(hint([group(1)], 'home')).toBe(
-      'All your wallets are archived. To restore one: Settings → Wallets, then choose "Archived".',
+      'All your wallets are archived. To restore one: tap "View all" next to the title, open "Archived wallets" under its currency and tap "Restore".',
     );
     expect(hint([], 'home')).toBe('No wallets — please create one first.');
     setCurrentLanguage('ar');

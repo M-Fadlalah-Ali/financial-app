@@ -129,6 +129,12 @@ const WALLET_NAMES = [
 ];
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
+// 2.31.0: الفحص يزرع لغته بنفسه — لا يفترض قاعدة عربية تتركها فحوص
+// أخرى (فحص لغة الجهاز يقلب القاعدة إنجليزية أثناء عمله).
+await page.evaluate(async () => {
+  const s = await import('/src/services/settingsService.ts');
+  await s.setLanguage('ar');
+});
 const seeded = await page.evaluate(async (names) => {
   const onb = await import('/src/services/onboardingService.ts');
   // الرصيد البدئي بوحدات العرض كما يكتبه المستخدم: 500 = ٥٠٠٫٠٠.
@@ -498,27 +504,25 @@ const empty = await page.evaluate(() => {
 });
 check('بلا محافظ نشطة: لا بطاقات ولا شبكة على الرئيسية', empty.tiles === 0 && empty.grid === 0, `${empty.tiles} / ${empty.grid}`);
 check(
-  'بلا محافظ نشطة: لا زر «عرض الكل» في بطاقة المحافظ وزر حركات اليوم باقٍ',
-  empty.walletViewAll === 0 && empty.eventsViewAll === 1,
-  `${empty.walletViewAll} / ${empty.eventsViewAll}`,
+  'كل المحافظ مؤرشفة: زر «عرض الكل» ظاهر في بطاقة المحافظ (كان يختفي قبل 2.31.0)',
+  // 2.31.0 (بأمر المالك «تمام»): الزر يظهر عند وجود مؤرشفة ليُفتح طريق النظرة
+  empty.walletViewAll === 1,
+  `viewAll=${empty.walletViewAll}`,
 );
 // 2.30.0: المحافظ موجودة لكنها مؤرشفة، فلا يقال «لا توجد محافظ، أنشئ واحدة»
 check(
-  'كل المحافظ مؤرشفة: الرئيسية تقول «كل محافظك مؤرشفة» وتوجّه إلى الإعدادات، لا «أنشئ محفظة»',
+  'كل المحافظ مؤرشفة: الرئيسية تقول «كل محافظك مؤرشفة» وتوجّه إلى «عرض الكل»، لا «أنشئ محفظة»',
   empty.hint === hintAllArchived && empty.hint !== hintNoneWallet && !empty.hint.includes('إنشاء'),
   empty.hint,
 );
-// والطريق الذي تذكره الرسالة قائم فعلاً: الإعدادات ← المحافظ ← «مؤرشف»
-await page.locator('.top-bar-settings').click();
-await page.waitForTimeout(500);
-await page.locator('.settings-tab').nth(1).click();
-await page.waitForTimeout(400);
-await page.locator('.settings-status-btn', { hasText: /^مؤرشف$/ }).click();
-await page.waitForTimeout(400);
+// 2.31.0: الطريق الذي تذكره الرسالة قائم فعلاً — الزر يفتح النظرة وقسم المؤرشفة فيها
+await page.locator('.main-card-view-all').first().click();
+await page.waitForTimeout(600);
+const overviewText = await page.locator('body').innerText();
 check(
-  'الطريق المذكور في الرسالة: الإعدادات ← المحافظ ← «مؤرشف» تعرض المحافظ المؤرشفة',
-  (await page.locator('.settings-status-btn.active').innerText()).trim() === 'مؤرشف' &&
-  (await page.locator('.settings-row').count()) > 0,
+  'الطريق المذكور في الرسالة: «عرض الكل» يفتح النظرة وقسم «محافظ مؤرشفة» ظاهر',
+  overviewText.includes('محافظ مؤرشفة') && (await page.locator('button:has-text("استرجاع")').count()) >= 1,
+  `استرجاع=${await page.locator('button:has-text("استرجاع")').count()}`,
 );
 
 await browser.close();

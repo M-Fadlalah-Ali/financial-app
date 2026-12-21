@@ -131,6 +131,18 @@ const check = (k, ok, detail = '') => {
   await page.waitForTimeout(1200);
   check('جهاز عربي: الترحيب بالعربية كما كان',
     (await page.locator('.onb-lang-btn[lang="ar"]').getAttribute('aria-pressed')) === 'true');
+  // يُترك الترحيب مكتمللاً بالعربية: قاعدة التطوير تعود عربية كاملة لمن
+  // يجيء من الفحوص بعده (فحوص البذر تفترض العربية).
+  await page.locator('#onb-currency').click();
+  await page.waitForTimeout(400);
+  await page.locator('.onb-currency-row', { hasText: 'SAR' }).first().click();
+  await page.waitForTimeout(300);
+  await page.locator('#onb-first-day').selectOption('0');
+  await page.locator('.onb-start').click();
+  await page.waitForTimeout(1200);
+  check('جهاز عربي: بعد الإتمام التطبيق بالعربية والترحيب مغلق',
+    (await page.evaluate(() => document.documentElement.dir)) === 'rtl' &&
+      (await page.locator('.main-card').count()) >= 1);
   await ctx.close();
 }
 

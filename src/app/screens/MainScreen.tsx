@@ -244,7 +244,12 @@ export function MainScreen({
         <div className="main-card">
           <div className="main-card-head">
             <span className="main-card-title">{t('common.wallets')}</span>
-            {hasActiveCurrency && walletRows.length > 0 && (
+            {/* 2.31.0 (بأمر المالك: «تمام»): يظهر أيضاً عند وجود محافظ
+                مؤرشفة — كان يختفي فلا تُفتح النظرة ولا يُرى قسم «محافظ
+                مؤرشفة» حين تُؤرشف كل المحافظ. */}
+            {hasActiveCurrency &&
+              (walletRows.length > 0 ||
+                walletGroups.some((g) => g.archived.length > 0)) && (
               <button
                 type="button"
                 className="main-card-view-all"
