@@ -25,8 +25,12 @@ function keyNames(html: string): string[] {
 }
 
 function gridKeys(html: string): string[] {
-  const grid = html.match(/<div class="calc-grid">([\s\S]*?)<\/div>/)![1];
-  return [...grid.matchAll(/data-key="([^"]+)"/g)].map((m) => m[1]);
+  // 2.31.0: الشبكة تحمل dir="ltr" الثابت؛ جرب المطابقة به ثم بلا سمة
+  // (ترتيب الصفات في الرسم قد يتبع ترتيبها في المكوّن)
+  const m =
+    html.match(/<div class="calc-grid" dir="ltr">([\s\S]*?)<\/div>/) ??
+    html.match(/<div dir="ltr" class="calc-grid">([\s\S]*?)<\/div>/)!;
+  return [...m[1].matchAll(/data-key="([^"]+)"/g)].map((k) => k[1]);
 }
 
 describe('AmountField — زر الحاسبة بجوار زر المسح', () => {
@@ -102,6 +106,17 @@ describe('CalculatorPanel — هيكل اللوحة', () => {
       createElement(CalculatorPanel, { open: true, onClose: () => {}, onInsert: () => {} }),
     );
     expect(gridKeys(html)).toEqual(KEYS_ORDER);
+  });
+
+  it('2.31.0: الشبكة يسار-إلى-يمين دائماً — عمود العمليات عند اليمين في العربية أيضاً', () => {
+    setCurrentLanguage('ar');
+    const html = renderToString(
+      createElement(CalculatorPanel, { open: true, onClose: () => {}, onInsert: () => {} }),
+    );
+    // dir ثابت على الشبكة كصندوق العرض، فلا ينعكس عمود العمليات إلى اليسار
+    expect(html).toMatch(/<div class="calc-grid" dir="ltr">/);
+    expect(gridKeys(html)).toEqual(KEYS_ORDER);
+    setCurrentLanguage('ar');
   });
 
   it('زر «=» معطَّل ما دام لا ناتج له (تعبير فارغ)', () => {

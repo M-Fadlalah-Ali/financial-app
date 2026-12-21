@@ -140,6 +140,35 @@ await press(['1', '2', '*', '3']);
 check('ناتج حي: 12×3 ← 36', (await exprText()) === '12×3' && (await resultText()) === '= 36',
   `${await exprText()} | ${await resultText()}`);
 await page.screenshot({ path: `${SHOTS}/calc-ar.png` });
+// 2.31.0: عمود العمليات عند اليمين في العربية كما في الإنجليزية،
+// والصفوف 7-8-9 / 4-5-6 / 1-2-3 / C-0-. كما تُرى من اليسار إلى اليمين
+{
+  const cols = await page.locator('.calc-key').evaluateAll((els) => {
+    const pts = els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return { k: e.dataset.key, x: r.x, right: r.x + r.width };
+    });
+    const byKey = Object.fromEntries(pts.map((p) => [p.k, p]));
+    const rowOf = (k) => Math.round(byKey[k].x);
+    const col = (ks) => ks.map(rowOf);
+    return {
+      ops: ['/', '*', '-', '+', '='].map((k) => ({ x: byKey[k].x, right: byKey[k].right })),
+      rows: [col(['7', '8', '9']), col(['4', '5', '6']), col(['1', '2', '3']), col(['C', '0', '.'])],
+    };
+  });
+  const gridRight = (await page.locator('.calc-grid').boundingBox()).x + (await page.locator('.calc-grid').boundingBox()).width;
+  // عمود واحد متطابق القاعدة، ويمينه عند حد الشبكة الأيمن
+  const opsSameCol = cols.ops.every((o) => Math.abs(o.x - cols.ops[0].x) < 1);
+  const opsLastCol = opsSameCol && cols.ops.every((o) => Math.abs(o.right - gridRight) < 2);
+  const ordered = cols.rows.every((r) => r[0] < r[1] && r[1] < r[2]);
+  check('2.31.0: عمود العمليات (÷ × − + =) عند أقصى اليمين في العربية',
+    opsLastCol,
+    `عمود العمليات: x=${Math.round(cols.ops[0].x)}, right=${Math.round(cols.ops[0].right)} | حد الشبكة ${Math.round(gridRight)}`);
+  check('2.31.0: الصفوف 7-8-9 ثم 4-5-6 ثم 1-2-3 ثم C-0-. من اليسار إلى اليمين',
+    ordered,
+    cols.rows.map((r) => r.map((x) => Math.round(x)).join(' < ')).join(' | '));
+  await page.screenshot({ path: `${SHOTS}/calc-ar-layout.png` });
+}
 const fontSize = (sel) => page.locator(sel).evaluate((el) => getComputedStyle(el).fontSize);
 const liveExpr = await fontSize('.calc-expr');
 const liveResult = await fontSize('.calc-result');
@@ -294,6 +323,15 @@ check('الإنجليزية: أسماء الأزرار', (await key('*').getAttr
   (await key('=').getAttribute('aria-label')) === 'Equals' && (await insertBtn().innerText()) === 'Insert the result into the amount');
 await press(['2', '5', '0', '*', '4']);
 check('الإنجليزية: الناتج 1000 يظهر حياً', (await resultText()) === '= 1000', await resultText());
+{
+  // 2.31.0: التخطيط نفسه في الإنجليزية (بلا انعكاس في العربية؛ والإنجليزية لم تنعكس أصلاً)
+  const ltr = await page.locator('.calc-grid').evaluate((el) => getComputedStyle(el).direction);
+  const opsRight = await page.locator('.calc-key[data-key="+"]').boundingBox();
+  const gridRight = (await page.locator('.calc-grid').boundingBox()).x + (await page.locator('.calc-grid').boundingBox()).width;
+  check('2.31.0: الإنجليزية بلا تغيير — اتجاه الشبكة ltr وعمود العمليات عند اليمين',
+    ltr === 'ltr' && Math.abs(opsRight.x + opsRight.width - gridRight) < 2,
+    `dir=${ltr}, +.right=${Math.round(opsRight.x + opsRight.width)}, grid.right=${Math.round(gridRight)}`);
+}
 await page.screenshot({ path: `${SHOTS}/calc-en.png` });
 await key('=').click();
 await page.waitForTimeout(200);

@@ -30,7 +30,13 @@ interface KeyDef {
   kind: KeyKind;
 }
 
-/** ترتيب الأزرار كما يقرأه المستخدم: أعمدة الشبكة تتبع اتجاه السطر. */
+/**
+ * ترتيب الأزرار بأسلوب الحاسبات المألوف: يُقرأ من اليسار إلى اليمين في
+ * اللغتين — عمود العمليات عند اليمين، والصفوف ( ) % ÷ ثم 7 8 9 ثم
+ * 4 5 6 ثم 1 2 3 ثم C 0 . (2.31.0 بأمر المالك: نقل عمود العمليات من
+ * اليسار إلى اليمين، وتبديلات الأزواج؛ جعلها الشبكةُ نفسُها بالتوقف
+ * عن الانعكاس في العربية، بلا تغيير ترتيب المصفوفة بين اللغتين).
+ */
 const KEYS: KeyDef[] = [
   { key: '(', label: '(', nameKey: 'calc.openParen', kind: 'fn' },
   { key: ')', label: ')', nameKey: 'calc.closeParen', kind: 'fn' },
@@ -172,7 +178,9 @@ export function CalculatorPanel({ open, onClose, onInsert }: Props) {
             ⌫
           </button>
         </div>
-        <div className="calc-grid">
+        {/* 2.31.0: الشبكة يسار-إلى-يمين دائماً كصندوق العرض — في العربية
+            كان العمود والصفوف ينعكسان فيصير عمود العمليات عند اليسار. */}
+        <div className="calc-grid" dir="ltr">
           {KEYS.map((k) => {
             const name = k.nameKey !== undefined ? t(k.nameKey) : k.label;
             return (
