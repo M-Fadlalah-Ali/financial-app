@@ -89,7 +89,8 @@ export function Modal({
                 className="modal-btn secondary"
                 onClick={() => setConfirmClose(false)}
               >
-                {t('common.cancel')}
+                {/* تأكيد، لا نموذجاً: زرّه الثاني «تراجع» (2.30.0) */}
+                {t('common.revert')}
               </button>
             </div>
           </div>

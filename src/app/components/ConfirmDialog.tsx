@@ -11,11 +11,16 @@ interface Props {
   onCancel: () => void;
 }
 
+/**
+ * زر التراجع الافتراضي «تراجع» (2.30.0 — بأمر المالك: «نعم للتوحيد»): كل
+ * نافذة تأكيد تسأل «أنفّذ الأمر؟» فزرها الثاني يرجع عن الأمر. أما «إلغاء»
+ * فتبقى لنوافذ النماذج (إغلاق النموذج) وحوار الخيار (لا خيار).
+ */
 export function ConfirmDialog({
   open,
   message,
   confirmLabel = t('common.confirm'),
-  cancelLabel = t('common.cancel'),
+  cancelLabel = t('common.revert'),
   danger = false,
   onConfirm,
   onCancel,

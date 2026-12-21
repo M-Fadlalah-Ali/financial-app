@@ -183,21 +183,17 @@ export function PlanDetailsScreen({ planId, onBack }: Props) {
 
   const handleArchive = async () => {
     if (!data?.plan) return;
-    if (data.plan.status === 'active') {
-      const ok = await confirm({
-        message:
-          t('plan.archiveFreezes'),
-        confirmLabel: t('common.archive'),
-      });
-      if (!ok) return;
-    } else {
-      const ok = await confirm({
-        message:
-          t('plan.archiveHintDot'),
-        confirmLabel: t('common.archive'),
-      });
-      if (!ok) return;
-    }
+    // 2.30.0 (رفع الحجر بأمر المالك «نعم»): تأكيد باسم الخطة بنص موحّد،
+    // وزر «تراجع» هو افتراضي نافذة التأكيد. الخطة النشطة يُذكَّر بأنها
+    // ستُجمَّد تلقائياً (archivePlan يفعل ذلك).
+    const ok = await confirm({
+      message: tParams(
+        data.plan.status === 'active' ? 'plan.archiveConfirmActive' : 'plan.archiveConfirmF',
+        { name: data.plan.name },
+      ),
+      confirmLabel: t('common.archive'),
+    });
+    if (!ok) return;
     try {
       await archivePlan(planId);
     } catch (e) {

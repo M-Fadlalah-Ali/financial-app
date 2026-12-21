@@ -105,7 +105,6 @@ export function DebtDetailsScreen({ debtId, onBack }: Props) {
     const ok = await confirm({
       message: tParams('debt.archiveConfirmDot', { name: person?.name ?? '' }),
       confirmLabel: t('common.archive'),
-      cancelLabel: t('common.revert'),
     });
     if (!ok) return;
     try {

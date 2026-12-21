@@ -297,7 +297,6 @@ export function CategoryDialog({
             ? t('common.delete')
             : t('common.delete')
         }
-        cancelLabel={confirmKind === 'archive' ? t('common.revert') : undefined}
         danger={confirmKind === 'delete' || confirmKind === 'fee-delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}

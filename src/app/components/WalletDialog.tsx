@@ -297,7 +297,6 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
             ? t('common.unarchive')
             : t('common.delete')
         }
-        cancelLabel={confirmKind === 'archive' ? t('common.revert') : undefined}
         danger={confirmKind === 'delete'}
         onConfirm={handleConfirmAction}
         onCancel={() => setConfirmKind(null)}

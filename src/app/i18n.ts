@@ -666,7 +666,6 @@ export const STRINGS: Record<string, Entry> = {
   'plan.andTotalFromSum': { ar: 'والمبلغ الإجمالي يُحسب من مجموعها', en: 'and the total is their sum' },
   'plan.applyViaReschedule': { ar: 'لتطبيق التغييرات على الدفعات غير المنفَّذة، استخدم', en: 'To apply changes to unexecuted payments, use' },
   'plan.archivedLocked': { ar: 'الخطة مؤرشفة. لا يمكن إجراء أي عملية', en: 'This plan is archived — no actions available' },
-  'plan.archiveFreezes': { ar: 'أرشفة خطة نشطة ستؤدي إلى تجميدها تلقائياً. هل تريد المتابعة؟', en: 'Archiving an active plan freezes it automatically. Continue?' },
   'plan.archiveHint': { ar: 'ستُوضع هذه الخطة في الأرشيف، يمكنك مراجعتها هناك', en: 'This plan goes to the archive — you can review it there' },
   'plan.auto': { ar: 'تلقائية', en: 'Automatic' },
   'plan.close': { ar: 'إغلاق الخطة', en: 'Close plan' },
@@ -984,6 +983,11 @@ export const STRINGS: Record<string, Entry> = {
   'common.revert': { ar: 'تراجع', en: 'Cancel' },
   'archive.confirmF': { ar: 'أرشفة ‹{name}›؟ تختفي من القوائم ويبقى تاريخها كاملاً في التقارير، ويمكنك استعادتها لاحقاً.', en: 'Archive ‹{name}›? It disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
   'archive.confirmM': { ar: 'أرشفة ‹{name}›؟ يختفي من القوائم ويبقى تاريخه كاملاً في التقارير، ويمكنك استعادته لاحقاً.', en: 'Archive ‹{name}›? It disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
+  // 2.30.0: اكتمال التوحيد — الخطة (تصبح للقراءة فقط؛ والنشطة تُجمَّد
+  // تلقائياً) والوسم (يُخفى من المنتقي) بنصّ باسم العنصر وزر «تراجع».
+  'plan.archiveConfirmF': { ar: 'أرشفة خطة ‹{name}›؟ تصبح للقراءة فقط وتختفي من القوائم، ويبقى تاريخها كاملاً في التقارير، ويمكنك استعادتها لاحقاً.', en: 'Archive the plan ‹{name}›? It becomes read-only and disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
+  'plan.archiveConfirmActive': { ar: 'أرشفة خطة ‹{name}›؟ ستُجمَّد تلقائياً وتصبح للقراءة فقط وتختفي من القوائم، ويبقى تاريخها كاملاً في التقارير، ويمكنك استعادتها لاحقاً.', en: 'Archive the plan ‹{name}›? It is frozen automatically, becomes read-only and disappears from the lists, its history stays complete in the reports, and you can restore it later.' },
+  'tags.archiveConfirmName': { ar: 'أرشفة وسم ‹{name}›؟ يُخفى من المنتقي ويبقى على حركاته السابقة، ويمكنك استعادته لاحقاً.', en: 'Archive the tag ‹{name}›? It is hidden from pickers and stays on its past transactions, and you can restore it later.' },
   'common.loadingEllipsis': { ar: 'جارٍ التحميل…', en: 'Loading…' },
   'common.nameRequiredDot': { ar: 'الاسم مطلوب.', en: 'Name is required.' },
   'common.newestFirstDown': { ar: 'الأحدث أولاً ↓', en: 'Newest first ↓' },
@@ -1027,7 +1031,6 @@ export const STRINGS: Record<string, Entry> = {
   'plan.applyViaLine3': { ar: 'لن تتأثر.', en: 'are not affected.' },
   'plan.archivedLockedDot': { ar: 'الخطة مؤرشفة. لا يمكن إجراء أي عملية.', en: 'This plan is archived — no actions available.' },
   'plan.archiveFreezesQ': { ar: 'أرشفة خطة نشطة ستؤدي إلى تجميدها تلقائياً. هل تريد المتابعة؟', en: 'Archiving an active plan freezes it automatically. Continue?' },
-  'plan.archiveHintDot': { ar: 'ستُوضع هذه الخطة في الأرشيف، يمكنك مراجعتها هناك.', en: 'This plan goes to the archive — you can review it there.' },
   'plan.chooseDateDot': { ar: 'يجب اختيار تاريخ.', en: 'Choose a date.' },
   'plan.choosePaymentAction': { ar: 'اختر طريقة التعامل مع الدفعات:', en: 'Choose how to handle the payments:' },
   'plan.createdNoPaymentsLine': { ar: 'ستُنشأ الخطة بلا دفعات — أضفها من شاشة تفاصيل', en: 'The plan will be created without payments — add them from the' },

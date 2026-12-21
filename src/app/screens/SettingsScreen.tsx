@@ -99,6 +99,7 @@ import { SortableItem } from '../components/SortableItem';
 import { SortableList } from '../components/SortableList';
 import { WalletDialog } from '../components/WalletDialog';
 import { useAlert } from '../hooks/useAlert';
+import { useConfirm } from '../hooks/useConfirm';
 import { useBackHandler } from '../native/backButton';
 import '../styles/settings.css';
 
@@ -279,6 +280,8 @@ function GeneralTab() {
   const [pendingBackupOld, setPendingBackupOld] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { alert, alertElement } = useAlert();
+  // 2.30.0 (رفع الحجر بأمر المالك «نعم» لتأكيد أرشفة الوسم وحده)
+  const { confirm, confirmElement } = useConfirm();
 
   const expenseCategories = useLiveQuery(
     () =>
@@ -901,6 +904,12 @@ function GeneralTab() {
                   type="button"
                   className="notif-link"
                   onClick={async () => {
+                    // 2.30.0: تأكيد أرشفة الوسم باسمه — كان يؤرشف فوراً
+                    const ok = await confirm({
+                      message: tParams('tags.archiveConfirmName', { name: tg.name }),
+                      confirmLabel: t('common.archive'),
+                    });
+                    if (!ok) return;
                     await setTagArchived(tg.id, true);
                   }}
                 >
@@ -1149,6 +1158,7 @@ function GeneralTab() {
         onClose={() => setFingerprintOpen(false)}
       />
 
+      {confirmElement}
       {alertElement}
     </>
   );
