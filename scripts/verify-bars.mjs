@@ -5,7 +5,7 @@
 //
 // يثبّت ما لا يُثبت في بيئة node: المواضع على الشاشة (الخطط أقصى
 // اليمين والتقارير أقصى اليسار في العربية، وانعكاسهما في الإنجليزية)،
-// وهندسة القوس وزر الإضافة، وحصر الشريطين في الرئيسية، والتنقل الحقيقي
+// وهندسة الشريط المسطح وزر الإضافة الدائري البارز، وحصر الشريطين في الرئيسية، والتنقل الحقيقي
 // لكل مدخل، وعدم انقطاع النصوص على شاشة ضيقة، واتباع الوضع الليلي.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -118,16 +118,29 @@ check('العربية: الترتيب من اليمين إلى اليسار', by
 check('العربية: الخطط أقصى اليمين والتقارير أقصى اليسار', byX[0] === 'plans' && byX[1] === 'debts' && byX[2] === 'budget' && byX[3] === 'reports');
 check('أسماء التبويبات بالعربية', tabs.map((t) => t.label).join(' / ') === 'الخطط / الديون / الميزانية / التقارير', tabs.map((t) => t.label).join(' / '));
 const addBox = await box('.bar-add');
-const domeBox = await box('.bar-dome');
 const baseBox = await box('.bar-base');
 const flatTop = baseBox.y;
+const addStyle = await page.evaluate(() => {
+  const s = getComputedStyle(document.querySelector('.bar-add'));
+  return { radius: s.borderRadius, w: s.width, h: s.height };
+});
 check('زر الإضافة في منتصف الشاشة أفقياً', Math.abs(centerX(addBox) - VW / 2) < 1);
-check('القوس في منتصف الشاشة أفقياً', Math.abs(centerX(domeBox) - VW / 2) < 1);
-const domeRise = flatTop - domeBox.y;
-check('القوس يعلو حافة الشريط المسطح بنحو 29px (هندسة 2.25.0)', Math.abs(domeRise - 29) <= 1, `${domeRise.toFixed(1)}px`);
-check('الزر يجلس في القوس ويعلوه بجزء منه', addBox.y < domeBox.y && addBox.y + addBox.height > flatTop);
-check('الزر داخل عرض القوس', addBox.x > domeBox.x && addBox.x + addBox.width < domeBox.x + domeBox.width);
-check('مساحة لمس زر الإضافة 48px', addBox.width === 48 && addBox.height === 48);
+// 2.29.0 — الخيار ب: شريط مسطح وزر دائري بارز بلا قوس.
+check('لا قوس: عنصر القوس غاب من الشريط', (await page.locator('.bar-dome').count()) === 0);
+check(
+  'زر الإضافة دائرة 56px (مساحة لمس 56×56)',
+  Math.abs(addBox.width - 56) <= 0.5 && Math.abs(addBox.height - 56) <= 0.5 && (addStyle.radius === '50%' || parseFloat(addStyle.radius) >= 28) && Math.abs(parseFloat(addStyle.w) - 56) <= 0.5 && Math.abs(parseFloat(addStyle.h) - 56) <= 0.5,
+  `${addBox.width}×${addBox.height} ${addStyle.radius}`,
+);
+const rise = flatTop - addBox.y;
+check('الزر يعلو حافة الشريط المسطح بنحو 28px (نصفه فوقها ونصفها تحتها)', Math.abs(rise - 28) <= 1, `${rise.toFixed(1)}px`);
+check('نصوص التبويبات الأربعة لا تمر تحت زر الإضافة', await page.evaluate(() => {
+  const a = document.querySelector('.bar-add').getBoundingClientRect();
+  return [...document.querySelectorAll('.bar-item')].every((e) => {
+    const r = e.getBoundingClientRect();
+    return r.right <= a.x || r.x >= a.right;
+  });
+}));
 check('الشريط لا يغطي آخر بطاقة عند نهاية التمرير', await page.evaluate(() => {
   window.scrollTo(0, document.body.scrollHeight);
   const cards = document.querySelectorAll('.main-card');
@@ -241,20 +254,19 @@ check('إنجليزية: الترس بجوار الاسم والبحث عند ا
 check('شارة الجرس برقم لاتيني', (await text('.top-bar-badge')) === '4');
 if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en.png` });
 
-// ---------- 6) الوضع الليلي: القوس والقاعدة بلون واحد ----------
+// ---------- 6) الوضع الليلي: القاعدة والشريط العلوي بلون واحد ----------
 await page.evaluate(async () => {
   const s = await import('/src/services/settingsService.ts');
   await s.setThemeMode('dark');
 });
 await goHome();
 const colors = await page.evaluate(() => {
-  const fill = getComputedStyle(document.querySelector('.bar-dome-fill')).fill;
   const base = getComputedStyle(document.querySelector('.bar-base')).backgroundColor;
   const top = getComputedStyle(document.querySelector('.top-bar')).backgroundColor;
-  return { fill, base, top, theme: document.documentElement.dataset.theme };
+  return { base, top, theme: document.documentElement.dataset.theme };
 });
 check('الوضع الليلي مفعّل', colors.theme === 'dark', colors.theme);
-check('القوس والقاعدة والشريط العلوي بلون الخلفية نفسه في الليلي', colors.fill === colors.base && colors.base === colors.top);
+check('القاعدة والشريط العلوي بلون الخلفية نفسه في الليلي', colors.base === colors.top);
 const baseRgb = colors.base.match(/\d+/g)?.map(Number) ?? [];
 check('لون الخلفية الليلي داكن ومن التوكنات', baseRgb.length === 3 && Math.max(...baseRgb) < 80, colors.base);
 if (QA_DIR) await page.screenshot({ path: `${QA_DIR}/w2-main-en-dark.png` });

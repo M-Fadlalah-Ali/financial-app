@@ -24,8 +24,9 @@ interface Props {
  * اللغة بلا أي ترميز يمين/يسار.
  *
  * الشريط يعرض في الشاشة الرئيسية وحدها مع الشريط العلوي (إجابة
- * المالك ٦). طبقاته: قاعدة مسطحة بحدّ علوي، وقوس (SVG) فوق الحدّ في
- * الوسط يلتحم خطّه بحدّ القاعدة، وزر الإضافة فوق القوس.
+ * المالك ٦). طبقاته: قاعدة مسطحة بحدّ علوي مستقيم، وزر الإضافة دائرة
+ * بارزة في الوسط مركزها على حدّ القاعدة (2.29.0 — الخيار ب بأمر
+ * المالك: بلا قوس).
  *
  * يقرأ نصوصه من لغة العرض مباشرة (t لا useT) كالشريط العلوي: شجرة
  * التطبيق تُعاد تركيبها بتغيّر اللغة (key في App).
@@ -36,21 +37,6 @@ export function BottomBar({ onNavigate, onAdd }: Props) {
   return (
     <nav className="bottom-bar">
       <div className="bar-base" aria-hidden="true" />
-      <svg
-        className="bar-dome"
-        viewBox="0 0 160 30"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path
-          className="bar-dome-fill"
-          d="M0,30 V29.5 H24 C44,29.5 44,1.5 80,1.5 C116,1.5 116,29.5 136,29.5 H160 V30 Z"
-        />
-        <path
-          className="bar-dome-line"
-          d="M0,29.5 H24 C44,29.5 44,1.5 80,1.5 C116,1.5 116,29.5 136,29.5 H160"
-        />
-      </svg>
       <div className="bar-items">
         <button
           type="button"

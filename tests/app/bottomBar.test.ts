@@ -7,9 +7,10 @@ import { setCurrentLanguage } from '../../src/app/i18n';
 
 /**
  * اختبارات الشريط السفلي (الموجة 2 — القضبان والنقل).
- * تثبّت ترتيب الشجرة [الخطط، الديون، موضع القوس، الميزانية، التقارير]
- * (إجابة المالك ٥) وأسماء التبويبات وزر الإضافة والقوس الأوسط، وخلوّ
- * الشريط من تبويب الإعدادات ومن فراغ الزر العائم القديم.
+ * تثبّت ترتيب الشجرة [الخطط، الديون، موضع زر الإضافة، الميزانية،
+ * التقارير] (إجابة المالك ٥) وأسماء التبويبات وزر الإضافة الدائري
+ * البارز، وخلوّ الشريط من القوس (أمر المالك 2.29.0 — الخيار ب) ومن
+ * تبويب الإعدادات ومن فراغ الزر العائم القديم.
  *
  * القاعدة الحاكمة للانعكاس: الشريط لا يرمّز يميناً ولا يساراً —
  * ترتيب الشجرة هو الحقيقة الوحيدة، واتجاه السطر هو من يعرضه. لذا
@@ -22,7 +23,7 @@ function render(): string {
   return renderToString(createElement(BottomBar, {}));
 }
 
-/** تسلسل عناصر السطر: التبويبات بأسمائها وموضع القوس بينها. */
+/** تسلسل عناصر السطر: التبويبات بأسمائها وموضع زر الإضافة بينها. */
 function rowSequence(html: string): string[] {
   return (
     html.match(/data-tab="[a-z]+"|bar-add-slot/g) ?? []
@@ -34,7 +35,7 @@ describe('BottomBar — الموجة 2', () => {
     setCurrentLanguage('ar');
   });
 
-  it('ترتيب الشجرة: الخطط، الديون، موضع القوس، الميزانية، التقارير', () => {
+  it('ترتيب الشجرة: الخطط، الديون، موضع زر الإضافة، الميزانية، التقارير', () => {
     expect(rowSequence(render())).toEqual([
       'plans',
       'debts',
@@ -52,7 +53,7 @@ describe('BottomBar — الموجة 2', () => {
     }
   });
 
-  it('زر الإضافة: أيقونة وحدها في القوس واسمها لقارئ الشاشة', () => {
+  it('زر الإضافة: أيقونة وحدها واسمها لقارئ الشاشة', () => {
     setCurrentLanguage('ar');
     const html = render();
     const addButton = html.match(/<button[^>]*bar-add[^>]*>[\s\S]*?<\/button>/);
@@ -64,12 +65,13 @@ describe('BottomBar — الموجة 2', () => {
     expect(html.match(/aria-label="إضافة حركة"/g) ?? []).toHaveLength(1);
   });
 
-  it('القوس الأوسط مرسوم بامتلائه وخطّه', () => {
+  it('لا قوس: الشريط مسطح وزر الإضافة وحده فوقه (الخيار ب)', () => {
     const html = render();
-    expect(html).toContain('bar-dome-fill');
-    expect(html).toContain('bar-dome-line');
-    const dome = html.match(/<svg[^>]*bar-dome[^>]*>/)![0];
-    expect(dome).toContain('aria-hidden="true"');
+    expect(html).not.toContain('bar-dome');
+    // القاعدة المسطحة وحدها تحت أزرار السطر
+    expect(html.match(/class="bar-base"/g) ?? []).toHaveLength(1);
+    // svg واحد فقط في الشريط كله: أيقونة زر الإضافة
+    expect(html.match(/<svg/g) ?? []).toHaveLength(1);
   });
 
   it('لا تبويب للإعدادات ولا فراغ الزر العائم', () => {

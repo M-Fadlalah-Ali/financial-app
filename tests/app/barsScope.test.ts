@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
  *
  * يقود الموجة قاعدتان من المالك لا تُثبتان برسم مكوّن وحده:
  *   ٦. الشريطان لا يظهران إلا على الشاشة الرئيسية.
- *   ٢. لا زر عائم — زر الإضافة في القوس الأوسط.
+ *   ٢. لا زر عائم — زر الإضافة دائرة بارزة في وسط الشريط المسطح
+ *      (بلا قوس — أمر المالك 2.29.0، الخيار ب).
  * ويحرس أيضاً ضد تراكم بقايا الموجة: العناصر التي خرجت من سطح
  * الرئيسية (صف الجرس، مدخل البحث، بطاقتا الميزانية والخطط، الزر العائم)
  * وأسلوبتها ومفاتيح قاموسها ومحددات أدوات اللقطات القديمة.
@@ -71,6 +72,17 @@ describe('حارس نطاق الموجة 2 — الشريطان في الرئي�
     expect(filesMentioning(TS_FILES, 'className="bar-add"')).toEqual([
       '/src/app/components/BottomBar.tsx',
     ]);
+  });
+
+  it('لا أثر للقوس القديم في الشيفرة ولا الأنماط (الخيار ب)', () => {
+    for (const file of [...TS_FILES, ...CSS_FILES]) {
+      expect(read(file), rel(file)).not.toContain('bar-dome');
+    }
+    const css = read(join(APP, 'styles', 'bottom-bar.css'));
+    const add = css.match(/\.bar-add\s*\{[^}]*\}/)?.[0] ?? '';
+    expect(add).toContain('border-radius: 50%');
+    expect(add).toContain('width: 56px');
+    expect(add).toContain('height: 56px');
   });
 });
 
