@@ -62,6 +62,14 @@ const TYPE_LABELS = (key: EventType): string => ({
   INITIAL_BALANCE: t('tx.type.initialBalance'),
 })[key];
 
+// 2.31.0: مفاتيح صريحة — Object.keys على دالة يعيد قائمة فارغة منذ
+// تحويل التسميات إلى دوال (2.19.0) فصار مرشح «النوع» خيار «الكل» وحده.
+const TYPE_KEYS: EventType[] = [
+  'INCOME', 'EXPENSE', 'TRANSFER', 'TRANSFER_FEE',
+  'DEBT_CREATION', 'DEBT_PAYMENT', 'DEBT_RECEIPT',
+  'RETURN_EXPENSE', 'RETURN_INCOME', 'ADJUSTMENT', 'INITIAL_BALANCE',
+];
+
 export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
   const [dateKind, setDateKind] = useState<QuickDateRange>('month');
   const [customFrom, setCustomFrom] = useState('');
@@ -357,7 +365,7 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
               }
             >
               <option value="all">{t('common.all')}</option>
-              {(Object.keys(TYPE_LABELS) as EventType[]).map((k) => (
+              {TYPE_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {TYPE_LABELS(k)}
                 </option>

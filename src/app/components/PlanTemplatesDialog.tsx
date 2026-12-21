@@ -46,6 +46,12 @@ const POSITION_LABELS = (key: SchedulePosition): string => ({
   last: t('plan.positionLast'),
 })[key];
 
+// 2.31.0: مفاتيح صريحة — Object.keys على دالة يعيد قائمة فارغة منذ
+// تحويل التسميات إلى دوال (2.19.0) فصارت قوائم النافذة بلا خيارات.
+const TYPE_KEYS: PlanType[] = ['installment', 'association', 'project', 'rent', 'saving'];
+const FREQUENCY_KEYS: ScheduleFrequency[] = ['daily', 'weekly', 'semi_monthly', 'monthly', 'quarterly'];
+const POSITION_KEYS: SchedulePosition[] = ['first', 'last'];
+
 const DAY_NAMES_AR = [
   t('common.daySun'),
   t('common.dayMon'),
@@ -224,7 +230,7 @@ export function PlanTemplatesDialog({
               value={planType}
               onChange={(e) => setPlanType(e.target.value as PlanType)}
             >
-              {(Object.keys(TYPE_LABELS) as PlanType[]).map((k) => (
+              {TYPE_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {TYPE_LABELS(k)}
                 </option>
@@ -239,7 +245,7 @@ export function PlanTemplatesDialog({
                 setFrequency(e.target.value as ScheduleFrequency)
               }
             >
-              {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
+              {FREQUENCY_KEYS.map(
                 (k) => (
                   <option key={k} value={k}>
                     {FREQUENCY_LABELS(k)}
@@ -256,7 +262,7 @@ export function PlanTemplatesDialog({
                 setPosition(e.target.value as SchedulePosition)
               }
             >
-              {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
+              {POSITION_KEYS.map(
                 (k) => (
                   <option key={k} value={k}>
                     {POSITION_LABELS(k)}

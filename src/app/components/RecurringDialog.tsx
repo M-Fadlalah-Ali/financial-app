@@ -51,6 +51,11 @@ export const POSITION_LABELS = (key: SchedulePosition): string => ({
   last: t('plan.positionLast'),
 })[key];
 
+// 2.31.0: مفاتيح صريحة — Object.keys على دالة يعيد قائمة فارغة منذ
+// تحويل التسميات إلى دوال (2.19.0) فصارت قوائم النافذة بلا خيارات.
+export const FREQUENCY_KEYS: ScheduleFrequency[] = ['daily', 'weekly', 'semi_monthly', 'monthly', 'quarterly'];
+export const POSITION_KEYS: SchedulePosition[] = ['first', 'last'];
+
 const DAY_NAMES_AR = [
   t('common.daySun'),
   t('common.dayMon'),
@@ -287,7 +292,7 @@ export function RecurringDialog({
                 setFrequency(e.target.value as ScheduleFrequency)
               }
             >
-              {(Object.keys(FREQUENCY_LABELS) as ScheduleFrequency[]).map(
+              {FREQUENCY_KEYS.map(
                 (k) => (
                   <option key={k} value={k}>
                     {FREQUENCY_LABELS(k)}
@@ -304,7 +309,7 @@ export function RecurringDialog({
                 setPosition(e.target.value as SchedulePosition)
               }
             >
-              {(Object.keys(POSITION_LABELS) as SchedulePosition[]).map(
+              {POSITION_KEYS.map(
                 (k) => (
                   <option key={k} value={k}>
                     {POSITION_LABELS(k)}

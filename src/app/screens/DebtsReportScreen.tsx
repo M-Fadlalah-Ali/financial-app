@@ -43,6 +43,11 @@ const TYPE_LABELS = (key: TypeFilter): string => ({
   RECEIVABLE: t('debt.receivable'),
 })[key];
 
+// 2.31.0: مفاتيح صريحة — Object.keys على دالة يعيد قائمة فارغة منذ
+// تحويل التسميات إلى دوال (2.19.0) فصارت مرشحات التقرير بلا خيارات.
+const STATUS_KEYS: StatusFilter[] = ['all', 'active', 'settled', 'archived'];
+const TYPE_KEYS: TypeFilter[] = ['all', 'PAYABLE', 'RECEIVABLE'];
+
 export function DebtsReportScreen({ onBack }: Props) {
   const [dateRange, setDateRange] = useState<QuickDateRange>('year');
   const [customFrom, setCustomFrom] = useState('');
@@ -143,7 +148,7 @@ export function DebtsReportScreen({ onBack }: Props) {
                   setStatusFilter(e.target.value as StatusFilter)
                 }
               >
-                {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
+                {STATUS_KEYS.map((k) => (
                   <option key={k} value={k}>
                     {STATUS_LABELS(k)}
                   </option>
@@ -162,7 +167,7 @@ export function DebtsReportScreen({ onBack }: Props) {
                   setTypeFilter(e.target.value as TypeFilter)
                 }
               >
-                {(Object.keys(TYPE_LABELS) as TypeFilter[]).map((k) => (
+                {TYPE_KEYS.map((k) => (
                   <option key={k} value={k}>
                     {TYPE_LABELS(k)}
                   </option>

@@ -29,6 +29,11 @@ const STATUS_LABELS = (key: StatusFilter): string => ({
   archived: t('common.archivedF'),
 })[key];
 
+// 2.31.0: مفاتيح صريحة — Object.keys على دالة يعيد قائمة فارغة منذ
+// تحويل التسميات إلى دوال (2.19.0) فصارت قائمة الحالة بلا خيارات،
+// ولا سبيل إلى المجمدة أو المكتملة أو المؤرشفة.
+const STATUS_KEYS: StatusFilter[] = ['all', 'active', 'frozen', 'completed', 'archived'];
+
 const TYPE_LABELS = (key: PlanType): string => ({
   installment: t('templates.installment'),
   association: t('templates.association'),
@@ -141,7 +146,7 @@ export function PlansScreen({ onBack, onOpenPlanDetails }: Props) {
                 setStatusFilter(e.target.value as StatusFilter)
               }
             >
-              {(Object.keys(STATUS_LABELS) as StatusFilter[]).map((k) => (
+              {STATUS_KEYS.map((k) => (
                 <option key={k} value={k}>
                   {STATUS_LABELS(k)}
                 </option>
