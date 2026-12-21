@@ -484,6 +484,7 @@ await page.evaluate(async () => {
   for (const wallet of await w.listWallets()) await w.archiveWallet(wallet.id);
 });
 await goHome();
+const hintAllArchived = await page.evaluate(async () => (await import('/src/app/i18n.ts')).t('wallet.allArchivedHomeHint'));
 const hintNoneWallet = await page.evaluate(async () => (await import('/src/app/i18n.ts')).t('wallet.noneHint'));
 const empty = await page.evaluate(() => {
   const [walletCard, eventsCard] = document.querySelectorAll('.main-card');
@@ -501,7 +502,24 @@ check(
   empty.walletViewAll === 0 && empty.eventsViewAll === 1,
   `${empty.walletViewAll} / ${empty.eventsViewAll}`,
 );
-check('بلا محافظ نشطة: تلميح إضافة محفظة يظهر مكانه', empty.hint === hintNoneWallet && empty.hint !== '', empty.hint);
+// 2.30.0: المحافظ موجودة لكنها مؤرشفة، فلا يقال «لا توجد محافظ، أنشئ واحدة»
+check(
+  'كل المحافظ مؤرشفة: الرئيسية تقول «كل محافظك مؤرشفة» وتوجّه إلى الإعدادات، لا «أنشئ محفظة»',
+  empty.hint === hintAllArchived && empty.hint !== hintNoneWallet && !empty.hint.includes('إنشاء'),
+  empty.hint,
+);
+// والطريق الذي تذكره الرسالة قائم فعلاً: الإعدادات ← المحافظ ← «مؤرشف»
+await page.locator('.top-bar-settings').click();
+await page.waitForTimeout(500);
+await page.locator('.settings-tab').nth(1).click();
+await page.waitForTimeout(400);
+await page.locator('.settings-status-btn', { hasText: /^مؤرشف$/ }).click();
+await page.waitForTimeout(400);
+check(
+  'الطريق المذكور في الرسالة: الإعدادات ← المحافظ ← «مؤرشف» تعرض المحافظ المؤرشفة',
+  (await page.locator('.settings-status-btn.active').innerText()).trim() === 'مؤرشف' &&
+  (await page.locator('.settings-row').count()) > 0,
+);
 
 await browser.close();
 console.log(`\nالنتيجة: ${pass}/${total}`);

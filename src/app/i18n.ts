@@ -1138,6 +1138,9 @@ export const STRINGS: Record<string, Entry> = {
   'wallet.lockedLinkedPlan': { ar: 'مقفلة — مرتبطة بخطة', en: 'locked — linked to a plan' },
   'wallet.noneActiveDot': { ar: 'لا توجد محافظ نشطة.', en: 'No active wallets.' },
   'wallet.noneHint': { ar: 'لا توجد محافظ. يُرجى إنشاء محفظة أولاً.', en: 'No wallets — please create one first.' },
+  // 2.30.0: حين تكون كل المحافظ مؤرشفة لا تُقال «لا توجد محافظ»
+  'wallet.allArchivedHint': { ar: 'كل محافظك مؤرشفة. افتح «محافظ مؤرشفة» أسفل عملتها، واضغط «استرجاع» لمن تريد إعادته.', en: 'All your wallets are archived. Open "Archived wallets" under a currency and tap "Restore" for the one you want back.' },
+  'wallet.allArchivedHomeHint': { ar: 'كل محافظك مؤرشفة. لتسترجيع واحدة: الإعدادات ← المحافظ، ثم اختر «مؤرشف».', en: 'All your wallets are archived. To restore one: Settings → Wallets, then choose "Archived".' },
   // الموجة 5 — د3: قسم المحافظ المؤرشفة المطوي في نظرة المحافظ
   'wallet.archivedSection': { ar: 'محافظ مؤرشفة', en: 'Archived wallets' },
   'wallet.archivedBadge': { ar: 'مؤرشفة', en: 'Archived' },

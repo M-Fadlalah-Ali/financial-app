@@ -6,6 +6,7 @@ import { BottomBar, type BottomBarTab } from '../components/BottomBar';
 import { TopBar } from '../components/TopBar';
 import { EditEventDialog } from '../components/EditEventDialog';
 import { MainWalletGrid } from '../components/MainWalletGrid';
+import { WalletsEmptyHint } from '../components/WalletsEmptyHint';
 import { formatAmount } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import {t, useT} from '../i18n';
@@ -202,7 +203,7 @@ export function MainScreen({
 
   // الموجة 3 (2.26.0): المجاميع لم تعد على الرئيسية — نظرة المحافظ
   // (خلف «عرض الكل») تعرض مجاميع كل عملة، والرئيسية بطاقات محافظ فقط.
-  const { wallets: walletRows, hasActiveCurrency } = data;
+  const { wallets: walletRows, hasActiveCurrency, groups: walletGroups } = data;
 
   return (
     <div className="main-screen">
@@ -262,9 +263,7 @@ export function MainScreen({
               <p>{t('currency.noneActiveHint')}</p>
             </div>
           ) : walletRows.length === 0 ? (
-            <div className="empty-state">
-              <p>{t('wallet.noneHint')}</p>
-            </div>
+            <WalletsEmptyHint groups={walletGroups} place="home" />
           ) : (
             <MainWalletGrid rows={walletRows} currencyById={currencyById} />
           )}

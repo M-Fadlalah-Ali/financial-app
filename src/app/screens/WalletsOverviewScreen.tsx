@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { ArchivedWalletsSection } from '../components/ArchivedWalletsSection';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { WalletsEmptyHint } from '../components/WalletsEmptyHint';
 import { formatAmountWithSymbol } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import '../styles/main.css';
@@ -42,9 +43,7 @@ export function WalletsOverviewScreen({ onBack }: Props) {
         ) : (
           <>
             {wallets.length === 0 && (
-              <div className="empty-state">
-                <p>{t('wallet.noneHint')}</p>
-              </div>
+              <WalletsEmptyHint groups={groups} place="overview" />
             )}
             {visibleGroups.map((group) => (
               <div key={group.currency.id} className="wo-section">
