@@ -919,13 +919,15 @@ function GeneralTab() {
                   type="button"
                   className="notif-link"
                   onClick={async () => {
-                    // الحذف ينزع الوسم من كل حركاته — تحذير مسبق
-                    // ببلاغ صادق (§2): نستخدم تأكيداً بسيطاً بنافذة التأكيد القائمة.
-                    if (
-                      window.confirm(t('tags.deleteConfirm'))
-                    ) {
-                      await deleteTag(tg.id);
-                    }
+                    // 2.31.0: حذف الوسم بتأكيد التطبيق نفسه — كان بتأكيد
+                    // المتصفح الأصلي بلا تنسيق التطبيق.
+                    const ok = await confirm({
+                      message: tParams('tags.deleteConfirmName', { name: tg.name }),
+                      confirmLabel: t('common.delete'),
+                      danger: true,
+                    });
+                    if (!ok) return;
+                    await deleteTag(tg.id);
                   }}
                 >
                   {t('common.delete')}

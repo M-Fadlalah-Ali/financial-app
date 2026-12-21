@@ -192,11 +192,13 @@ describe('حارس المواضع — كل تأكيد أرشفة بالنص ال
     }
   });
 
-  it('نصّا الوسم القديمان باقيان: وصف الأرشفة تحت الوسم المؤرشف وتحذير الحذف', () => {
+  it('نصّا الوسم: وصف الأرشفة تحت الوسم المؤرشف، وحذفه بتأكيد التطبيق (2.31.0)', () => {
     expect(read('i18n.ts')).toContain("'tags.archiveConfirm'");
-    expect(read('i18n.ts')).toContain("'tags.deleteConfirm'");
+    expect(read('i18n.ts')).toContain("'tags.deleteConfirmName'");
     expect(read('screens/SettingsScreen.tsx')).toContain("t('tags.archiveConfirm')");
-    expect(read('screens/SettingsScreen.tsx')).toContain("t('tags.deleteConfirm')");
+    // 2.31.0: حذف الوسم بتأكيد التطبيق لا بتأكيد المتصفح الأصلي
+    expect(read('screens/SettingsScreen.tsx')).toContain("tParams('tags.deleteConfirmName'");
+    expect(read('screens/SettingsScreen.tsx')).not.toContain('window.confirm');
   });
 
   it('مفتاح الدين القديم حُذف من القاموس، والنص العام بقي للعملة المستثناة', () => {

@@ -85,7 +85,19 @@ const dbPlan = (name) =>
 // ---------- البذر ----------
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
+// 2.31.0: الفحص يزرع لغته بنفسه — قاعدة التطوير قد تُترك إنجليزية
+// بترحيب مفتوح من فحوص لغة الجهاز.
 await page.evaluate(async () => {
+  const onb0 = await import('/src/services/onboardingService.ts');
+  if (!(await onb0.isOnboardingDone())) {
+    await indexedDB.deleteDatabase('AppDatabase');
+  }
+});
+await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.waitForTimeout(900);
+await page.evaluate(async () => {
+  const s0 = await import('/src/services/settingsService.ts');
+  await s0.setLanguage('ar');
   const isoIn = (days) => {
     const dt = new Date();
     dt.setDate(dt.getDate() + days);
@@ -157,6 +169,19 @@ check('الوسم: «أرشفة» يؤرشف فعلاً',
 check('الوسم: انتقل إلى قسم المؤرشف بوصف الأرشفة وزر «استرجاع»',
   (await page.locator('.tag-manage-sub', { hasText: 'سيُخفى الوسم من المنتقي' }).count()) === 1 &&
   (await tagRow('عمل').getByRole('button', { name: /^استرجاع$/ }).count()) === 1);
+
+// 2.31.0: حذف الوسم بتأكيد التطبيق — كان بتأكيد المتصفح الأصلي
+await tagRow('بيت').getByRole('button', { name: /^حذف$/ }).click();
+await page.waitForTimeout(400);
+check('حذف الوسم (2.31.0): تأكيد التطبيق باسم الوسم وزران «حذف»/«تراجع»',
+  (await overlayText()).startsWith('حذف الوسم ‹بيت›؟') &&
+  JSON.stringify(await overlayButtons()) === JSON.stringify({ action: 'حذف', second: 'تراجع' }),
+  `${(await overlayText()).slice(0, 30)} ${JSON.stringify(await overlayButtons())}`);
+await overlay().locator('.modal-btn.secondary').click();
+await page.waitForTimeout(300);
+check('حذف الوسم: «تراجع» لا يحذف',
+  (await page.locator('.modal-overlay').count()) === 0 && (await dbTag('بيت')) === false);
+await page.screenshot({ path: `${SHOTS}/tag-delete-confirm-ar.png` });
 
 // ---------- 2) الخطة النشطة ----------
 await openPlans('قسط الجهاز');
