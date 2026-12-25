@@ -237,12 +237,12 @@ export const STRINGS: Record<string, Entry> = {
 
   /* الإعدادات */
   'settings.title': { ar: 'الإعدادات', en: 'Settings' },
-  'settings.tab.general': { ar: 'عمومي', en: 'General' },
-  'settings.tab.wallets': { ar: 'محافظ', en: 'Wallets' },
-  'settings.tab.currencies': { ar: 'عملات', en: 'Currencies' },
-  'settings.tab.categories': { ar: 'تصنيفات', en: 'Categories' },
-  'settings.tab.people': { ar: 'أشخاص', en: 'People' },
-  'settings.section.general': { ar: 'الإعدادات العامة', en: 'General' },
+  /* الجولة 6 (2.36.0 — الأقسام الأربعة المقرّة): بدل التبويبات الخمسة
+   * (عمومي، محافظ، عملات، تصنيفات، أشخاص). */
+  'settings.tab.security': { ar: 'الأمان والنسخ', en: 'Security & backup' },
+  'settings.tab.display': { ar: 'العرض واللغة', en: 'Display & language' },
+  'settings.tab.data': { ar: 'البيانات', en: 'Data' },
+  'settings.tab.notifications': { ar: 'التنبيهات', en: 'Notifications' },
   'settings.section.wallets': { ar: 'المحافظ', en: 'Wallets' },
   'settings.section.currencies': { ar: 'العملات', en: 'Currencies' },
   'settings.section.categories': { ar: 'التصنيفات', en: 'Categories' },

@@ -105,7 +105,13 @@ import { useConfirm } from '../hooks/useConfirm';
 import { useBackHandler } from '../native/backButton';
 import '../styles/settings.css';
 
-type Tab = 'general' | 'wallets' | 'currencies' | 'categories' | 'people';
+/* الجولة 6 (2.36.0 — بأمر المالك): الأقسام الأربعة المقرّة لتقسيم
+ * الإعدادات (قراءة تجربة المستخدم): الأمان والنسخ، العرض واللغة،
+ * البيانات، التنبيهات. كانت الخمسة: عمومي ومحافظ وعملات وتصنيفات
+ * وأشخاص — و«عمومي» صفحة طويلة مدفون فيها النسخ الاحتياطي أسفلها،
+ * فتوزّع محتواها على الأقسام وصارت تبويبات البيانات الأربعة أقساماً
+ * داخل قسم «البيانات». */
+type Tab = 'security' | 'display' | 'data' | 'notifications';
 type StatusFilter = 'active' | 'archived' | 'all';
 
 const STATUS_KEYS: Record<StatusFilter, string> = {
@@ -119,7 +125,7 @@ interface Props {
 }
 
 export function SettingsScreen({ onBack }: Props) {
-  const [tab, setTab] = useState<Tab>('general');
+  const [tab, setTab] = useState<Tab>('security');
   const t = useT();
 
   return (
@@ -129,47 +135,39 @@ export function SettingsScreen({ onBack }: Props) {
       <div className="settings-tabs">
         <button
           type="button"
-          className={`settings-tab${tab === 'general' ? ' active' : ''}`}
-          onClick={() => setTab('general')}
+          className={`settings-tab${tab === 'security' ? ' active' : ''}`}
+          onClick={() => setTab('security')}
         >
-          {t('settings.tab.general')}
+          {t('settings.tab.security')}
         </button>
         <button
           type="button"
-          className={`settings-tab${tab === 'wallets' ? ' active' : ''}`}
-          onClick={() => setTab('wallets')}
+          className={`settings-tab${tab === 'display' ? ' active' : ''}`}
+          onClick={() => setTab('display')}
         >
-          {t('settings.tab.wallets')}
+          {t('settings.tab.display')}
         </button>
         <button
           type="button"
-          className={`settings-tab${tab === 'currencies' ? ' active' : ''}`}
-          onClick={() => setTab('currencies')}
+          className={`settings-tab${tab === 'data' ? ' active' : ''}`}
+          onClick={() => setTab('data')}
         >
-          {t('settings.tab.currencies')}
+          {t('settings.tab.data')}
         </button>
         <button
           type="button"
-          className={`settings-tab${tab === 'categories' ? ' active' : ''}`}
-          onClick={() => setTab('categories')}
+          className={`settings-tab${tab === 'notifications' ? ' active' : ''}`}
+          onClick={() => setTab('notifications')}
         >
-          {t('settings.tab.categories')}
-        </button>
-        <button
-          type="button"
-          className={`settings-tab${tab === 'people' ? ' active' : ''}`}
-          onClick={() => setTab('people')}
-        >
-          {t('settings.tab.people')}
+          {t('settings.tab.notifications')}
         </button>
       </div>
 
       <div className="settings-content">
-        {tab === 'general' && <GeneralTab />}
-        {tab === 'wallets' && <WalletsTab />}
-        {tab === 'currencies' && <CurrenciesTab />}
-        {tab === 'categories' && <CategoriesTab />}
-        {tab === 'people' && <PeopleTab />}
+        {tab === 'security' && <SecurityTab />}
+        {tab === 'display' && <DisplayTab />}
+        {tab === 'data' && <DataTab />}
+        {tab === 'notifications' && <NotificationsTab />}
       </div>
     </div>
   );
@@ -225,47 +223,19 @@ const THEME_OPTIONS: { value: ThemeMode; labelKey: string }[] = [
   { value: 'system', labelKey: 'theme.system' },
 ];
 
-function GeneralTab() {
+
+/* ============================================================
+ * الجولة 6 (2.36.0): الأقسام الأربعة المقرّة — كان «عمومي» تبويباً
+ * واحداً طويلاً يضم القفل والعرض واللغة والوسوم والتذكيرات والنسخ
+ * الاحتياطي، فتوزّع على: الأمان والنسخ، العرض واللغة، التنبيهات،
+ * و(مع تبويبات البيانات الأربعة السابقة) قسم «البيانات».
+ * ============================================================ */
+
+function SecurityTab() {
   const t = useT();
   const [loaded, setLoaded] = useState(false);
-  const [defaultEventType, setLocalDefaultEventType] =
-    useState<DefaultEventType>('EXPENSE');
-  const [categoryRequired, setLocalCategoryRequired] = useState(false);
-  const [feeCategoryId, setLocalFeeCategoryId] = useState<number | null>(null);
-  const [firstDayOfWeek, setLocalFirstDayOfWeek] = useState<number | null>(null);
-  const [themeMode, setLocalThemeMode] = useState<ThemeMode>('light');
-  const [language, setLocalLanguage] = useState<AppLanguage>('ar');
   // قفل التطبيق (مغلق ع1): الحالة المحلية تُقرأ عند التركيب.
   const [appLockEnabled, setLocalAppLockEnabled] = useState(false);
-  // 2.20.0 §8.3 — مفتاح الوسوم وإدارتها.
-  const tagsEnabled = useTagsEnabled();
-  const tagsLive = useLiveQuery(async () => {
-    const [tags, events] = await Promise.all([
-      db.table('tags').toArray(),
-      db.table('financialEvents').toArray(),
-    ]);
-    const counts = new Map<number, number>();
-    for (const e of events) {
-      for (const id of e.tagIds ?? []) {
-        counts.set(id, (counts.get(id) ?? 0) + 1);
-      }
-    }
-    return { tags, counts };
-  }, []);
-  const [remindersOn, setRemindersOn] = useState(true);
-  const [reminderDays, setReminderDaysState] = useState(3);
-  const [permState, setPermState] = useState<'granted' | 'denied' | 'default'>('default');
-  const [permBusy, setPermBusy] = useState(false);
-
-  const tagsAll = tagsLive?.tags ?? [];
-  const tagCounts = tagsLive?.counts ?? new Map<number, number>();
-  const activeTagsList = tagsAll.filter((tg) => !tg.isArchived);
-  const archivedTagsList = tagsAll.filter((tg) => tg.isArchived);
-  const [tagFormOpen, setTagFormOpen] = useState(false);
-  const [tagEditId, setTagEditId] = useState<number | null>(null);
-  const [tagName, setTagName] = useState('');
-  const [tagColor, setTagColor] = useState<string>(TAG_COLORS[0]);
-  const [tagError, setTagError] = useState<string | null>(null);
   const [appLockBusy, setAppLockBusy] = useState(false);
   // حوار تعيين الرقم السري (§3.1: إدخال + تأكيد)
   const [lockSetupOpen, setLockSetupOpen] = useState(false);
@@ -283,59 +253,15 @@ function GeneralTab() {
   const [pendingBackup, setPendingBackup] = useState<BackupFile | null>(null);
   const [pendingBackupOld, setPendingBackupOld] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
   const { alert, alertElement } = useAlert();
   // 2.30.0 (رفع الحجر بأمر المالك «نعم» لتأكيد أرشفة الوسم وحده)
   const { confirm, confirmElement } = useConfirm();
 
-  const expenseCategories = useLiveQuery(
-    () =>
-      db
-        .table('categories')
-        .filter(
-          (c) =>
-            !c.isArchived &&
-            (c.type === 'EXPENSE' || c.type === 'BOTH'),
-        )
-        .toArray() as Promise<Category[]>,
-    [],
-  );
-
-  useEffect(() => {
-    let alive = true;
-    void isDebtRemindersEnabled().then((on) => {
-      if (alive) setRemindersOn(on);
-    });
-    void getDebtReminderDays().then((d) => {
-      if (alive) setReminderDaysState(d);
-    });
-    void createEnvironmentChannel().then((ch) =>
-      ch.checkPermission().then((st) => {
-        if (alive) setPermState(st);
-      }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      getDefaultEventTypeSetting(),
-      getCategoryRequired(),
-      getDefaultTransferFeeCategoryId(),
-      getFirstDayOfWeek(),
-      getThemeMode(),
-      getLanguage(),
-      isAppLockEnabled(),
-    ]).then(([ev, req, fee, day, theme, lang, lock]) => {
+    void isAppLockEnabled().then((lock) => {
       if (!mounted) return;
-      setLocalDefaultEventType(ev);
-      setLocalCategoryRequired(req);
-      setLocalFeeCategoryId(fee ?? null);
-      setLocalFirstDayOfWeek(day ?? null);
-      setLocalThemeMode(theme);
-      setLocalLanguage(lang);
       setLocalAppLockEnabled(lock);
       setLoaded(true);
     });
@@ -345,58 +271,6 @@ function GeneralTab() {
   }, []);
 
   if (!loaded) return null;
-
-  const handleEventType = async (v: DefaultEventType) => {
-    setLocalDefaultEventType(v);
-    await setDefaultEventType(v);
-  };
-
-  const handleCategoryRequired = async (v: boolean) => {
-    setLocalCategoryRequired(v);
-    await setCategoryRequired(v);
-  };
-
-  const handleFeeCategory = async (v: number | null) => {
-    const oldFeeCatId = feeCategoryId;
-    const newFeeCatId = v ?? undefined;
-
-    // النص 27: قبل تغيير الافتراضي، ننذر من تعديل التغييرات التاريخية.
-    if (oldFeeCatId !== undefined && newFeeCatId !== undefined) {
-      const feeEvents = await db
-        .table('financialEvents')
-        .where('type')
-        .equals('TRANSFER_FEE')
-        .toArray();
-      const historicalCount = feeEvents.filter(
-        (e) => e.categoryId === oldFeeCatId,
-      ).length;
-      if (historicalCount > 0) {
-        await alert({
-          message: t('settings.general.feeCategory.legacyWarning', {
-            n: historicalCount,
-          }),
-          confirmLabel: t('common.continue'),
-        });
-      }
-    }
-    setLocalFeeCategoryId(v);
-    await setDefaultTransferFeeCategoryId(v ?? undefined);
-  };
-
-  const handleFirstDay = async (v: number) => {
-    setLocalFirstDayOfWeek(v);
-    await setFirstDayOfWeek(v);
-  };
-
-  const handleTheme = async (v: ThemeMode) => {
-    setLocalThemeMode(v);
-    await setThemeMode(v);
-  };
-
-  const handleLanguage = async (v: AppLanguage) => {
-    setLocalLanguage(v);
-    await setLanguage(v);
-  };
 
   /* ---- قفل التطبيق (مغلق ع1 — 02_ui_spec_2.8.0 §3.1) ---- */
 
@@ -639,10 +513,356 @@ function GeneralTab() {
 
   return (
     <>
-      <div className="settings-section-title">
-        {t('settings.section.general')}
+      <div className="settings-field">
+        <label
+          className="settings-field-label"
+          htmlFor="gen-app-lock"
+        >
+          {t('lock.settingsToggle')}
+        </label>
+        <div className="settings-field-hint">
+          {t('lock.settingsDesc')}
+        </div>
+        {appLockEnabled ? (
+          /* الجولة 4 (2.34.0 — ملاحظة المالك): حين يكون القفل مفعّلاً
+             تظهر حالته وزرّا «تغيير الرقم» و«إلغاء القفل» بوضوح، بدل
+             خيار الإلغاء المدفون في قائمة منسدلة. */
+          <div className="lock-manage">
+            <span className="lock-manage-status">
+              {t('lock.enabledStatus')}
+            </span>
+            <div className="lock-manage-buttons">
+              <button
+                type="button"
+                className="modal-btn"
+                onClick={() => setLockChangeOpen(true)}
+                disabled={appLockBusy}
+              >
+                {t('lock.changeBtn')}
+              </button>
+              <button
+                type="button"
+                className="modal-btn danger"
+                onClick={() => void handleDisableLock()}
+                disabled={appLockBusy}
+              >
+                {t('lock.disableBtn')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <select
+            id="gen-app-lock"
+            value="0"
+            disabled={appLockBusy}
+            onChange={(e) => void handleAppLockToggle(e.target.value === '1')}
+          >
+            <option value="0">{t('settings.appLock.off')}</option>
+            <option value="1">{t('settings.appLock.on')}</option>
+          </select>
+        )}
       </div>
 
+      <div className="settings-section-title">
+        {t('settings.section.backup')}
+      </div>
+
+      <div className="settings-field">
+        <div className="settings-field-hint">
+          {t('settings.backup.hint')}
+        </div>
+        <div className="settings-backup-actions">
+          <button
+            type="button"
+            className="settings-backup-btn"
+            onClick={handleExport}
+            disabled={busy !== null}
+          >
+            {busy === 'export' ? '...' : t('settings.backup.export')}
+          </button>
+          <button
+            type="button"
+            className="settings-backup-btn"
+            onClick={() => setEncryptDialogOpen(true)}
+            disabled={busy !== null}
+          >
+            {busy === 'export' ? '...' : t('settings.backup.exportEncrypted')}
+          </button>
+          <button
+            type="button"
+            className="settings-backup-btn"
+            onClick={handleImportClick}
+            disabled={busy !== null}
+          >
+            {busy === 'import' ? '...' : t('settings.backup.import')}
+          </button>
+        </div>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          style={{ display: 'none' }}
+          onChange={handleFileSelected}
+        />
+      </div>
+
+      <BackupImportDialog
+        open={pendingBackup !== null}
+        backup={pendingBackup}
+        versionWarning={pendingBackupOld}
+        onConfirm={handleImportConfirm}
+        onCancel={handleImportCancel}
+      />
+
+      <AppLockSetupDialog
+        open={lockSetupOpen}
+        onClose={() => setLockSetupOpen(false)}
+        onSaved={() => {
+          setLocalAppLockEnabled(true);
+          setLockSetupOpen(false);
+        }}
+      />
+
+      <AppLockChangeDialog
+        open={lockChangeOpen}
+        onClose={() => setLockChangeOpen(false)}
+      />
+
+      <BackupEncryptDialog
+        open={encryptDialogOpen}
+        busy={busy === 'export'}
+        onConfirm={(password) => void handleExportEncrypted(password)}
+        onClose={() => setEncryptDialogOpen(false)}
+      />
+
+      <BackupPasswordDialog
+        open={importPasswordOpen}
+        busy={busy === 'import'}
+        onConfirm={(password) => void handleDecryptImport(password)}
+        onClose={() => {
+          setImportPasswordOpen(false);
+          setPendingEnvelope(null);
+        }}
+      />
+
+      <BackupFingerprintDialog
+        open={fingerprintOpen}
+        fingerprint={lastFingerprint}
+        onClose={() => setFingerprintOpen(false)}
+      />
+
+      {confirmElement}
+      {alertElement}
+    </>
+  );
+}
+
+function DisplayTab() {
+  const t = useT();
+  const [loaded, setLoaded] = useState(false);
+  const [firstDayOfWeek, setLocalFirstDayOfWeek] = useState<number | null>(null);
+  const [themeMode, setLocalThemeMode] = useState<ThemeMode>('light');
+  const [language, setLocalLanguage] = useState<AppLanguage>('ar');
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      getFirstDayOfWeek(),
+      getThemeMode(),
+      getLanguage(),
+    ]).then(([day, theme, lang]) => {
+      if (!mounted) return;
+      setLocalFirstDayOfWeek(day ?? null);
+      setLocalThemeMode(theme);
+      setLocalLanguage(lang);
+      setLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (!loaded) return null;
+
+  const handleFirstDay = async (v: number) => {
+    setLocalFirstDayOfWeek(v);
+    await setFirstDayOfWeek(v);
+  };
+
+  const handleTheme = async (v: ThemeMode) => {
+    setLocalThemeMode(v);
+    await setThemeMode(v);
+  };
+
+  const handleLanguage = async (v: AppLanguage) => {
+    setLocalLanguage(v);
+    await setLanguage(v);
+  };
+
+  return (
+    <>
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="gen-theme">
+          {t('settings.general.theme')}
+        </label>
+        <select
+          id="gen-theme"
+          value={themeMode}
+          onChange={(e) => handleTheme(e.target.value as ThemeMode)}
+        >
+          {THEME_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {t(o.labelKey)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="gen-language">
+          {t('settings.language.label')}
+        </label>
+        <div className="settings-field-hint">
+          {t('settings.language.hint')}
+        </div>
+        <select
+          id="gen-language"
+          value={language}
+          onChange={(e) => handleLanguage(e.target.value as AppLanguage)}
+        >
+          <option value="ar">{t('settings.language.ar')}</option>
+          <option value="en">{t('settings.language.en')}</option>
+        </select>
+      </div>
+
+      <div className="settings-field">
+        <label className="settings-field-label" htmlFor="gen-day">
+          {t('settings.general.firstDayOfWeek')}
+        </label>
+        <select
+          id="gen-day"
+          value={firstDayOfWeek ?? ''}
+          onChange={(e) => handleFirstDay(Number(e.target.value))}
+        >
+          <option value="">{t('common.choose')}</option>
+          {WEEK_START_OPTIONS.map((o) => (
+            <option key={o.value} value={String(o.value)}>
+              {t(o.labelKey)}
+            </option>
+          ))}
+        </select>
+      </div>
+    </>
+  );
+}
+
+function DataTab() {
+  const t = useT();
+  const [loaded, setLoaded] = useState(false);
+  const [defaultEventType, setLocalDefaultEventType] =
+    useState<DefaultEventType>('EXPENSE');
+  const [categoryRequired, setLocalCategoryRequired] = useState(false);
+  const [feeCategoryId, setLocalFeeCategoryId] = useState<number | null>(null);
+  // 2.20.0 §8.3 — مفتاح الوسوم وإدارتها.
+  const tagsEnabled = useTagsEnabled();
+  const tagsLive = useLiveQuery(async () => {
+    const [tags, events] = await Promise.all([
+      db.table('tags').toArray(),
+      db.table('financialEvents').toArray(),
+    ]);
+    const counts = new Map<number, number>();
+    for (const e of events) {
+      for (const id of e.tagIds ?? []) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
+    }
+    return { tags, counts };
+  }, []);
+  const tagsAll = tagsLive?.tags ?? [];
+  const tagCounts = tagsLive?.counts ?? new Map<number, number>();
+  const activeTagsList = tagsAll.filter((tg) => !tg.isArchived);
+  const archivedTagsList = tagsAll.filter((tg) => tg.isArchived);
+  const [tagFormOpen, setTagFormOpen] = useState(false);
+  const [tagEditId, setTagEditId] = useState<number | null>(null);
+  const [tagName, setTagName] = useState('');
+  const [tagColor, setTagColor] = useState<string>(TAG_COLORS[0]);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const { alert, alertElement } = useAlert();
+  // 2.30.0 (رفع الحجر بأمر المالك «نعم» لتأكيد أرشفة الوسم وحده)
+  const { confirm, confirmElement } = useConfirm();
+
+  const expenseCategories = useLiveQuery(
+    () =>
+      db
+        .table('categories')
+        .filter(
+          (c) =>
+            !c.isArchived &&
+            (c.type === 'EXPENSE' || c.type === 'BOTH'),
+        )
+        .toArray() as Promise<Category[]>,
+    [],
+  );
+
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([
+      getDefaultEventTypeSetting(),
+      getCategoryRequired(),
+      getDefaultTransferFeeCategoryId(),
+    ]).then(([ev, req, fee]) => {
+      if (!mounted) return;
+      setLocalDefaultEventType(ev);
+      setLocalCategoryRequired(req);
+      setLocalFeeCategoryId(fee ?? null);
+      setLoaded(true);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (!loaded) return null;
+
+  const handleEventType = async (v: DefaultEventType) => {
+    setLocalDefaultEventType(v);
+    await setDefaultEventType(v);
+  };
+
+  const handleCategoryRequired = async (v: boolean) => {
+    setLocalCategoryRequired(v);
+    await setCategoryRequired(v);
+  };
+
+  const handleFeeCategory = async (v: number | null) => {
+    const oldFeeCatId = feeCategoryId;
+    const newFeeCatId = v ?? undefined;
+
+    // النص 27: قبل تغيير الافتراضي، ننذر من تعديل التغييرات التاريخية.
+    if (oldFeeCatId !== undefined && newFeeCatId !== undefined) {
+      const feeEvents = await db
+        .table('financialEvents')
+        .where('type')
+        .equals('TRANSFER_FEE')
+        .toArray();
+      const historicalCount = feeEvents.filter(
+        (e) => e.categoryId === oldFeeCatId,
+      ).length;
+      if (historicalCount > 0) {
+        await alert({
+          message: t('settings.general.feeCategory.legacyWarning', {
+            n: historicalCount,
+          }),
+          confirmLabel: t('common.continue'),
+        });
+      }
+    }
+    setLocalFeeCategoryId(v);
+    await setDefaultTransferFeeCategoryId(v ?? undefined);
+  };
+
+  return (
+    <>
       <div className="settings-field">
         <label className="settings-field-label" htmlFor="gen-event-type">
           {t('settings.general.defaultEventType')}
@@ -701,108 +921,6 @@ function GeneralTab() {
             </option>
           ))}
         </select>
-      </div>
-
-      <div className="settings-field">
-        <label className="settings-field-label" htmlFor="gen-day">
-          {t('settings.general.firstDayOfWeek')}
-        </label>
-        <select
-          id="gen-day"
-          value={firstDayOfWeek ?? ''}
-          onChange={(e) => handleFirstDay(Number(e.target.value))}
-        >
-          <option value="">{t('common.choose')}</option>
-          {WEEK_START_OPTIONS.map((o) => (
-            <option key={o.value} value={String(o.value)}>
-              {t(o.labelKey)}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="settings-field">
-        <label className="settings-field-label" htmlFor="gen-theme">
-          {t('settings.general.theme')}
-        </label>
-        <select
-          id="gen-theme"
-          value={themeMode}
-          onChange={(e) => handleTheme(e.target.value as ThemeMode)}
-        >
-          {THEME_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {t(o.labelKey)}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="settings-field">
-        <label className="settings-field-label" htmlFor="gen-language">
-          {t('settings.language.label')}
-        </label>
-        <div className="settings-field-hint">
-          {t('settings.language.hint')}
-        </div>
-        <select
-          id="gen-language"
-          value={language}
-          onChange={(e) => handleLanguage(e.target.value as AppLanguage)}
-        >
-          <option value="ar">{t('settings.language.ar')}</option>
-          <option value="en">{t('settings.language.en')}</option>
-        </select>
-      </div>
-
-      <div className="settings-field">
-        <label
-          className="settings-field-label"
-          htmlFor="gen-app-lock"
-        >
-          {t('lock.settingsToggle')}
-        </label>
-        <div className="settings-field-hint">
-          {t('lock.settingsDesc')}
-        </div>
-        {appLockEnabled ? (
-          /* الجولة 4 (2.34.0 — ملاحظة المالك): حين يكون القفل مفعّلاً
-             تظهر حالته وزرّا «تغيير الرقم» و«إلغاء القفل» بوضوح، بدل
-             خيار الإلغاء المدفون في قائمة منسدلة. */
-          <div className="lock-manage">
-            <span className="lock-manage-status">
-              {t('lock.enabledStatus')}
-            </span>
-            <div className="lock-manage-buttons">
-              <button
-                type="button"
-                className="modal-btn"
-                onClick={() => setLockChangeOpen(true)}
-                disabled={appLockBusy}
-              >
-                {t('lock.changeBtn')}
-              </button>
-              <button
-                type="button"
-                className="modal-btn danger"
-                onClick={() => void handleDisableLock()}
-                disabled={appLockBusy}
-              >
-                {t('lock.disableBtn')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <select
-            id="gen-app-lock"
-            value="0"
-            disabled={appLockBusy}
-            onChange={(e) => void handleAppLockToggle(e.target.value === '1')}
-          >
-            <option value="0">{t('settings.appLock.off')}</option>
-            <option value="1">{t('settings.appLock.on')}</option>
-          </select>
-        )}
       </div>
 
       {/* 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك) */}
@@ -1039,6 +1157,47 @@ function GeneralTab() {
         </>
       )}
 
+      {/* الجولة 6 (2.36.0): تبويبات إدارة البيانات الأربعة السابقة
+          صارت أقساماً داخل قسم «البيانات»، بمحتواها وعناوينها
+          القائمة نفسها. */}
+      <WalletsTab />
+      <CurrenciesTab />
+      <CategoriesTab />
+      <PeopleTab />
+
+      {confirmElement}
+      {alertElement}
+    </>
+  );
+}
+
+function NotificationsTab() {
+  const t = useT();
+  const [remindersOn, setRemindersOn] = useState(true);
+  const [reminderDays, setReminderDaysState] = useState(3);
+  const [permState, setPermState] = useState<'granted' | 'denied' | 'default'>('default');
+  const [permBusy, setPermBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void isDebtRemindersEnabled().then((on) => {
+      if (alive) setRemindersOn(on);
+    });
+    void getDebtReminderDays().then((d) => {
+      if (alive) setReminderDaysState(d);
+    });
+    void createEnvironmentChannel().then((ch) =>
+      ch.checkPermission().then((st) => {
+        if (alive) setPermState(st);
+      }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <>
       {/* 2.21.0 §9.3 — تذكير الديون والإشعارات */}
       <div className="settings-field-toggle">
         <div>
@@ -1114,97 +1273,6 @@ function GeneralTab() {
           </div>
         </>
       )}
-
-      <div className="settings-section-title">
-        {t('settings.section.backup')}
-      </div>
-
-      <div className="settings-field">
-        <div className="settings-field-hint">
-          {t('settings.backup.hint')}
-        </div>
-        <div className="settings-backup-actions">
-          <button
-            type="button"
-            className="settings-backup-btn"
-            onClick={handleExport}
-            disabled={busy !== null}
-          >
-            {busy === 'export' ? '...' : t('settings.backup.export')}
-          </button>
-          <button
-            type="button"
-            className="settings-backup-btn"
-            onClick={() => setEncryptDialogOpen(true)}
-            disabled={busy !== null}
-          >
-            {busy === 'export' ? '...' : t('settings.backup.exportEncrypted')}
-          </button>
-          <button
-            type="button"
-            className="settings-backup-btn"
-            onClick={handleImportClick}
-            disabled={busy !== null}
-          >
-            {busy === 'import' ? '...' : t('settings.backup.import')}
-          </button>
-        </div>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".json,application/json"
-          style={{ display: 'none' }}
-          onChange={handleFileSelected}
-        />
-      </div>
-
-      <BackupImportDialog
-        open={pendingBackup !== null}
-        backup={pendingBackup}
-        versionWarning={pendingBackupOld}
-        onConfirm={handleImportConfirm}
-        onCancel={handleImportCancel}
-      />
-
-      <AppLockSetupDialog
-        open={lockSetupOpen}
-        onClose={() => setLockSetupOpen(false)}
-        onSaved={() => {
-          setLocalAppLockEnabled(true);
-          setLockSetupOpen(false);
-        }}
-      />
-
-      <AppLockChangeDialog
-        open={lockChangeOpen}
-        onClose={() => setLockChangeOpen(false)}
-      />
-
-      <BackupEncryptDialog
-        open={encryptDialogOpen}
-        busy={busy === 'export'}
-        onConfirm={(password) => void handleExportEncrypted(password)}
-        onClose={() => setEncryptDialogOpen(false)}
-      />
-
-      <BackupPasswordDialog
-        open={importPasswordOpen}
-        busy={busy === 'import'}
-        onConfirm={(password) => void handleDecryptImport(password)}
-        onClose={() => {
-          setImportPasswordOpen(false);
-          setPendingEnvelope(null);
-        }}
-      />
-
-      <BackupFingerprintDialog
-        open={fingerprintOpen}
-        fingerprint={lastFingerprint}
-        onClose={() => setFingerprintOpen(false)}
-      />
-
-      {confirmElement}
-      {alertElement}
     </>
   );
 }
