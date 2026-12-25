@@ -1,4 +1,5 @@
-import { t } from '../i18n';
+import { resolveServiceError, t, useLanguage } from '../i18n';
+import { Capacitor } from '@capacitor/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -20,6 +21,9 @@ import {
 } from '../utils/dateRange';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ReportsPrintView } from '../components/ReportsPrintView';
+import { useAlert } from '../hooks/useAlert';
+import { saveTextFile } from '../native/saveFile';
+import { buildPrintDocumentHtml, NativePrint } from '../native/print';
 import '../styles/reports.css';
 
 export type ReportKind =
@@ -43,6 +47,8 @@ const REPORTS: { kind: ReportKind; label: string }[] = [
 /* ---------- شريط التصدير — مواصفة 2.16.0 (بند 5.7) ---------- */
 
 export function ReportsScreen({ onBack, onOpenReport }: Props) {
+  const { alert, alertElement } = useAlert();
+  const lang = useLanguage();
   const [range, setRange] = useState<QuickDateRange>('month');
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
@@ -94,20 +100,20 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
     try {
       const bundle = await buildBundle();
       const csv = buildReportsCsv(bundle, decimalsByCode);
-      const blob = new Blob([csv], {
-        type: 'text/csv;charset=utf-8',
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = buildReportsFilename(
-        currentRange.from,
-        currentRange.to,
+      // 2.32.0: الطريق الأصلي في التطبيق المثبَّت — الملف يُشارك ويُحفظ
+      // عبر النظام، والمتصفح يبقى على التنزيل المباشر كما كان.
+      await saveTextFile(
+        csv,
+        buildReportsFilename(currentRange.from, currentRange.to),
+        'text/csv;charset=utf-8',
       );
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+    } catch (e) {
+      await alert({
+        message:
+          e instanceof Error
+            ? resolveServiceError(e.message)
+            : t('common.unexpectedError'),
+      });
     } finally {
       setBusy(false);
     }
@@ -124,9 +130,27 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
   };
 
   // الطاولة تُصيَّر قبل استدعاء حوار الطباعة بآثر واحد، ويُعاد
-  // عنوان المستند بعد انتهائه.
+  // عنوان المستند بعد انتهائه. وفي التطبيق المثبَّت (2.32.0) تُسلَّم
+  // الصياغة نفسها لجسر الطباعة الأصلي بدل window.print المعطَّل في WebView.
   useEffect(() => {
     if (printBundle === null) return;
+    if (Capacitor.isNativePlatform()) {
+      const view = document.querySelector('.reports-print-view');
+      if (view === null) {
+        setPrintBundle(null);
+        return;
+      }
+      const title = t('reports.fourReports');
+      const html = buildPrintDocumentHtml(title, view.innerHTML, lang);
+      void NativePrint.printHtml({ html, jobName: title })
+        .catch(async () => {
+          await alert({ message: t('reports.printFailed') });
+        })
+        .finally(() => {
+          setPrintBundle(null);
+        });
+      return;
+    }
     const previousTitle = document.title;
     document.title = t('reports.fourReports');
     const restore = () => {
@@ -138,7 +162,7 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
     return () => {
       window.removeEventListener('afterprint', restore);
     };
-  }, [printBundle]);
+  }, [printBundle, lang, alert]);
 
   return (
     <>
@@ -230,6 +254,7 @@ export function ReportsScreen({ onBack, onOpenReport }: Props) {
       </div>
 
       <ReportsPrintView bundle={printBundle} decimalsByCode={decimalsByCode} />
+      {alertElement}
     </>
   );
 }
