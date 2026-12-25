@@ -1,9 +1,13 @@
-# بناء APK تجريبي (debug) على خوادم GitHub — بلا حاجة إلى Android SDK على جهازك.
+# بناء APK على خوادم GitHub — بلا حاجة إلى Android SDK على جهازك.
 #
 # التشغيل: تلقائياً عند كل رفع إلى الفرع main، أو يدوياً من
 # تبويب Actions ← «بناء APK» ← Run workflow.
 #
-# المخرج: في أسفل صفحة التشغيل، قسم Artifacts ← app-debug (ملف APK).
+# المخرجات (قسم Artifacts أسفل صفحة التشغيل):
+#   - app-debug: نسخة تجريبية كما كان دائماً.
+#   - app-release: نسخة الإصدار (بلا إذن إنترنت أصلاً) — موقّعة بمفتاح
+#     المالك إن وُجدت أسرار التوقيع في المستودع (الجولة 2 — 2.32.0)،
+#     وإلا غير موقّعة (اسمها -unsigned) جاهزة للتوقيع بيد من يملك المفتاح.
 
 name: بناء APK
 
@@ -103,5 +107,116 @@ jobs:
         with:
           name: app-debug-${{ steps.version.outputs.v }}-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  # بناء APK الإصدار (الجولة 2 — التوقيع الثابت، 2.32.0): موقّعة بمفتاح
+  # المالك إن وُجدت أسرار التوقيع، وإلا غير موقّعة جاهزة للتوقيع اليدوي.
+  # الجودة أولاً: لا تعمل هذه المهمة إلا بعد نجاح مهمة البناء التجريبي
+  # (فحوص الأنماط والأنواع والاختبارات كلها تمر قبل أي إصدار).
+  build-release-apk:
+    needs: build-debug-apk
+    runs-on: ubuntu-latest
+    steps:
+      - name: جلب الشيفرة
+        uses: actions/checkout@v4
+
+      - name: تهيئة Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: تهيئة Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: تهيئة أدوات أندرويد وقبول التراخيص
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+          TOOLS="$SDK/cmdline-tools/latest/bin"
+          if [ ! -x "$TOOLS/sdkmanager" ]; then
+            FOUND="$(find "$SDK/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+            if [ -n "$FOUND" ]; then TOOLS="$(dirname "$FOUND")"; fi
+          fi
+          echo "أداة sdkmanager: $TOOLS/sdkmanager"
+          echo "$TOOLS" >> "$GITHUB_PATH"
+
+          licensesStatus=0
+          yes | "$TOOLS/sdkmanager" --licenses > /dev/null 2>&1 || licensesStatus=$?
+          if [ "$licensesStatus" -ne 0 ] && [ "$licensesStatus" -ne 141 ]; then
+            echo "فشل قبول تراخيص SDK (رمز $licensesStatus)"
+            exit 1
+          fi
+
+          "$TOOLS/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+          echo "sdk.dir=$SDK" > android/local.properties
+
+      - name: تثبيت اعتماديات npm
+        run: npm ci
+
+      - name: بناء نسخة الويب
+        run: npm run build
+
+      - name: مزامنة Capacitor
+        run: npx cap sync android
+
+      - name: استخلاص الإصدار
+        id: version
+        run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # الجولة 2: إن وُجدت أسرار التوقيع فُكّ المفتاح وكُتبت خصائصه، فيوقّع
+      # gradle نسخة الإصدار تلقائياً. لا سر يظهر في الشيفرة ولا في السجلات.
+      - name: تجهيز مفتاح التوقيع من الأسرار
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: android
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > financial-release.keystore
+          cat > keystore.properties <<EOF
+          storeFile=../financial-release.keystore
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+
+      - name: بناء APK الإصدار
+        working-directory: android
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      # تحقق مستقل: التوقيع سليم وهوية الموقِّع تُطبع في السجل العام.
+      - name: تحقق التوقيع وطباعة البصمات
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        working-directory: android
+        run: |
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)"
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+          sha256sum app/build/outputs/apk/release/app-release.apk
+
+      # تمييز المخرج: موقّعة (بلا لاحقة) أو غير موقّعة (لاحقة -unsigned).
+      - name: تمييز المخرج
+        id: mode
+        working-directory: android
+        run: |
+          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
+            echo "suffix=" >> "$GITHUB_OUTPUT"
+          else
+            echo "suffix=-unsigned" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: رفع APK الإصدار
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ steps.version.outputs.v }}-${{ github.run_number }}${{ steps.mode.outputs.suffix }}
+          path: android/app/build/outputs/apk/release/app-release*.apk
           if-no-files-found: error
           retention-days: 14
