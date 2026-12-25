@@ -122,12 +122,14 @@ describe('حارس نطاق الموجة 2 — ما خرج من سطح الرئ�
 
   it('الشاشة الرئيسية لا تستعلم عن الميزانية ولا الخطط بعد اليوم', () => {
     const main = read(join(APP, 'screens', 'MainScreen.tsx'));
+    // الجولة 5 (2.35.0) بأمر المالك: سطر مصروف الشهر في الرئيسية مسموح
+    // (استعلام المصروفات getMonthExpenseTotals) — المنع الباقي على
+    // استعلامات الميزانية والخطط فقط.
     for (const marker of [
       'getMonthSummary',
       'onOpenBudget',
       'financialPlans',
       'planPayments',
-      'currentMonthISO',
     ]) {
       expect(main, marker).not.toContain(marker);
     }

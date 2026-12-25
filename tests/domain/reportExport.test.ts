@@ -44,6 +44,7 @@ describe('reportExport — 2.16.0 §4.2', () => {
             totalExpense: 0,
             totalReturnExpense: 0,
             netExpense: 0,
+            net: 500_000,
           },
         },
       ],
@@ -88,6 +89,7 @@ describe('reportExport — 2.16.0 §4.2', () => {
             totalExpense: 0,
             totalReturnExpense: 0,
             netExpense: 0,
+            net: 500_000,
           },
         },
         {
@@ -104,6 +106,7 @@ describe('reportExport — 2.16.0 §4.2', () => {
             totalExpense: 2_500,
             totalReturnExpense: 0,
             netExpense: 2_500,
+            net: -2_500,
           },
         },
       ],

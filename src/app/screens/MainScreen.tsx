@@ -9,8 +9,9 @@ import { MainWalletGrid } from '../components/MainWalletGrid';
 import { WalletsEmptyHint } from '../components/WalletsEmptyHint';
 import { formatAmount } from '../utils/format';
 import { useWalletsOverview } from '../hooks/useWalletsOverview';
-import {t, useT} from '../i18n';
+import {t, tParams, useT} from '../i18n';
 import { toDisplayDigits } from '../i18n';
+import { getMonthExpenseTotals } from '../../services/reportService';
 import { listNotifications } from '../../services/notificationsService';
 import { countUnreadEvents } from '../../services/notificationLogService';
 import {
@@ -50,6 +51,12 @@ function todayISO(): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** الشهر الحالي «YYYY-MM» — لاستعلام مصروف الشهر (الجولة 5 — 2.35.0). */
+function currentMonthISO(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function signedAmount(
@@ -168,6 +175,17 @@ export function MainScreen({
     return events.slice(0, 5);
   }, []);
 
+  // الجولة 5 (2.35.0): مصروف الشهر لكل عملة — لسطر الإجماليات اليومي.
+  const monthExpenseRows = useLiveQuery(
+    () => getMonthExpenseTotals(currentMonthISO()),
+    [],
+  );
+  const monthExpenseByCurrency = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const r of monthExpenseRows ?? []) m.set(r.currency.id, r.total);
+    return m;
+  }, [monthExpenseRows]);
+
   const walletById = useMemo(() => {
     const m = new Map<number, Wallet>();
     if (wallets) for (const w of wallets) m.set(w.id, w);
@@ -239,6 +257,30 @@ export function MainScreen({
             >
               ✕
             </button>
+          </div>
+        )}
+        {/* الجولة 5 (2.35.0): سطر الإجماليات — لكل عملة الرصيد الإجمالي
+            ومصروف الشهر، أول ما تفتح عينك على التطبيق. مصروف الشهر بنفس
+            تعريف تقرير المصروف (قبل خصم المرتجعات). */}
+        {data.totals.length > 0 && (
+          <div className="home-totals">
+            {data.totals.map(({ currency, total }) => {
+              const dp = currency.decimalPlaces;
+              const monthExpenses = monthExpenseByCurrency.get(currency.id) ?? 0;
+              return (
+                <div key={currency.id} className="home-totals-row">
+                  <span className="home-totals-currency">
+                    {currency.symbol ?? currency.code}
+                  </span>
+                  <span className="home-totals-line">
+                    {tParams('main.totalsLine', {
+                      balance: formatAmount(total, dp),
+                      expenses: formatAmount(monthExpenses, dp),
+                    })}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
         <div className="main-card">

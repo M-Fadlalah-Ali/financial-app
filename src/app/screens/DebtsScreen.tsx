@@ -4,8 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type { Currency, Debt, DebtType, Person } from '../../db/types';
 import { debtOverdueDays } from '../../services/debtReminderService';
+import { summarizeActiveDebts } from '../../services/debtSummaryService';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { formatAmount } from '../utils/format';
+import { formatAmount, formatAmountWithSymbol } from '../utils/format';
 import { formatDateDisplay, todayISO } from '../utils/date';
 import '../styles/filters.css';
 import '../styles/debts.css';
@@ -75,6 +76,14 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
     return copy;
   }, [filteredDebts]);
 
+  // الجولة 5 (2.35.0): بطاقتا «لي» و«عليّ» والصافي — دائماً من كل
+  // الديون النشطة مهما كانت مرشحات القائمة تحتها: هذه الصورة الكلية
+  // التي يسأل عنها المستخدم أولاً.
+  const debtSummary = useMemo(
+    () => summarizeActiveDebts(data?.debts ?? [], todayISO()),
+    [data],
+  );
+
   if (!data) {
     return (
       <div className="main-screen">
@@ -104,6 +113,83 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
       <ScreenHeader title={t('reports.debts')} onBack={onBack} />
 
       <div className="main-body">
+        {/* الجولة 5 (2.35.0): بطاقتا «لي» و«عليّ» أعلى الشاشة لكل عملة،
+            مع شارة المتأخر بنفس شارة القائمة، ثم الصافي تحتها. */}
+        {debtSummary.length > 0 && (
+          <>
+            <div className="debts-summary">
+              <div className="debt-summary-card">
+                <div className="debt-summary-title">
+                  {t('debt.receivable')}
+                </div>
+                {debtSummary.map((s) => {
+                  const currency = currencyById.get(s.currencyId);
+                  if (!currency) return null;
+                  return (
+                    <div key={s.currencyId} className="debt-summary-line">
+                      <span>
+                        {formatAmountWithSymbol(s.receivable, currency)}
+                      </span>
+                      {s.overdueReceivable > 0 && (
+                        <span className="debt-overdue-badge">
+                          {tParams('debt.summary.overdue', {
+                            amount: formatAmount(
+                              s.overdueReceivable,
+                              currency.decimalPlaces,
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="debt-summary-card">
+                <div className="debt-summary-title">{t('debt.payable')}</div>
+                {debtSummary.map((s) => {
+                  const currency = currencyById.get(s.currencyId);
+                  if (!currency) return null;
+                  return (
+                    <div key={s.currencyId} className="debt-summary-line">
+                      <span>
+                        {formatAmountWithSymbol(s.payable, currency)}
+                      </span>
+                      {s.overduePayable > 0 && (
+                        <span className="debt-overdue-badge">
+                          {tParams('debt.summary.overdue', {
+                            amount: formatAmount(
+                              s.overduePayable,
+                              currency.decimalPlaces,
+                            ),
+                          })}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="debts-summary-net">
+              {debtSummary.map((s) => {
+                const currency = currencyById.get(s.currencyId);
+                if (!currency) return null;
+                const net = s.receivable - s.payable;
+                return (
+                  <span key={s.currencyId}>
+                    {tParams('debt.summary.net', {
+                      amount: `${net < 0 ? '− ' : ''}${formatAmount(
+                        Math.abs(net),
+                        currency.decimalPlaces,
+                      )}`,
+                    })}
+                    {' · '}
+                    {currency.symbol ?? currency.code}
+                  </span>
+                );
+              })}
+            </div>
+          </>
+        )}
         <div className="filters-row">
           <div className="filter-cell">
             <span className="filter-label">{t('common.status')}</span>

@@ -85,22 +85,42 @@ export function BudgetScreen({ onBack }: Props) {
 
         {loaded && (summary?.length ?? 0) > 0 && (
           <div className="budget-summary">
-            {summary!.map((row) => (
-              <div key={row.currencyId} className="budget-summary-chip">
-                <span className="budget-summary-label">
-                  {t('budget.card.limits')}{' '}
-                  {row.currency
-                    ? formatAmountWithSymbol(row.totalBudget, row.currency)
-                    : '—'}
-                </span>
-                <span className="budget-summary-spent">
-                  {t('budget.card.spent')}{' '}
-                  {row.currency
-                    ? formatAmountWithSymbol(row.totalSpent, row.currency)
-                    : '—'}
-                </span>
-              </div>
-            ))}
+            {summary!.map((row) => {
+              /* الجولة 5 (2.35.0): المتبقي الكلي للعملة — الحدود ناقص
+                 المصروف، بالأحمر إن تجاوز. */
+              const remaining = row.totalBudget - row.totalSpent;
+              const currency = row.currency;
+              return (
+                <div key={row.currencyId} className="budget-summary-chip">
+                  <span className="budget-summary-label">
+                    {t('budget.card.limits')}{' '}
+                    {currency
+                      ? formatAmountWithSymbol(row.totalBudget, currency)
+                      : '—'}
+                  </span>
+                  <span className="budget-summary-spent">
+                    {t('budget.card.spent')}{' '}
+                    {currency
+                      ? formatAmountWithSymbol(row.totalSpent, currency)
+                      : '—'}
+                  </span>
+                  <span
+                    className={
+                      remaining < 0
+                        ? 'budget-summary-remaining budget-summary-over'
+                        : 'budget-summary-remaining'
+                    }
+                  >
+                    {remaining < 0
+                      ? t('budget.card.over')
+                      : t('budget.card.remaining')}{' '}
+                    {currency
+                      ? formatAmountWithSymbol(Math.abs(remaining), currency)
+                      : '—'}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
 

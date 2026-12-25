@@ -276,18 +276,23 @@ describe('من قاعدة حقيقية: أول ست محافظ بترتيبها 
 });
 
 describe('حارس نطاق الموجة 3 — ما خرج من الشاشة الرئيسية', () => {
-  it('المجاميع حُذفت من الرئيسية: لا كتلة ولا مفتاح ولا دالة ترميز بالرمز', () => {
+  it('سطر الإجماليات (الجولة 5 — 2.35.0) بدل كتلة المجاميع القديمة: الكتلة القديمة ما زالت محذوفة والسطر المقر موجود', () => {
     const main = read(join(APP, 'screens', 'MainScreen.tsx'));
+    // الموجة 3 حذفت كتلة المجاميع الكبيرة؛ الجولة 5 (بأمر المالك) أعادت
+    // سطراً مقرّاً واحداً لكل عملة (الرصيد ومصروف الشهر) — فتحرس هذه
+    // القواعد بقاءَ الكتلة القديمة محذوفة وتثبّت وجود السطر الجديد.
     for (const marker of [
       'main-totals',
       'main.sumOf',
       'main-wallet-row',
       'formatAmountWithSymbol',
       'currencyOfTotalsById',
-      'totals',
     ]) {
       expect(main, marker).not.toContain(marker);
     }
+    expect(main).toContain('home-totals');
+    expect(main).toContain("tParams('main.totalsLine'");
+    expect(main).toContain('getMonthExpenseTotals');
   });
 
   it('الرئيسية ترسم شبكة البطاقات وتصل «عرض الكل» بفتح نظرة المحافظ', () => {

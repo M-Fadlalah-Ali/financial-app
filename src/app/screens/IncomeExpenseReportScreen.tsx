@@ -564,6 +564,28 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                         </>
                       )}
                     </div>
+
+                    {/* الجولة 5 (2.35.0): الصافي الختامي — صافي الإيراد
+                        ناقص صافي المصروف، ختام كل كتلة عملة. أخضر إن وفّرت
+                        وأحمر إن تجاوز المصروفُ الإيراد. */}
+                    <div className="report-summary-table">
+                      <div className="report-table-row total">
+                        <span className="report-table-row-name">
+                          {t('reports.netTotal')}
+                        </span>
+                        <span
+                          className={`report-table-row-amount ${
+                            report.net >= 0
+                              ? 'amount-income'
+                              : 'amount-expense'
+                          }`}
+                        >
+                          {report.net < 0 ? '− ' : ''}
+                          {formatAmount(Math.abs(report.net), dp)} {sym}
+                        </span>
+                        <span className="report-table-row-pct" />
+                      </div>
+                    </div>
                   </div>
                 );
               })}
@@ -698,6 +720,26 @@ export function IncomeExpenseReportScreen({ onBack }: Props) {
                         </div>
                       </>
                     )}
+
+                    {/* الجولة 5 (2.35.0): الصافي الختامي — نفس سطر وضع
+                        الملخص أسفل كتلة عملة التفصيل. */}
+                    <div className="report-summary-table">
+                      <div className="report-table-row total">
+                        <span className="report-table-row-name">
+                          {t('reports.netTotal')}
+                        </span>
+                        <span
+                          className={`report-table-row-amount ${
+                            report.net >= 0
+                              ? 'amount-income'
+                              : 'amount-expense'
+                          }`}
+                        >
+                          {report.net < 0 ? '− ' : ''}
+                          {formatAmount(Math.abs(report.net), dp)} {sym}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 );
               })}

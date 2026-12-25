@@ -170,6 +170,8 @@ export function buildReportsCsv(
     lines.push(
       `الصافي (مصروفات),${formatCsvAmount(s.report.netExpense, d)}`,
     );
+    // الجولة 5 (2.35.0): الصافي الختامي للعملة — كما في أعلى شاشة التقرير.
+    lines.push(`الصافي,${formatCsvAmount(s.report.net, d)}`);
     lines.push('');
   }
   if (bundle.incomeExpense.length === 0) {

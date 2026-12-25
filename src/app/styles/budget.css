@@ -65,6 +65,17 @@
   color: var(--color-fg-muted);
 }
 
+/* الجولة 5 (2.35.0): المتبقي الكلي في رأس الميزانية — بالأحمر عند
+   التجاوز بنفس لون الصفوف المتجاوزة تحتها. */
+.budget-summary-remaining {
+  color: var(--color-fg-muted);
+}
+
+.budget-summary-remaining.budget-summary-over {
+  color: var(--color-expense);
+  font-weight: 700;
+}
+
 .budget-list {
   display: flex;
   flex-direction: column;

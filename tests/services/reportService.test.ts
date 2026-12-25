@@ -10,6 +10,7 @@ import { createPerson } from '../../src/services/personService';
 import {
   getDebtsReport,
   getIncomeExpenseReport,
+  getMonthExpenseTotals,
   getTransfersReport,
   getWalletMovementReport,
 } from '../../src/services/reportService';
@@ -145,6 +146,8 @@ describe('getIncomeExpenseReport — 01 §10.1', () => {
     expect(report.netIncome).toBe(1_700_000);
     expect(report.totalExpense).toBe(300_000);
     expect(report.netExpense).toBe(300_000);
+    // الجولة 5 (2.35.0): الصافي الختامي = صافي الإيراد − صافي المصروف.
+    expect(report.net).toBe(1_400_000);
 
     const salaryRow = report.incomeRows.find(
       (r) => r.categoryId === f.incomeCat,
@@ -202,6 +205,7 @@ describe('getIncomeExpenseReport — 01 §10.1', () => {
     expect(report.totalExpense).toBe(500_000);
     expect(report.totalReturnExpense).toBe(100_000);
     expect(report.netExpense).toBe(400_000);
+    expect(report.net).toBe(-400_000);
 
     const row = report.expenseRows.find((r) => r.categoryId === f.expenseCat);
     expect(row?.amount).toBe(400_000);
@@ -804,5 +808,106 @@ describe('getDebtsReport — 01 §10.4', () => {
     await setupFixture();
     const rows = await getDebtsReport({});
     expect(rows).toEqual([]);
+  });
+});
+/* ---------- الجولة 5 (2.35.0): مصروف الشهر لكل عملة ---------- */
+
+describe('getMonthExpenseTotals — 2.35.0', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('groups EXPENSE and TRANSFER_FEE by wallet currency within the month only', async () => {
+    const f = await setupFixture();
+    const eurId = await createCurrency({
+      name: 'EUR',
+      code: 'EUR',
+      decimalPlaces: 2,
+    });
+    const eurWallet = await createWallet({
+      name: 'Cash EUR',
+      currencyId: eurId,
+      initialBalance: 0,
+    });
+
+    await addEvent({
+      type: 'EXPENSE',
+      sourceWalletId: f.walletA,
+      amount: 300_000,
+      date: '2026-12-01',
+      categoryId: f.expenseCat,
+    });
+    // آخر يوم في الشهر داخل، وأول يوم من الشهر التالي خارج.
+    await addEvent({
+      type: 'EXPENSE',
+      sourceWalletId: f.walletA,
+      amount: 100_000,
+      date: '2026-12-31',
+      categoryId: f.expenseCat,
+    });
+    await addEvent({
+      type: 'EXPENSE',
+      sourceWalletId: f.walletA,
+      amount: 50_000,
+      date: '2027-01-01',
+      categoryId: f.expenseCat,
+    });
+    await addEvent({
+      type: 'TRANSFER_FEE',
+      sourceWalletId: f.walletA,
+      amount: 10_000,
+      date: '2026-12-15',
+    });
+    await addEvent({
+      type: 'INCOME',
+      sourceWalletId: f.walletA,
+      amount: 900_000,
+      date: '2026-12-15',
+      categoryId: f.incomeCat,
+    });
+    await addEvent({
+      type: 'EXPENSE',
+      sourceWalletId: eurWallet,
+      amount: 250_000,
+      date: '2026-12-10',
+      categoryId: f.expenseCat,
+    });
+
+    const totals = await getMonthExpenseTotals('2026-12');
+
+    expect(totals).toHaveLength(2);
+    const usd = totals.find((x) => x.currency.id === f.usdId);
+    const eur = totals.find((x) => x.currency.id === eurId);
+    // ٣٠٠٬٠٠٠ + ١٠٠٬٠٠٠ (حد الشهر) + ١٠٬٠٠٠ رسوم = ٤١٠٬٠٠٠؛
+    // الإيراد وصرف يناير خارجا.
+    expect(usd?.total).toBe(410_000);
+    expect(eur?.total).toBe(250_000);
+  });
+
+  it('excludes archived currencies', async () => {
+    const f = await setupFixture();
+    await addEvent({
+      type: 'EXPENSE',
+      sourceWalletId: f.walletA,
+      amount: 120_000,
+      date: '2026-12-05',
+      categoryId: f.expenseCat,
+    });
+    await db
+      .table('currencies')
+      .update(f.usdId, { isArchived: true });
+
+    const totals = await getMonthExpenseTotals('2026-12');
+    expect(totals).toEqual([]);
+  });
+
+  it('returns empty for a month with no expenses', async () => {
+    await setupFixture();
+    const totals = await getMonthExpenseTotals('2026-12');
+    expect(totals).toEqual([]);
   });
 });

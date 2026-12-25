@@ -185,3 +185,46 @@
 .debt-actions .modal-btn {
   flex: 1;
 }
+/* ---------- بطاقتا «لي» و«عليّ» والصافي (الجولة 5 — 2.35.0): أول ما
+   تُفتح شاشة الديون يُجاب سؤال «كم لي وكم عليّ؟» لكل عملة، مع شارة
+   المتأخر بنفس شارة القائمة. بلا ألوان جديدة — التفاصيل البصرية
+   لجلسة الواجهات. ---------- */
+
+.debts-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.debt-summary-card {
+  border: 1px solid var(--color-fg);
+  border-radius: var(--radius-card);
+  padding: 10px 12px;
+  background: var(--color-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.debt-summary-title {
+  font-weight: 600;
+}
+
+.debt-summary-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.debts-summary-net {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  color: var(--color-fg-muted);
+  font-variant-numeric: tabular-nums;
+}

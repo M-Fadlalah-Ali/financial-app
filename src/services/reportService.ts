@@ -2,6 +2,7 @@ import { db } from '../db/database';
 import { getCurrentLanguage } from '../app/i18n';
 import type {
   Category,
+  Currency,
   Debt,
   DebtStatus,
   DebtType,
@@ -67,6 +68,11 @@ export interface IncomeExpenseReport {
   totalExpense: number;
   totalReturnExpense: number;
   netExpense: number;
+  /**
+   * الجولة 5 (2.35.0): الصافي الختامي = صافي الإيراد − صافي المصروف.
+   * موجب يعني وفرة، سالب يعني أن المصروف تجاوز الإيراد في المدة.
+   */
+  net: number;
 }
 
 /**
@@ -204,7 +210,75 @@ export async function getIncomeExpenseReport(
     totalExpense,
     totalReturnExpense,
     netExpense,
+    net: netIncome - netExpense,
   };
+}
+
+/* ---------- الجولة 5 (2.35.0): مصروف الشهر لكل عملة ---------- */
+
+export interface MonthExpenseTotal {
+  currency: Currency;
+  /** مجموع المصروف (وحدات ×10^4) — EXPENSE وTRANSFER_FEE للشهر. */
+  total: number;
+}
+
+/** أول يوم في الشهر التالي — حد أعلى حصري لاستعلام الشهر. */
+function nextMonthFirstISO(monthISO: string): string {
+  const y = Number(monthISO.slice(0, 4));
+  const m = Number(monthISO.slice(5, 7));
+  const t = y * 12 + (m - 1) + 1;
+  const ny = Math.floor(t / 12);
+  const nm = (t % 12) + 1;
+  return `${ny}-${String(nm).padStart(2, '0')}-01`;
+}
+
+/**
+ * مصروف شهر واحد مجمَّعاً على عملة محفظة الحركة (الجولة 5 — 2.35.0).
+ * نفس تعريف المصروف في تقرير الإيرادات والمصروفات: EXPENSE وTRANSFER_FEE،
+ * قبل خصم المرتجعات. العملات المؤرشفة تُستبعد كما في سائر المجاميع.
+ * للسطر اليومي في الشاشة الرئيسية (الرصيد ومصروف الشهر).
+ */
+export async function getMonthExpenseTotals(
+  monthISO: string,
+): Promise<MonthExpenseTotal[]> {
+  const from = `${monthISO}-01`;
+  const to = nextMonthFirstISO(monthISO);
+  const events = (await db
+    .table('financialEvents')
+    .where('date')
+    .between(from, to, true, false)
+    .filter((e) => e.type === 'EXPENSE' || e.type === 'TRANSFER_FEE')
+    .toArray()) as FinancialEvent[];
+
+  const [wallets, currencies] = await Promise.all([
+    db.table('wallets').toArray(),
+    db.table('currencies').toArray(),
+  ]);
+  const currencyByWallet = new Map<number, number>();
+  for (const w of wallets) currencyByWallet.set(w.id, w.currencyId);
+  const currencyById = new Map<number, Currency>();
+  for (const c of currencies) currencyById.set(c.id, c);
+
+  const totalByCurrency = new Map<number, number>();
+  for (const e of events) {
+    const currencyId = currencyByWallet.get(e.sourceWalletId);
+    if (currencyId === undefined) continue;
+    const currency = currencyById.get(currencyId);
+    if (!currency || currency.isArchived) continue;
+    totalByCurrency.set(
+      currencyId,
+      (totalByCurrency.get(currencyId) ?? 0) + e.amount,
+    );
+  }
+
+  const out: MonthExpenseTotal[] = [];
+  for (const [currencyId, total] of totalByCurrency) {
+    const currency = currencyById.get(currencyId);
+    if (!currency) continue;
+    out.push({ currency, total });
+  }
+  out.sort((a, b) => a.currency.sortOrder - b.currency.sortOrder);
+  return out;
 }
 
 /* ---------- 10.2 Wallet movement report ---------- */
@@ -456,6 +530,8 @@ export interface IncomeExpenseDetailedReport {
   totalExpense: number;
   totalReturnExpense: number;
   netExpense: number;
+  /** الجولة 5 (2.35.0): الصافي الختامي = صافي الإيراد − صافي المصروف. */
+  net: number;
 }
 
 /**
@@ -576,5 +652,9 @@ export async function getIncomeExpenseDetailedReport(
     totalExpense,
     totalReturnExpense,
     netExpense: totalExpense - totalReturnExpense,
+    net:
+      totalIncome -
+      totalReturnIncome -
+      (totalExpense - totalReturnExpense),
   };
 }
