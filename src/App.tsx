@@ -118,6 +118,24 @@ export function App() {
     };
   }, []);
 
+  // أعد القفل بعد 30 ثانية في الخلفية (المهلة تحمي منتقي الملفات والمشاركة).
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        return;
+      }
+      if (hiddenAt === null || Date.now() - hiddenAt < 30_000) return;
+      void isAppLockEnabled().then((enabled) => {
+        setLockRequired(enabled);
+        if (enabled) setUnlocked(false);
+      });
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   useEffect(() => {
     let alive = true;
     void isOnboardingDone().then((done) => {

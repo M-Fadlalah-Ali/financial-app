@@ -1,4 +1,5 @@
 import { db } from '../db/database';
+import { listEventsTouchingWallet } from '../db/walletEventsQuery';
 import type { Category, FinancialEvent, Wallet } from '../db/types';
 import { ArchivedEntityError, ValidationError } from '../db/errors';
 import { runInTransaction } from '../db/transaction';
@@ -109,6 +110,7 @@ function buildRow(
   item: SplitItemInput,
   categoryId: number | undefined,
   now: number,
+  createdAt?: number,
 ): Omit<FinancialEvent, 'id'> {
   return {
     type: input.type,
@@ -129,51 +131,63 @@ function buildRow(
     initialBalanceMarker: undefined,
     tagIds: input.tagIds,
     source: 'manual',
-    createdAt: now,
+    createdAt: createdAt ?? now,
     updatedAt: now,
   };
 }
 
 /** إنشاء فاتورة: صفوف كاملة الأهلية مربوطة بمعرف مجموعة واحد، في معاملة ذرية. */
+async function assertBalance(walletId: number): Promise<void> {
+  validateHistoricalBalance(
+    await loadWallet(walletId),
+    await listEventsTouchingWallet(walletId),
+  );
+}
+
+/** يُستدعى داخل معاملة فقط. عند التعديل يُمرَّر توقيت إنشاء الأصل كي
+ *  لا تتقدم الفاتورة على ما جاء بعدها في اليوم نفسه (2.32.0). */
+async function insertSplitRows(
+  input: CreateSplitInput,
+  createdAt?: number,
+): Promise<number> {
+  await validateSplitInput(input);
+  const now = Date.now();
+  let groupId: number | undefined;
+  for (const item of input.items) {
+    const categoryId = await resolveCategoryForSplit(input.type, item.categoryId);
+    const rowId = (await db
+      .table('financialEvents')
+      .add(buildRow(input, item, categoryId, now, createdAt))) as number;
+    groupId ??= rowId;
+    await db.table('financialEvents').update(rowId, { eventGroupId: groupId });
+  }
+  return groupId as number;
+}
+
+async function removeSplitRows(groupId: number): Promise<FinancialEvent[]> {
+  const rows = (await db
+    .table('financialEvents')
+    .where('eventGroupId')
+    .equals(groupId)
+    .toArray()) as FinancialEvent[];
+  if (rows.length === 0 || rows.some((r) => r.type !== 'INCOME' && r.type !== 'EXPENSE')) {
+    throw new ValidationError('Not a split invoice group.');
+  }
+  for (const row of rows) await db.table('financialEvents').delete(row.id);
+  return rows;
+}
+
 export async function createSplitTransaction(
   input: CreateSplitInput,
 ): Promise<number> {
-  await validateSplitInput(input);
-
   return runInTransaction(async () => {
-    const now = Date.now();
-    const rows: number[] = [];
-    let groupId: number | undefined;
-
-    for (const item of input.items) {
-      const categoryId = await resolveCategoryForSplit(
-        input.type,
-        item.categoryId,
-      );
-      const row = buildRow(input, item, categoryId, now);
-      const rowId = (await db
-        .table('financialEvents')
-        .add(row)) as number;
-      if (groupId === undefined) {
-        // الصف الأول معرفُه معرفُ المجموعة (نمط debtService القائم).
-        groupId = rowId;
-        await db
-          .table('financialEvents')
-          .update(rowId, { eventGroupId: groupId });
-      } else {
-        await db
-          .table('financialEvents')
-          .update(rowId, { eventGroupId: groupId });
-      }
-      rows.push(rowId);
-    }
-
+    const groupId = await insertSplitRows(input);
+    await assertBalance(input.walletId);
     await recordLastEventType(input.type);
-    return groupId as number;
+    return groupId;
   });
 }
 
-/** صفوف المجموعة مرتبة بمعرف الصف — ترتيب الإدخال. */
 export async function getSplitGroup(
   groupId: number,
 ): Promise<FinancialEvent[]> {
@@ -185,45 +199,42 @@ export async function getSplitGroup(
   return rows.sort((a, b) => a.id - b.id);
 }
 
-/** استبدال كامل: حذف القديمة وإنشاء الجديدة في معاملة واحدة — بلا حالات وسيطة. */
+/** الحذف والإدراج والفحص في معاملة واحدة: إما كلها أو لا شيء. */
 export async function updateSplitTransaction(
   groupId: number,
   input: CreateSplitInput,
 ): Promise<number> {
-  await validateSplitInput(input);
-
   return runInTransaction(async () => {
-    const oldRows = await db
-      .table('financialEvents')
-      .where('eventGroupId')
-      .equals(groupId)
-      .toArray();
-    for (const row of oldRows) {
-      await db.table('financialEvents').delete(row.id);
+    const old = await removeSplitRows(groupId);
+    // 2.32.0: الصفوف البديلة ترث توقيت إنشاء الأصل، فلا يتغير الترتيب
+    // الزمني ولا يُرفض تعديل بريء (كتعديل الملاحظة وحدها).
+    const createdAt = Math.min(...old.map((r) => r.createdAt));
+    const newGroupId = await insertSplitRows(
+      {
+        ...input,
+        tagIds: input.tagIds ?? old[0].tagIds,
+      },
+      createdAt,
+    );
+    await assertBalance(input.walletId);
+    if (old[0].sourceWalletId !== input.walletId) {
+      await assertBalance(old[0].sourceWalletId);
     }
-  }).then(() => createSplitTransaction(input));
+    return newGroupId;
+  });
 }
 
-/** حذف الفاتورة ككتلة واحدة في معاملة ذرية. */
 export async function deleteSplitTransaction(
   groupId: number,
 ): Promise<void> {
   await runInTransaction(async () => {
-    const rows = await db
-      .table('financialEvents')
-      .where('eventGroupId')
-      .equals(groupId)
-      .toArray();
-    for (const row of rows) {
-      await db.table('financialEvents').delete(row.id);
-    }
+    const old = await removeSplitRows(groupId);
+    await assertBalance(old[0].sourceWalletId);
   });
 }
 
-/** مساعد عرض مشترك: هل الصف من مجموعة فاتورة؟ */
 export function isSplitGroupEvent(event: FinancialEvent): boolean {
   return event.eventGroupId !== undefined;
 }
 
 /** حارس استيراد للفحص التاريخي — السياق المرجعي للتوازن بعد الإدراج. */
-void validateHistoricalBalance;

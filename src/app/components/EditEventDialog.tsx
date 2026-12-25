@@ -191,8 +191,11 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
   // Populate form when event loads.
   useEffect(() => {
-    if (!open || !event) return;
+    if (!open || !event || event.id !== eventId) return;
     const e = event;
+    setFeeEnabled(false);
+    setFeeAmount('');
+    setFeeCategoryId(null);
     setAmount(formatAmountInput(String(toDisplayAmount(e.amount))));
     setDate(e.date ?? todayISO());
     setWalletId(e.sourceWalletId);
@@ -224,12 +227,13 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
       setRate('');
     }
     setError(null);
-  }, [open, event]);
+  }, [open, event, eventId]);
 
   // Populate fee when loaded.
   useEffect(() => {
     if (!open || !event || event.type !== 'TRANSFER') return;
     if (transferFee === undefined) return;
+    if (transferFee.eventGroupId !== (event.eventGroupId ?? event.id)) return;
     setFeeEnabled(true);
     setFeeAmount(
       formatAmountInput(String(toDisplayAmount(transferFee.amount))),
@@ -255,6 +259,9 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
       ? 'split'
       : classify(event.type)
     : null;
+  useEffect(() => {
+    if (!open) setSplitLoadedFor(null);
+  }, [open]);
   // 2.22.0 §7 — تعبئة بنود الفاتورة عند التحميل (مرة لكل مجموعة).
   useEffect(() => {
     if (!open || kind !== 'split') return;
@@ -328,6 +335,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
             notes: r.notes.trim() || undefined,
           })),
           notes: notes.trim() || undefined,
+          tagIds,
         });
       } else if (kind === 'standard') {
         if (walletId === null) {
@@ -338,7 +346,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           amountStored: storedAmount,
           date,
           categoryId: categoryId,
-          notes: notes.trim() || undefined,
+          notes: notes.trim(),
         });
       } else if (kind === 'adjustment') {
         if (walletId === null) {
@@ -353,7 +361,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           direction,
           adjustmentNote: adjustmentNote.trim(),
           date,
-          notes: notes.trim() || undefined,
+          notes: notes.trim(),
         });
       } else if (kind === 'transfer') {
         if (walletId === null || destWalletId === null) {
@@ -389,7 +397,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           );
           input.rateValue = parsed.value;
           input.rateScale = parsed.scale;
-        } else {
+        } else if (!feeEnabled) {
           input.destinationAmountStored = storedAmount;
         }
 
@@ -410,7 +418,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
         await updateTransfer(event.id, input);
       }
 
-      if (tagIds.length > 0) {
+      if (kind !== 'split') {
         await setEventTags(event.id, tagIds);
       }
 

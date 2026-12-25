@@ -9,7 +9,7 @@ import {
 
 export class AppDatabase extends Dexie {
   constructor() {
-    super('AppDatabase');
+    super('AppDatabase', { chromeTransactionDurability: 'strict' });
     this.version(1).stores(schemaV1);
 
     // Data version 5 — matches 03 §6.17.

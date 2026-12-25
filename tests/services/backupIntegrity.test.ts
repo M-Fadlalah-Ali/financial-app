@@ -107,6 +107,68 @@ describe('backupIntegrity — بصمة التحقق (ع10، 03 §3)', () => {
       await expect(verifyBackupIntegrity(backup)).resolves.toBeUndefined();
     });
 
+    it('2.32.0: accepts a pre-2.17 backup after validateBackup adds the empty keys', async () => {
+      const backup = await exportBackup();
+      // نسخة ما قبل 2.17: بلا المفتاحين، والبصمة محسوبة على ما بقي.
+      const { integrity: omitted, ...rest } = backup;
+      void omitted;
+      const {
+        planTemplates: omitPlans,
+        recurringTransactions: omitRules,
+        ...legacyData
+      } = rest.data;
+      void omitPlans;
+      void omitRules;
+      const legacyRest = { ...rest, data: legacyData };
+      // مسار الاستيراد نفسه: validateBackup يضيف المفتاحين فارغين ثم يفحص.
+      const upgraded = {
+        ...legacyRest,
+        data: { ...legacyData, planTemplates: [], recurringTransactions: [] },
+        integrity: {
+          algorithm: 'sha256' as const,
+          value: await sha256Hex(canonicalJson(legacyRest)),
+        },
+      } as unknown as BackupFile;
+      await expect(verifyBackupIntegrity(upgraded)).resolves.toBeUndefined();
+    });
+
+    it('2.32.0: تسامح المفاتيح الفارغة لا يقبل ملفاً مُتلاعباً به فعلاً', async () => {
+      const backup = await exportBackup();
+      const { integrity: omitted, ...rest } = backup;
+      void omitted;
+      const {
+        planTemplates: omitPlans,
+        recurringTransactions: omitRules,
+        ...legacyData
+      } = rest.data;
+      void omitPlans;
+      void omitRules;
+      const legacyRest = { ...rest, data: legacyData };
+      const tampered = {
+        ...legacyRest,
+        data: { ...legacyData, planTemplates: [], recurringTransactions: [] },
+        integrity: {
+          algorithm: 'sha256' as const,
+          value: await sha256Hex(canonicalJson(legacyRest)),
+        },
+      } as unknown as BackupFile;
+      // تلاعب حقيقي بعد التصدير: عملة زائدة — لا تباين يقبله.
+      tampered.data.currencies.push({
+        id: 997,
+        name: 'تلاعب',
+        code: 'TAM3',
+        decimalPlaces: 2,
+        isArchived: false,
+        isPrimary: false,
+        sortOrder: 0,
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      await expect(verifyBackupIntegrity(tampered)).rejects.toThrow(
+        ValidationError,
+      );
+    });
+
     it('importBackup refuses a tampered file and changes nothing', async () => {
       const original = await exportBackup();
       const tampered = JSON.parse(JSON.stringify(original)) as BackupFile;

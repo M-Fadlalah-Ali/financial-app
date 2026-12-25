@@ -22,6 +22,7 @@ import {
   reorderCurrencies,
 } from '../../src/services/currencyService';
 import { createWallet } from '../../src/services/walletService';
+import { SETTINGS_KEYS } from '../../src/services/settingsService';
 
 /* ---------- Fixture ---------- */
 
@@ -366,6 +367,48 @@ describe('importBackup — A14', () => {
 
     const row = await db.table('settings').get('theme_mode');
     expect(row?.value).toBe('dark');
+  });
+
+  it('2.32.0: التصدير لا يحمل بصمة القفل — المفتاحان لا يسافران مع الملف', async () => {
+    await seed();
+    await db.table('settings').bulkPut([
+      { key: SETTINGS_KEYS.APP_LOCK_ENABLED, value: 'true', updatedAt: Date.now() },
+      { key: SETTINGS_KEYS.APP_LOCK_HASH, value: 'hash-local', updatedAt: Date.now() },
+      { key: 'theme_mode', value: 'dark', updatedAt: Date.now() },
+    ]);
+    const backup = await exportBackup();
+    const keys = backup.data.settings.map((r) => r.key);
+    expect(keys).not.toContain(SETTINGS_KEYS.APP_LOCK_ENABLED);
+    expect(keys).not.toContain(SETTINGS_KEYS.APP_LOCK_HASH);
+    expect(keys).toContain('theme_mode');
+  });
+
+  it('2.32.0: الاستيراد لا يجلب قفل جهاز آخر — المحلي يبقى محلياً', async () => {
+    await seed();
+    await db.table('settings').bulkPut([
+      { key: SETTINGS_KEYS.APP_LOCK_ENABLED, value: 'true', updatedAt: Date.now() },
+      { key: SETTINGS_KEYS.APP_LOCK_HASH, value: 'hash-local', updatedAt: Date.now() },
+    ]);
+    // ملف من جهاز آخر يحمل قفلاً في إعداداته (بلا حقل بصمة — ملف قديم مقبول).
+    const backup = await exportBackup();
+    const { integrity: omitted, ...rest } = backup;
+    void omitted;
+    const crafted = {
+      ...rest,
+      data: {
+        ...rest.data,
+        settings: [
+          ...rest.data.settings,
+          { key: SETTINGS_KEYS.APP_LOCK_ENABLED, value: 'false', updatedAt: 1 },
+          { key: SETTINGS_KEYS.APP_LOCK_HASH, value: 'hash-imported', updatedAt: 1 },
+        ],
+      },
+    };
+    await importBackup(crafted);
+    const enabled = await db.table('settings').get(SETTINGS_KEYS.APP_LOCK_ENABLED);
+    const hash = await db.table('settings').get(SETTINGS_KEYS.APP_LOCK_HASH);
+    expect(enabled?.value).toBe('true');
+    expect(hash?.value).toBe('hash-local');
   });
 
   it('rejects an invalid backup without altering existing data', async () => {

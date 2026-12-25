@@ -289,6 +289,10 @@ export const STRINGS: Record<string, Entry> = {
     ar: 'تم حفظ نسخة أمان تلقائية من بياناتك الحالية قبل الاستعادة.',
     en: 'A safety backup of your current data was saved before the restore.',
   },
+  'settings.backup.preRestoreConfirm': {
+    ar: 'هل حُفظ ملف نسخة الأمان فعلاً؟ «تراجع» يوقف الاستعادة.',
+    en: 'Has the safety backup file actually been saved? "Cancel" stops the restore.',
+  },
   'settings.backup.importSuccess': {
     ar: 'تم استيراد البيانات بنجاح. سيُعاد تحميل التطبيق.',
     en: 'Data imported successfully. The app will reload.',
@@ -1099,6 +1103,9 @@ export const STRINGS: Record<string, Entry> = {
   'reports.noTransfersPeriodDot': { ar: 'لا توجد تحويلات في هذه الفترة.', en: 'No transfers in this period.' },
   'reports.pctHeader': { ar: 'النسبة %', en: 'Percentage %' },
   'reports.printPdfSystem': { ar: 'طباعة (PDF عبر النظام)', en: 'Print (PDF via system)' },
+  'reports.printFailed': { ar: 'تعذّرت الطباعة — جرّب مرة أخرى.', en: 'Printing failed — please try again.' },
+  /* التصدير والطباعة الأصلية — 2.32.0 (جولة سلامة البيانات والتصدير) */
+  'native.shareCanceled': { ar: 'أُلغيت مشاركة الملف — لم يكتمل الحفظ.', en: 'File sharing was canceled — saving did not complete.' },
   'search.noMatchingDot': { ar: 'لا نتائج مطابقة.', en: 'No matching results.' },
   'seed.associationName': { ar: 'جمعية الحي', en: 'Neighborhood fund' },
   'templates.builtinLocked': { ar: 'القوالب المدمجة — لا تُحذف ولا تُعدل', en: 'Built-in templates — cannot be deleted or edited' },
@@ -1498,7 +1505,12 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'Split type must be INCOME or EXPENSE.': { ar: 'نوع الفاتورة يجب أن يكون إيراداً أو مصروفاً.', en: 'Invoice type must be income or expense.' },
   'Split invoice needs between 2 and 10 items.': { ar: 'الفاتورة تحتاج بندين على الأقل وعشرة على الأكثر.', en: 'The invoice needs between 2 and 10 items.' },
   'Split items sum must equal the invoice total exactly.': { ar: 'مجموع البنود لا يساوي إجمالي الفاتورة.', en: 'Items sum does not equal the invoice total.' },
+  'Not a split invoice group.': { ar: 'المجموعة المحددة ليست فاتورة مقسمة.', en: 'The selected group is not a split invoice group.' },
   'svc.split.itemsRange': { ar: 'الفاتورة تحتاج بندين على الأقل وعشرة على الأكثر.', en: 'The invoice needs between 2 and 10 items.' },
+  /* فحص صفوف النسخة قبل المسح — 2.32.0 (جولة سلامة البيانات والتصدير) */
+  'فشل فحص سلامة النسخة: مرجع محفظة غير صالح.': { ar: 'فشل فحص سلامة النسخة: مرجع محفظة غير صالح.', en: 'Backup safety check failed: invalid wallet reference.' },
+  'فشل فحص سلامة النسخة: حركة بمبالغ أو مراجع غير صالحة.': { ar: 'فشل فحص سلامة النسخة: حركة بمبالغ أو مراجع غير صالحة.', en: 'Backup safety check failed: a transaction has invalid amounts or references.' },
+  'فشل فحص سلامة النسخة: دين بمبالغ غير صالحة.': { ar: 'فشل فحص سلامة النسخة: دين بمبالغ غير صالحة.', en: 'Backup safety check failed: a debt has invalid amounts.' },
 };
 
 /** يحل رسالة الخدمة إلى لغة العرض الحالية — يُستدعى في مواقع عرض الأخطاء. */

@@ -54,6 +54,33 @@ afterEach(async () => {
   await Promise.all(db.tables.map((table) => table.clear()));
 });
 
+/* ---------- 2.32.0 — حارس التوازن على الفواتير ---------- */
+
+/** معرف صف التمويل — ثابت كي يُستثنى من عدّ الصفوف المدروسة. */
+const FUNDING_ID = 555_000;
+
+/** تمويل المحفظة برصيد بدئي قبل التاريخ المدروس — حارس التوازن الجديد
+ *  (2.32.0) يرفض إنشاء مصروف على محفظة غير ممولة. */
+async function fundWallet(amountStored = 1_000_000): Promise<void> {
+  await db.table('financialEvents').add({
+    id: FUNDING_ID,
+    type: 'INITIAL_BALANCE',
+    sourceWalletId: 1,
+    amount: amountStored,
+    date: addDays(TODAY, -30),
+    createdAt: NOW - 30 * 86_400_000,
+    updatedAt: NOW - 30 * 86_400_000,
+  } as FinancialEvent);
+}
+
+/** صفوف الاختبار بلا صف التمويل — الأعداد تبقى قابلة للمقارنة. */
+async function nonFundingRows(): Promise<FinancialEvent[]> {
+  const all = (await db
+    .table('financialEvents')
+    .toArray()) as FinancialEvent[];
+  return all.filter((r) => r.id !== FUNDING_ID);
+}
+
 const VALID = {
   type: 'EXPENSE' as const,
   walletId: 1,
@@ -69,6 +96,7 @@ const VALID = {
 
 describe('createSplitTransaction — 2.22.0 §10.1', () => {
   it('creates a linked group of full-fledged events sharing one groupId', async () => {
+    await fundWallet();
     const groupId = await createSplitTransaction({ ...VALID });
     expect(typeof groupId).toBe('number');
 
@@ -152,6 +180,7 @@ describe('createSplitTransaction — 2.22.0 §10.1', () => {
 
 describe('update/delete — 2.22.0 §10.1 (استبدال كامل)', () => {
   it('replaces the group wholesale and returns the new groupId', async () => {
+    await fundWallet();
     const oldGroup = await createSplitTransaction({ ...VALID });
     const newGroup = await updateSplitTransaction(oldGroup, {
       ...VALID,
@@ -169,10 +198,12 @@ describe('update/delete — 2.22.0 §10.1 (استبدال كامل)', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].amount).toBe(12_000);
     expect(rows.every((r) => r.eventGroupId === newGroup)).toBe(true);
-    expect(await db.table('financialEvents').count()).toBe(2);
+    // بندان جديدان فقط غير صف التمويل (2.32.0).
+    expect(await nonFundingRows()).toHaveLength(2);
   });
 
   it('update refuses a bad sum without touching the original group', async () => {
+    await fundWallet();
     const groupId = await createSplitTransaction({ ...VALID });
     await expect(
       updateSplitTransaction(groupId, {
@@ -190,16 +221,131 @@ describe('update/delete — 2.22.0 §10.1 (استبدال كامل)', () => {
   });
 
   it('deletes the whole group atomically', async () => {
+    await fundWallet();
     const groupId = await createSplitTransaction({ ...VALID });
     await db.table('financialEvents').add({
       id: 9_999, type: 'EXPENSE', sourceWalletId: 1, amount: 1,
       date: TODAY, createdAt: NOW, updatedAt: NOW,
     } as FinancialEvent);
     await deleteSplitTransaction(groupId);
-    // حذف المجموعة وحدها — الحركة الأجنبية باقية.
-    const remaining = await db.table('financialEvents').toArray();
+    // حذف المجموعة وحدها — الحركة الأجنبية باقية (بلا صف التمويل).
+    const remaining = await nonFundingRows();
     expect(remaining).toHaveLength(1);
     expect(remaining[0].id).toBe(9_999);
+  });
+});
+
+describe('2.32.0 — حارس التوازن وحفظ توقيت الإنشاء', () => {
+  it('تعديل الملاحظة فقط لفاتورة إيراد، بعد مصروف لاحق في اليوم نفسه، ينجح', async () => {
+    await fundWallet();
+    const groupId = await createSplitTransaction({
+      ...VALID,
+      type: 'INCOME' as const,
+      totalAmountStored: 50_000,
+      items: [
+        { amountStored: 30_000, categoryId: 1 },
+        { amountStored: 20_000, categoryId: 1 },
+      ],
+      notes: 'قبل التعديل',
+    });
+    // مصروف لاحق في اليوم نفسه — الرصيد يبقى موجباً بعده.
+    await new Promise((r) => setTimeout(r, 30));
+    await db.table('financialEvents').add({
+      type: 'EXPENSE', sourceWalletId: 1, amount: 20_000, categoryId: 2,
+      date: TODAY, createdAt: Date.now(), updatedAt: Date.now(),
+    } as FinancialEvent);
+    await new Promise((r) => setTimeout(r, 30));
+    // قبل 2.32.0 كان هذا التعديل البريء يُرفض برسالة رصيد لا صحة لها.
+    const newGroup = await updateSplitTransaction(groupId, {
+      ...VALID,
+      type: 'INCOME' as const,
+      totalAmountStored: 50_000,
+      items: [
+        { amountStored: 30_000, categoryId: 1 },
+        { amountStored: 20_000, categoryId: 1 },
+      ],
+      notes: 'بعد التعديل',
+    });
+    const rows = await getSplitGroup(newGroup);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.notes === 'بعد التعديل')).toBe(true);
+  });
+
+  it('التعديل يُبقي توقيت إنشاء الفاتورة الأصلي فلا يتقدم ما بعده', async () => {
+    await fundWallet();
+    const groupId = await createSplitTransaction({ ...VALID });
+    const before = await getSplitGroup(groupId);
+    const originalCreatedAt = Math.min(...before.map((r) => r.createdAt));
+    await new Promise((r) => setTimeout(r, 30));
+    const newGroup = await updateSplitTransaction(groupId, {
+      ...VALID,
+      notes: 'تعديل بلا تغيير المبالغ',
+    });
+    const after = await getSplitGroup(newGroup);
+    expect(after.every((r) => r.createdAt === originalCreatedAt)).toBe(true);
+    expect(after.every((r) => r.updatedAt > originalCreatedAt)).toBe(true);
+  });
+
+  it('تحويل فاتورة مصروف إلى محفظة غير ممولة يُرفض والأصل باقٍ', async () => {
+    await fundWallet();
+    await db.table('wallets').add({
+      id: 2, name: 'الثانية', currencyId: 1, isArchived: false,
+      sortOrder: 1, createdAt: NOW, updatedAt: NOW,
+    });
+    const groupId = await createSplitTransaction({ ...VALID });
+    await expect(
+      updateSplitTransaction(groupId, { ...VALID, walletId: 2 }),
+    ).rejects.toThrow();
+    // الرفض داخل المعاملة — الأصل لم يُمسّ.
+    const rows = await getSplitGroup(groupId);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.sourceWalletId === 1)).toBe(true);
+  });
+
+  it('حذف فاتورة إيراد كان الرصيد يعتمد عليها يُرفض — لا تاريخ مكسور', async () => {
+    // بلا تمويل: إيراد 20.00 ثم مصروف 15.00 — حذف الإيراد يكسر التوازن.
+    const groupId = await createSplitTransaction({
+      ...VALID,
+      type: 'INCOME' as const,
+      totalAmountStored: 200_000,
+      items: [
+        { amountStored: 120_000, categoryId: 1 },
+        { amountStored: 80_000, categoryId: 1 },
+      ],
+    });
+    await new Promise((r) => setTimeout(r, 30));
+    const groupId2 = await createSplitTransaction({
+      ...VALID,
+      totalAmountStored: 150_000,
+      items: [
+        { amountStored: 100_000, categoryId: 2 },
+        { amountStored: 50_000, categoryId: 3 },
+      ],
+    });
+    await expect(deleteSplitTransaction(groupId)).rejects.toThrow();
+    expect(await getSplitGroup(groupId)).toHaveLength(2);
+    expect(await getSplitGroup(groupId2)).toHaveLength(2);
+  });
+
+  it('التعديل والحذف على مجموعة ليست فاتورة يُرفضان برسالة مفهومة', async () => {
+    await db.table('financialEvents').add({
+      type: 'TRANSFER', sourceWalletId: 1, destinationWalletId: 2,
+      amount: 10_000, destinationAmount: 10_000, eventGroupId: 7_777,
+      date: TODAY, createdAt: NOW, updatedAt: NOW,
+    } as FinancialEvent);
+    await expect(
+      updateSplitTransaction(7_777, { ...VALID }),
+    ).rejects.toThrow('Not a split invoice group.');
+    await expect(deleteSplitTransaction(7_777)).rejects.toThrow(
+      'Not a split invoice group.',
+    );
+    // الحركة الأصلية لم تُمسّ.
+    const rows = (await db
+      .table('financialEvents')
+      .where('eventGroupId')
+      .equals(7_777)
+      .toArray()) as FinancialEvent[];
+    expect(rows).toHaveLength(1);
   });
 });
 

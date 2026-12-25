@@ -89,8 +89,27 @@ export async function verifyBackupIntegrity(
   }
   const { integrity, ...rest } = backup;
   void integrity;
-  const actual = await sha256Hex(canonicalJson(rest));
-  if (actual !== field.value) {
+  // نسخ ما قبل 2.17 لا تحوي هذين المفتاحين، و validateBackup يضيفهما فارغين.
+  const data = rest.data as unknown as Record<string, unknown>;
+  const added = ['planTemplates', 'recurringTransactions'].filter(
+    (k) => Array.isArray(data[k]) && (data[k] as unknown[]).length === 0,
+  );
+  const variants: string[][] = [[]];
+  for (const k of added) variants.push(...variants.map((v) => [...v, k]));
+  let matched = false;
+  for (const omit of variants) {
+    const candidate = {
+      ...rest,
+      data: Object.fromEntries(
+        Object.entries(data).filter(([k]) => !omit.includes(k)),
+      ),
+    };
+    if ((await sha256Hex(canonicalJson(candidate))) === field.value) {
+      matched = true;
+      break;
+    }
+  }
+  if (!matched) {
     throw new ValidationError(
       'Backup integrity check failed: the file is corrupted or was modified after export.',
     );

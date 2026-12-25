@@ -1,3 +1,4 @@
+import { saveTextFile } from '../native/saveFile';
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
@@ -419,35 +420,9 @@ function GeneralTab() {
     openLockSetup();
   };
 
-  /** يحوّل النسخة إلى ملف وينزّلها. مشتركة بين التصدير اليدوي ونسخة الأمان. */
-  const downloadBackupJson = (backup: BackupFile, filename: string) => {
-    const json = backupToJson(backup);
-    const blob = new Blob([json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  const downloadText = (text: string, filename: string) => {
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
   /** إظهار بصمة الملف بعد التنزيل (ع10 — 03 §3.3) وتسجيل وقت آخر نسخة. */
   const finishExport = async (fileText: string, filename: string) => {
-    downloadText(fileText, filename);
+    await saveTextFile(fileText, filename);
     await recordBackupNow();
     setLastFingerprint(await sha256Hex(fileText));
     setFingerprintOpen(true);
@@ -604,7 +579,17 @@ function GeneralTab() {
         `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-` +
         `${pad(stamp.getDate())}-${pad(stamp.getHours())}-` +
         `${pad(stamp.getMinutes())}.json`;
-      downloadBackupJson(safety, preRestoreName);
+      // لا نمسح شيئاً قبل خروج نسخة الأمان وتأكيد المستخدم أنه حفظها.
+      await saveTextFile(backupToJson(safety), preRestoreName);
+      // 2.32.0: نافذة تأكيد التطبيق نفسها بدل تأكيد المتصفح الأصلي —
+      // حارس archiveConfirm يمنع الأخير في هذه الشاشة، والنص من القاموس.
+      const saved = await confirm({
+        message: t('settings.backup.preRestoreConfirm'),
+      });
+      if (!saved) {
+        setBusy(null);
+        return;
+      }
       await alert({
         message: t('settings.backup.preRestoreSaved'),
       });

@@ -299,6 +299,18 @@ export async function updateTransfer(
     };
 
     await validateHypotheticalEvent(simulated, excludeIds);
+    // المحافظ التي غادرها التحويل تفقد أثره: افحصها أيضاً.
+    for (const walletId of [existing.sourceWalletId, existing.destinationWalletId]) {
+      if (
+        walletId === undefined ||
+        walletId === input.sourceWalletId ||
+        walletId === input.destinationWalletId
+      ) continue;
+      const events = (await loadEventsForWallet(walletId)).filter(
+        (e) => !excludeIds.includes(e.id),
+      );
+      validateHistoricalBalance(await loadWallet(walletId), events);
+    }
 
     await db.table('financialEvents').update(transferId, {
       sourceWalletId: input.sourceWalletId,

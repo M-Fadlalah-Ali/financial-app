@@ -22,6 +22,8 @@ import {
   verifyBackupIntegrity,
   type BackupIntegrity,
 } from './backupIntegrity';
+import { assertBackupRows } from './backupRows';
+import { SETTINGS_KEYS } from './settingsService';
 
 /* ---------- Constants ---------- */
 
@@ -145,7 +147,12 @@ export async function exportBackup(
       wallets,
       categories,
       people,
-      settings,
+      // لا تُصدَّر بصمة الـPIN داخل ملف غير مشفّر.
+      settings: settings.filter(
+        (r) =>
+          r.key !== SETTINGS_KEYS.APP_LOCK_ENABLED &&
+          r.key !== SETTINGS_KEYS.APP_LOCK_HASH,
+      ),
       financialEvents,
       debts,
       debtPayments,
@@ -422,6 +429,9 @@ export async function importBackup(input: unknown): Promise<void> {
   // ع12: استكمال حقول النسخ الأقدم في الذاكرة (لا يمس النسخ الكاملة).
   const backup = upgradeLegacyBackup(validated);
   const d = backup.data;
+  assertBackupRows(d);
+  const isLockKey = (k: string) =>
+    k === SETTINGS_KEYS.APP_LOCK_ENABLED || k === SETTINGS_KEYS.APP_LOCK_HASH;
 
     await runInTransaction(async () => {
       // Clear in a safe order; foreign keys are not enforced by Dexie,
@@ -439,6 +449,8 @@ export async function importBackup(input: unknown): Promise<void> {
     await db.table('wallets').clear();
     await db.table('currencies').clear();
     await db.table('people').clear();
+    // قفل الجهاز لا يأتي من الملف: أبقِ المحلي.
+    const localLock = (await db.table('settings').toArray()).filter((r) => isLockKey(r.key));
     await db.table('settings').clear();
 
     // Re-insert rows. Each row carries its original `id` (or `key`
@@ -455,8 +467,9 @@ export async function importBackup(input: unknown): Promise<void> {
     if (d.people.length > 0) {
       await db.table('people').bulkAdd(d.people);
     }
-    if (d.settings.length > 0) {
-      await db.table('settings').bulkAdd(d.settings);
+    const settings = [...d.settings.filter((r) => !isLockKey(r.key)), ...localLock];
+    if (settings.length > 0) {
+      await db.table('settings').bulkAdd(settings);
     }
     if (d.financialEvents.length > 0) {
       await db.table('financialEvents').bulkAdd(d.financialEvents);

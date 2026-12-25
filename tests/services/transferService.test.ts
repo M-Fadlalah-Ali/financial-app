@@ -280,6 +280,46 @@ describe('transferService', () => {
       expect(t?.amount).toBe(200_000);
     });
 
+    it('2.32.0: تعديل تحويل بعيداً عن محفظة سبق تمويلها يُفحص تركُها', async () => {
+      const f = await setupFixture();
+      // محفظة USD ثالثة لاستقبال التحويل المعدَّل.
+      const walletUsdC = await createWallet({
+        name: 'USD-C',
+        currencyId: f.usdId,
+        initialBalance: 0,
+      });
+      // B تبدأ بـ500: يستقبل تحويل 5.00 ثم مصروف 502.00 — يبقى 3.00.
+      // وبعد تعديل التحويل بعيداً عنها: 500 - 502 سالب فيُرفض التعديل.
+      const id = await createTransfer({
+        sourceWalletId: f.walletUsdA,
+        destinationWalletId: f.walletUsdB,
+        date: DATE,
+        amountStored: 50_000, // 5.00 USD
+        feeEnabled: false,
+      });
+      await db.table('financialEvents').add({
+        type: 'EXPENSE',
+        sourceWalletId: f.walletUsdB,
+        amount: 5_020_000, // 502.00 USD
+        categoryId: f.feeCategoryId,
+        date: DATE,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      } as never);
+      await expect(
+        updateTransfer(id, {
+          sourceWalletId: f.walletUsdA,
+          destinationWalletId: walletUsdC,
+          date: DATE,
+          amountStored: 50_000,
+          feeEnabled: false,
+        }),
+      ).rejects.toThrow();
+      // التحويل لم يتغير — الرفض قبل أي كتابة.
+      const t = await getTransfer(id);
+      expect(t?.destinationWalletId).toBe(f.walletUsdB);
+    });
+
     it('adds a fee on update', async () => {
       const f = await setupFixture();
       const id = await createTransfer({
