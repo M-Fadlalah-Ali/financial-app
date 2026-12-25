@@ -117,6 +117,14 @@ jobs:
   build-release-apk:
     needs: build-debug-apk
     runs-on: ubuntu-latest
+    # أسرار التوقيع تُمرَّر في متغيرات البيئة: سياق secrets غير متاح في
+    # عبارات if أصلاً، فالفحص يجري على متغير البيئة — ولا يظهر أي سر في
+    # الشيفرة أو في السجلات (GitHub يحجب قيم الأسرار عن السجلات أيضاً).
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEYSTORE_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - name: جلب الشيفرة
         uses: actions/checkout@v4
@@ -173,17 +181,18 @@ jobs:
         run: echo "v=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       # الجولة 2: إن وُجدت أسرار التوقيع فُكّ المفتاح وكُتبت خصائصه، فيوقّع
-      # gradle نسخة الإصدار تلقائياً. لا سر يظهر في الشيفرة ولا في السجلات.
+      # gradle نسخة الإصدار تلقائياً — والشرط على متغير البيئة لأن سياق
+      # secrets غير متاح في عبارات if أصلاً.
       - name: تجهيز مفتاح التوقيع من الأسرار
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.KEYSTORE_B64 != '' }}
         working-directory: android
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > financial-release.keystore
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > financial-release.keystore
           cat > keystore.properties <<EOF
           storeFile=../financial-release.keystore
-          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
-          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          storePassword=$KEYSTORE_STORE_PASS
+          keyAlias=$KEYSTORE_ALIAS
+          keyPassword=$KEYSTORE_KEY_PASS
           EOF
 
       - name: بناء APK الإصدار
@@ -195,7 +204,7 @@ jobs:
 
       # تحقق مستقل: التوقيع سليم وهوية الموقِّع تُطبع في السجل العام.
       - name: تحقق التوقيع وطباعة البصمات
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.KEYSTORE_B64 != '' }}
         working-directory: android
         run: |
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort | tail -n 1)"
