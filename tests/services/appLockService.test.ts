@@ -172,18 +172,20 @@ describe('appLockService — سياسة محاولات الدخول المتصا
     await Promise.all(db.tables.map((table) => table.clear()));
   });
 
-  it('first two wrong tries are free', () => {
+  it('first four wrong tries are free (أمر المالك — 2.34.0)', () => {
     expect(lockoutMsAfterFailures(0)).toBe(0);
     expect(lockoutMsAfterFailures(1)).toBe(0);
     expect(lockoutMsAfterFailures(2)).toBe(0);
+    expect(lockoutMsAfterFailures(3)).toBe(0);
+    expect(lockoutMsAfterFailures(4)).toBe(0);
   });
 
-  it('wait escalates from the third try and caps at 10 minutes', () => {
-    expect(lockoutMsAfterFailures(3)).toBe(30_000);
-    expect(lockoutMsAfterFailures(4)).toBe(60_000);
-    expect(lockoutMsAfterFailures(5)).toBe(120_000);
-    expect(lockoutMsAfterFailures(6)).toBe(300_000);
-    expect(lockoutMsAfterFailures(7)).toBe(600_000);
+  it('wait escalates from the fifth try and caps at 10 minutes', () => {
+    expect(lockoutMsAfterFailures(5)).toBe(30_000);
+    expect(lockoutMsAfterFailures(6)).toBe(60_000);
+    expect(lockoutMsAfterFailures(7)).toBe(120_000);
+    expect(lockoutMsAfterFailures(8)).toBe(300_000);
+    expect(lockoutMsAfterFailures(9)).toBe(600_000);
     expect(lockoutMsAfterFailures(500)).toBe(600_000);
   });
 
@@ -196,13 +198,15 @@ describe('appLockService — سياسة محاولات الدخول المتصا
     expect((await getAppLockAttempts()).failed).toBe(2);
   });
 
-  it('third failure sets a future deadline', async () => {
+  it('fifth failure sets a future deadline', async () => {
     await clearAppLockAttempts();
     await recordAppLockFailure();
     await recordAppLockFailure();
-    const s3 = await recordAppLockFailure();
-    expect(s3.failed).toBe(3);
-    expect(s3.lockedUntil).toBeGreaterThan(Date.now());
+    await recordAppLockFailure();
+    await recordAppLockFailure();
+    const s5 = await recordAppLockFailure();
+    expect(s5.failed).toBe(5);
+    expect(s5.lockedUntil).toBeGreaterThan(Date.now());
   });
 
   it('clear resets the state (successful unlock path)', async () => {

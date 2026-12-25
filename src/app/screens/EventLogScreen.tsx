@@ -623,6 +623,13 @@ function EventRow({
               {tParams('tx.split.itemsCount', { n: splitCount })}
             </span>
           )}
+          {/* الجولة 4 (2.34.0 — ملاحظة المالك): البنود الفرعية أيضاً
+              تُعلَّم بأنها فاتورة، بشكل خافت كي لا يزاحم شارة الرأس. */}
+          {isSplitChild && (
+            <span className="event-split-badge event-split-badge-child">
+              {t('tx.split.badge')}
+            </span>
+          )}
         </div>
         {showTags && event.tagIds !== undefined && event.tagIds.length > 0 && (
           <div className="event-row-tags">

@@ -385,3 +385,24 @@
   text-align: center;
   direction: ltr;
 }
+
+/* الجولة 4 (2.34.0 — ملاحظة المالك): إدارة القفل المفعّل — الحالة
+ * وزرّا التغيير والإلغاء ظاهران بدل خيار مدفون في قائمة منسدلة. */
+.lock-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lock-manage-status {
+  font-weight: 700;
+  font-size: 14px;
+}
+.lock-manage-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lock-manage-buttons .modal-btn {
+  flex: 1;
+  min-width: 120px;
+}

@@ -18,6 +18,10 @@ interface Props {
    * لأن parseExchangeRate لا يقبلها.
    */
   plain?: boolean;
+  /** الجولة 4 (2.34.0): تركيز تلقائي عند الفتح — لحقل المبلغ الأول. */
+  autoFocus?: boolean;
+  /** الجولة 4 (2.34.0): الحقل الكبير — المبلغ أولاً في شاشة التسجيل. */
+  hero?: boolean;
 }
 
 /**
@@ -43,12 +47,16 @@ export function AmountField({
   disabled = false,
   readOnly = false,
   plain = false,
+  autoFocus = false,
+  hero = false,
 }: Props) {
   const format = plain ? formatPlainInput : formatAmountInput;
   const [calcOpen, setCalcOpen] = useState(false);
 
   return (
-    <div className="floating-input amount-field">
+    <div
+      className={`floating-input amount-field${hero ? ' amount-field-hero' : ''}`}
+    >
       <input
         id={id}
         type="text"
@@ -58,6 +66,7 @@ export function AmountField({
         onFocus={(e) => e.target.select()}
         placeholder=" "
         autoComplete="off"
+        autoFocus={autoFocus}
         disabled={disabled}
         readOnly={readOnly}
       />

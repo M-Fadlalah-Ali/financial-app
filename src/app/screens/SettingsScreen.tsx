@@ -87,6 +87,7 @@ import {
   isCryptoAvailable,
   setupAppLock,
   isValidPinFormat,
+  verifyAppLockPin,
 } from '../../services/appLockService';
 import { BackupImportDialog } from '../components/BackupImportDialog';
 import { CategoryDialog } from '../components/CategoryDialog';
@@ -268,6 +269,8 @@ function GeneralTab() {
   const [appLockBusy, setAppLockBusy] = useState(false);
   // حوار تعيين الرقم السري (§3.1: إدخال + تأكيد)
   const [lockSetupOpen, setLockSetupOpen] = useState(false);
+  // الجولة 4 (2.34.0 — ملاحظة المالك): حوار تغيير الرقم السري.
+  const [lockChangeOpen, setLockChangeOpen] = useState(false);
   // التشفير والبصمة (ع2، ع10 — 03 §2-§3)
   const [encryptDialogOpen, setEncryptDialogOpen] = useState(false);
   const [importPasswordOpen, setImportPasswordOpen] = useState(false);
@@ -418,6 +421,25 @@ function GeneralTab() {
       return;
     }
     openLockSetup();
+  };
+
+  // الجولة 4 (2.34.0 — ملاحظة المالك): إلغاء القفل صار زراً ظاهراً
+  // بتأكيد صريح، بدل خيار مدفون في القائمة المنسدلة. ولا يُطلب الرقم
+  // الحالي (§3.1: الجلسة مفتوحة أصلاً — القرار الموثق منذ 2.8.0).
+  const handleDisableLock = async () => {
+    if (appLockBusy) return;
+    const ok = await confirm({
+      message: t('lock.disableConfirm'),
+      danger: true,
+    });
+    if (!ok) return;
+    setAppLockBusy(true);
+    try {
+      await disableAppLock();
+      setLocalAppLockEnabled(false);
+    } finally {
+      setAppLockBusy(false);
+    }
   };
 
   /** إظهار بصمة الملف بعد التنزيل (ع10 — 03 §3.3) وتسجيل وقت آخر نسخة. */
@@ -743,15 +765,44 @@ function GeneralTab() {
         <div className="settings-field-hint">
           {t('lock.settingsDesc')}
         </div>
-        <select
-          id="gen-app-lock"
-          value={appLockEnabled ? '1' : '0'}
-          disabled={appLockBusy}
-          onChange={(e) => void handleAppLockToggle(e.target.value === '1')}
-        >
-          <option value="0">{t('settings.appLock.off')}</option>
-          <option value="1">{t('settings.appLock.on')}</option>
-        </select>
+        {appLockEnabled ? (
+          /* الجولة 4 (2.34.0 — ملاحظة المالك): حين يكون القفل مفعّلاً
+             تظهر حالته وزرّا «تغيير الرقم» و«إلغاء القفل» بوضوح، بدل
+             خيار الإلغاء المدفون في قائمة منسدلة. */
+          <div className="lock-manage">
+            <span className="lock-manage-status">
+              {t('lock.enabledStatus')}
+            </span>
+            <div className="lock-manage-buttons">
+              <button
+                type="button"
+                className="modal-btn"
+                onClick={() => setLockChangeOpen(true)}
+                disabled={appLockBusy}
+              >
+                {t('lock.changeBtn')}
+              </button>
+              <button
+                type="button"
+                className="modal-btn danger"
+                onClick={() => void handleDisableLock()}
+                disabled={appLockBusy}
+              >
+                {t('lock.disableBtn')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <select
+            id="gen-app-lock"
+            value="0"
+            disabled={appLockBusy}
+            onChange={(e) => void handleAppLockToggle(e.target.value === '1')}
+          >
+            <option value="0">{t('settings.appLock.off')}</option>
+            <option value="1">{t('settings.appLock.on')}</option>
+          </select>
+        )}
       </div>
 
       {/* 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك) */}
@@ -1124,6 +1175,11 @@ function GeneralTab() {
         }}
       />
 
+      <AppLockChangeDialog
+        open={lockChangeOpen}
+        onClose={() => setLockChangeOpen(false)}
+      />
+
       <BackupEncryptDialog
         open={encryptDialogOpen}
         busy={busy === 'export'}
@@ -1261,6 +1317,134 @@ function AppLockSetupDialog({
             disabled={busy}
           >
             {t('lock.setup.save')}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- الجولة 4 (2.34.0): حوار تغيير الرقم السري (ملاحظة المالك) ---------- */
+
+function AppLockChangeDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmPin, setConfirmPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmPin('');
+      setError(null);
+      setBusy(false);
+    }
+  }, [open]);
+
+  useBackHandler(onClose, open);
+
+  const normalizeDigits = (raw: string) =>
+    raw
+      .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[^0-9]/g, '')
+      .slice(0, 8);
+
+  const handleSave = async () => {
+    if (busy) return;
+    if (!isValidPinFormat(newPin)) {
+      setError(t('lock.setup.invalid'));
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setError(t('lock.pinMismatch'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      // الرقم الحالي أولاً: تغييره بلا تحقق يفتح باباً لمن يمسك
+      // الهاتف المفتوحاً.
+      if (!(await verifyAppLockPin(currentPin))) {
+        setError(t('lock.wrongPin'));
+        return;
+      }
+      await setupAppLock(newPin);
+      onClose();
+    } catch {
+      setError(t('lock.cryptoUnavailable'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) return null;
+
+  return (
+    <Modal open={open} onClose={onClose}>
+      <div className="lock-setup">
+        <h2 className="lock-setup-title">{t('lock.changeTitle')}</h2>
+        <p className="lock-setup-subtitle">{t('lock.setupSubtitle')}</p>
+
+        <div className="lock-setup-fields">
+          <input
+            type="password"
+            inputMode="numeric"
+            className="lock-setup-input"
+            placeholder={t('lock.currentPin')}
+            value={currentPin}
+            onChange={(e) => setCurrentPin(normalizeDigits(e.target.value))}
+            autoFocus
+            aria-label={t('lock.currentPin')}
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            className="lock-setup-input"
+            placeholder={t('lock.newPin')}
+            value={newPin}
+            onChange={(e) => setNewPin(normalizeDigits(e.target.value))}
+            aria-label={t('lock.newPin')}
+          />
+          <input
+            type="password"
+            inputMode="numeric"
+            className="lock-setup-input"
+            placeholder={t('lock.confirmNewPin')}
+            value={confirmPin}
+            onChange={(e) => setConfirmPin(normalizeDigits(e.target.value))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSave();
+            }}
+            aria-label={t('lock.confirmNewPin')}
+          />
+        </div>
+
+        {error && (
+          <div className="lock-setup-error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="lock-setup-actions">
+          <button type="button" className="lock-setup-btn" onClick={onClose}>
+            {t('common.back')}
+          </button>
+          <button
+            type="button"
+            className="lock-setup-btn primary"
+            onClick={() => void handleSave()}
+            disabled={busy}
+          >
+            {t('lock.changeBtn')}
           </button>
         </div>
       </div>

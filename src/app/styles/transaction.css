@@ -266,6 +266,115 @@
   background: rgba(39, 174, 96, 0.14);
 }
 
+/* ---------- الجولة 4 (2.34.0) — إعادة تصميم شاشة التسجيل (المقترح المقر) ---------- */
+
+/* المبلغ أولاً وكبيراً بتركيز تلقائي */
+.tx-amount-hero {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-block: 4px;
+}
+.tx-amount-hero .amount-field {
+  flex: 1;
+  min-width: 0;
+}
+.amount-field-hero input {
+  font-size: 30px;
+  font-weight: 700;
+  min-height: 58px;
+}
+.amount-field-hero label {
+  font-size: 15px;
+}
+.tx-currency-suffix-hero {
+  font-size: 18px;
+  font-weight: 700;
+  padding-bottom: 15px;
+  white-space: nowrap;
+}
+
+/* التصنيفات السريعة: صف شرائح أفقي */
+.tx-quick-cats {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-block: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+.tx-quick-cat {
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 14px;
+  min-height: 38px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tx-quick-cat.active {
+  background: var(--color-fg);
+  color: var(--color-bg);
+  border-color: var(--color-fg);
+  font-weight: 700;
+}
+
+/* المحفظة والتاريخ في سطر واحد */
+.tx-wallet-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+}
+.tx-wallet-date-row .form-select {
+  flex: 1;
+  min-width: 140px;
+}
+
+/* قسم الإضافات المطوي */
+.tx-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-block: 4px;
+}
+
+/* بطاقة البند الواحد: مبلغه وتصنيفه وملاحظته وحذفه معاً */
+.tx-split-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px;
+  background: var(--color-card);
+}
+.tx-split-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.tx-split-card-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-fg-muted);
+}
+.tx-split-card select,
+.tx-split-card .tx-split-notes {
+  width: 100%;
+  min-width: 0;
+}
+
+/* «المتبقي» ثابت أسفل قسم الفاتورة أثناء تمرير البطاقات */
+.tx-split-remaining {
+  position: sticky;
+  bottom: 0;
+  font-weight: 700;
+  border: 1px solid var(--color-border);
+}
+
 /* ---------- 2.22.0 §7 — شارة الفاتورة في سجل الأحداث ---------- */
 .event-split-badge {
   display: inline-block;
@@ -275,6 +384,13 @@
   background: var(--color-primary-soft, rgba(41, 128, 185, 0.15));
   color: var(--color-primary, #2980b9);
   margin-inline-end: 6px;
+}
+/* الجولة 4 (2.34.0 — ملاحظة المالك): البنود الفرعية أيضاً تُعلَّم
+ * بأنها فاتورة، بشكل خافت كي لا يزاحم شارة الرأس. */
+.event-split-badge-child {
+  background: transparent;
+  border: 1px solid currentColor;
+  opacity: 0.7;
 }
 .event-split-child {
   padding-inline-start: 18px;
