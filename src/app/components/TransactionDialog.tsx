@@ -34,7 +34,6 @@ import { useWalletsOverview } from '../hooks/useWalletsOverview';
 import { InlineWarning } from './InlineWarning';
 import { Modal } from './Modal';
 import { AmountField } from './AmountField';
-import { Collapse } from './Collapse';
 import '../styles/transaction.css';
 
 interface Props {
@@ -106,11 +105,6 @@ export function TransactionDialog({ open, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-
-  // الجولة 4 (2.34.0) — خيارات العرض: طي قسم الإضافات، وإظهار كل
-  // التصنيفات. ليست بيانات فلا تدخل حارس التعديلات.
-  const [extrasOpen, setExtrasOpen] = useState(false);
-  const [allCatsOpen, setAllCatsOpen] = useState(false);
 
   // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (قراءة تجربة
   // المستخدم، العيب 2): لمسة خارج النافذة أو زر × تسألان قبل إضاعة
@@ -184,8 +178,6 @@ export function TransactionDialog({ open, onClose }: Props) {
     setError(null);
     setBusy(false);
     setSuccess(null);
-    setExtrasOpen(false);
-    setAllCatsOpen(false);
     setBaseline(JSON.stringify(initial));
   }, [open]);
 
@@ -300,6 +292,14 @@ export function TransactionDialog({ open, onClose }: Props) {
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }, [categories, tab, currentType]);
 
+  const amountLabel = (() => {
+    if (tab === 'EXPENSE') return t('debt.payAmount');
+    if (tab === 'INCOME') return t('debt.receiveAmount');
+    if (tab === 'TRANSFER') return t('tx.outgoingAmount');
+    if (returnKind === 'EXPENSE') return t('debt.reclaimAmount');
+    return t('debt.returnAmount');
+  })();
+
   const sourceWallet = walletId !== null ? walletById.get(walletId) : undefined;
   const destWallet =
     destWalletId !== null ? walletById.get(destWalletId) : undefined;
@@ -347,16 +347,6 @@ export function TransactionDialog({ open, onClose }: Props) {
     amountStoredForCheck > 0 &&
     amountStoredForCheck > sourceBalance;
 
-  /* الجولة 4 (2.34.0) — إعادة تصميم شاشة التسجيل (المقترح المقر في
-   * قراءة تجربة المستخدم): المبلغ أولاً وكبيراً بتركيز تلقائي،
-   * وتصنيفات سريعة، وبطاقات للبنود مع «المتبقي» الثابت. */
-  const quickCategories = filteredCategories.slice(0, 4);
-  // القائمة الكاملة تظهر عند طلب «المزيد»، أو إذا كان المختار خارج
-  // الشرائح الظاهرة كي لا يختفي اختيار المستخدم.
-  const showFullCategorySelect =
-    allCatsOpen ||
-    (categoryId !== null && !quickCategories.some((c) => c.id === categoryId));
-
   const handleSave = async (closeAfter: boolean) => {
     setError(null);
     setSuccess(null);
@@ -387,9 +377,9 @@ export function TransactionDialog({ open, onClose }: Props) {
           tagIds: tagIds.length > 0 ? tagIds : undefined,
         });
         setSuccess(t('common.savedOkDot'));
-        // الجولة 4 (2.34.0): بعد الحفظ تبدأ فاتورة جديدة بلا بقايا —
-        // البنود والإجمالي والتصنيف والوضع كلها تُصفَّر (ملاحظة المالك:
-        // بقاء البنود كان يعيد توليد الإدخال نفسه عند ضغطة حفظ أخرى).
+        // 2.34.1 (ملاحظة المالك): بعد الحفظ تبدأ فاتورة جديدة بلا بقايا —
+        // البنود والإجمالي والتصنيف والوضع كلها تُصفَّر (بقاؤها كان يعيد
+        // توليد الإدخال نفسه عند ضغطة حفظ أخرى).
         setAmount('');
         setNotes('');
         setTagIds([]);
@@ -520,9 +510,9 @@ export function TransactionDialog({ open, onClose }: Props) {
       }
 
       setSuccess(t('common.savedOkDot'));
-      // الجولة 4 (2.34.0): يبدأ إدخال جديد نظيفاً — تصفير التصنيف مع
-      // سائر الحقول بعد الحفظ (بقاؤه من آخر استعمال لم يكن مطلوباً
-      // بأمر المالك)، والفاتورة أيضاً إن كانت مفتوحة.
+      // 2.34.1 (ملاحظة المالك): يبدأ إدخال جديد نظيفاً — تصفير التصنيف
+      // مع سائر الحقول بعد الحفظ (بقاؤه من آخر استعمال لم يكن مطلوباً)،
+      // والفاتورة أيضاً إن كانت مفتوحة.
       setAmount('');
       setNotes('');
       setTagIds([]);
@@ -590,22 +580,10 @@ export function TransactionDialog({ open, onClose }: Props) {
       return v > 0;
     });
 
-  // الجولة 4 — المتبقي من إجمالي الفاتورة بعد مجموع بنودها، بعملة
-  // المحفظة ومنازلها (كان قبل 2.34.0 يُقسم على ١٠٠ فتظهر القيم
-  // منتفخة مئة ضعف).
+  // 2.34.1 — إصلاح عرض قيم الفاتورة: بمنازل عملة المحفظة، لا بقسمة
+  // يدوية على ١٠٠ (التخزين بمقياس ١٠٬٠٠٠ فكانت القيم تنتفخ مئة ضعف —
+  // ملاحظة المالك رقم 6 على تجربة 2.33.0).
   const walletDp = sourceCurrency?.decimalPlaces ?? 2;
-  const walletSymbol = sourceCurrency?.symbol ?? sourceCurrency?.code ?? '';
-  const splitRemaining =
-    splitMode && (tab === 'EXPENSE' || tab === 'INCOME')
-      ? splitRemainingStored(
-          splitTotalStored,
-          splitRows.map((r) =>
-            toStoredAmount(parseAmountInput(r.amount).trim() || '0'),
-          ),
-        )
-      : 0;
-  const splitRemainingText = (stored: number) =>
-    `${formatAmount(stored, walletDp)}${walletSymbol ? ` ${walletSymbol}` : ''}`;
 
   const isToday = date === todayISO();
   const toggleLabel = isToday ? t('common.yesterday') : t('common.todayShort');
@@ -675,123 +653,162 @@ export function TransactionDialog({ open, onClose }: Props) {
             <div className="tx-success">{success}</div>
           )}
 
-          {/* الجولة 4 (2.34.0 — المقترح المقر): المبلغ أولاً وكبيراً
-              بتركيز تلقائي ولوحة أرقام مفتوحة. في وضع الفاتورة هو
-              إجماليها. التسمية واحدة «المبلغ» بدل عبارات تختلف بالتبويب. */}
-          <div className="tx-amount-hero">
-            {splitMode && (tab === 'EXPENSE' || tab === 'INCOME') ? (
+          {(tab === 'EXPENSE' || tab === 'INCOME') && (
+            <div className="tx-split-toggle">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={splitMode}
+                  onChange={(e) => setSplitMode(e.target.checked)}
+                />
+                <span>{t('tx.split.toggle')}</span>
+              </label>
+              {splitMode && (
+                <span className="tx-split-hint">{t('tx.split.hint')}</span>
+              )}
+            </div>
+          )}
+
+          {splitMode && (tab === 'EXPENSE' || tab === 'INCOME') && (
+            <div className="tx-split-section">
               <AmountField
-                hero
-                autoFocus
                 id="tx-split-total"
                 label={t('tx.split.total')}
                 value={splitTotal}
                 onValueChange={setSplitTotal}
               />
-            ) : (
-              <AmountField
-                hero
-                autoFocus
-                id="tx-amount"
-                label={t('tx.amount')}
-                value={amount}
-                onValueChange={setAmount}
-              />
-            )}
-            {sourceCurrency && (
-              <span className="tx-currency-suffix tx-currency-suffix-hero">
-                {sourceCurrency.symbol ?? sourceCurrency.code}
-              </span>
-            )}
-          </div>
-
-          {exceedsBalance && sourceCurrency && (
-            <InlineWarning>{t('tx.exceedsAvailableDot')}</InlineWarning>
-          )}
-
-          {/* الجولة 4 — التصنيفات السريعة: أول أربعة تصنيفات للنوع
-              الحالي + «المزيد» يكشف القائمة الكاملة. في وضع الفاتورة
-              التصنيف لكل بند في بطاقته فلا رأس هنا. */}
-          {!splitMode && tab !== 'TRANSFER' && (
-            <div
-              className="tx-quick-cats"
-              role="group"
-              aria-label={t('common.categoryOptional')}
-            >
-              {quickCategories.map((c) => (
+              <div className="tx-split-rows">
+                {splitRows.map((row, idx) => (
+                  <div className="tx-split-row" key={idx}>
+                    <AmountField
+                      id={`tx-split-amount-${idx}`}
+                      label={t('tx.split.itemAmount')}
+                      value={row.amount}
+                      onValueChange={(v) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx ? { ...r, amount: v } : r,
+                          ),
+                        )
+                      }
+                    />
+                    <select
+                      value={row.categoryId ?? ''}
+                      onChange={(e) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? {
+                                  ...r,
+                                  categoryId:
+                                    e.target.value === ''
+                                      ? null
+                                      : Number(e.target.value),
+                                }
+                              : r,
+                          ),
+                        )
+                      }
+                    >
+                      <option value="">{t('common.none')}</option>
+                      {filteredCategories.map((c) => (
+                        <option key={c.id} value={String(c.id)}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={row.notes}
+                      onChange={(e) =>
+                        setSplitRows((prev) =>
+                          prev.map((r, i) =>
+                            i === idx
+                              ? { ...r, notes: e.target.value }
+                              : r,
+                          ),
+                        )
+                      }
+                      placeholder={t('tx.split.itemNotes')}
+                      className="tx-split-notes"
+                    />
+                    {splitRows.length > 2 && (
+                      <button
+                        type="button"
+                        className="tx-split-remove"
+                        onClick={() =>
+                          setSplitRows((prev) =>
+                            prev.filter((_, i) => i !== idx),
+                          )
+                        }
+                      >
+                        {t('tx.split.remove')}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="tx-split-actions">
                 <button
                   type="button"
-                  key={c.id}
-                  className={`tx-quick-cat${
-                    categoryId === c.id ? ' active' : ''
-                  }`}
+                  className="tx-split-add"
+                  disabled={splitRows.length >= SPLIT_MAX_ITEMS}
                   onClick={() =>
-                    setCategoryId(categoryId === c.id ? null : c.id)
+                    setSplitRows((prev) => [
+                      ...prev,
+                      { amount: '', categoryId: null, notes: '' },
+                    ])
                   }
                 >
-                  {c.name}
+                  {t('tx.split.add')}
                 </button>
-              ))}
-              {filteredCategories.length > quickCategories.length && (
                 <button
                   type="button"
-                  className={`tx-quick-cat tx-quick-cat-more${
-                    allCatsOpen ? ' active' : ''
-                  }`}
-                  aria-expanded={allCatsOpen}
-                  onClick={() => setAllCatsOpen((v) => !v)}
+                  className="tx-split-balance"
+                  onClick={() => {
+                    const rest = splitRemainingStored(
+                      splitTotalStored,
+                      splitRows.map((r) =>
+                        toStoredAmount(
+                          parseAmountInput(r.amount).trim() || '0',
+                        ),
+                      ),
+                    );
+                    if (rest <= 0) return;
+                    setSplitRows((prev) => {
+                      const next = [...prev];
+                      const last = next[next.length - 1];
+                      next[next.length - 1] = {
+                        ...last,
+                        // 2.34.1: كان يقسم على ١٠٠ والتخزين بمقياس
+                        // ١٠٬٠٠٠ — فكان يعبّئ قيمة منتفخة مئة ضعف.
+                        amount: formatAmountInput(
+                          String(toDisplayAmount(rest)),
+                        ),
+                      };
+                      return next;
+                    });
+                  }}
                 >
-                  {t('tx.categoriesMore')}
+                  {t('tx.split.balanceLast')}
                 </button>
-              )}
-            </div>
-          )}
-          {!splitMode && tab !== 'TRANSFER' && showFullCategorySelect && (
-            <div className="form-select">
-              <label className="form-select-label">
-                {t('common.categoryOptional')}
-              </label>
-              <select
-                value={categoryId ?? ''}
-                onChange={(e) =>
-                  setCategoryId(
-                    e.target.value === '' ? null : Number(e.target.value),
-                  )
-                }
+              </div>
+              <div
+                className={`tx-split-sum${
+                  splitBalanced ? ' ok' : splitSumStored !== splitTotalStored ? ' diff' : ''
+                }`}
               >
-                <option value="">{t('common.none')}</option>
-                {filteredCategories.map((c) => (
-                  <option key={c.id} value={String(c.id)}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                {splitBalanced
+                  ? t('tx.split.matching')
+                  : tParams('tx.split.sumOf', {
+                      sum: formatAmount(splitSumStored, walletDp),
+                      total: formatAmount(splitTotalStored, walletDp),
+                    })}
+              </div>
             </div>
           )}
 
-          {/* الجولة 4 — المحفظة والتاريخ في سطر واحد (المقترح المقر) */}
-          <div className="tx-wallet-date-row">
-            <div className="form-select">
-              <label className="form-select-label">
-                {tab === 'TRANSFER'
-                  ? t('common.fromWalletShort')
-                  : t('common.wallet')}
-              </label>
-              <select
-                value={walletId ?? ''}
-                onChange={(e) =>
-                  setWalletId(
-                    e.target.value === '' ? null : Number(e.target.value),
-                  )
-                }
-              >
-                {(wallets ?? []).map((w) => (
-                  <option key={w.id} value={String(w.id)}>
-                    {walletOptionLabel(w)}
-                  </option>
-                ))}
-              </select>
-            </div>
+          <div className="tx-date-row">
             <div className="tx-date-input-wrapper">
               <input
                 type="date"
@@ -824,6 +841,26 @@ export function TransactionDialog({ open, onClose }: Props) {
             </button>
           </div>
 
+          <div className="form-select">
+            <label className="form-select-label">
+              {tab === 'TRANSFER' ? t('common.fromWalletShort') : t('common.wallet')}
+            </label>
+            <select
+              value={walletId ?? ''}
+              onChange={(e) =>
+                setWalletId(
+                  e.target.value === '' ? null : Number(e.target.value),
+                )
+              }
+            >
+              {(wallets ?? []).map((w) => (
+                <option key={w.id} value={String(w.id)}>
+                  {walletOptionLabel(w)}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {tab === 'TRANSFER' && (
             <div className="form-select">
               <label className="form-select-label">{t('common.toWallet')}</label>
@@ -845,6 +882,26 @@ export function TransactionDialog({ open, onClose }: Props) {
                   ))}
               </select>
             </div>
+          )}
+
+          {!splitMode && (
+          <div className="tx-amount-row">
+            <AmountField
+              id="tx-amount"
+              label={amountLabel}
+              value={amount}
+              onValueChange={setAmount}
+            />
+            {sourceCurrency && (
+              <span className="tx-currency-suffix">
+                {sourceCurrency.symbol ?? sourceCurrency.code}
+              </span>
+            )}
+          </div>
+          )}
+
+          {exceedsBalance && sourceCurrency && (
+            <InlineWarning>{t('tx.exceedsAvailableDot')}</InlineWarning>
           )}
 
           {tab === 'TRANSFER' && !sameCurrency && (
@@ -875,294 +932,126 @@ export function TransactionDialog({ open, onClose }: Props) {
             </>
           )}
 
-          {/* الجولة 4 — «+ ملاحظة أو وسم أو بنود» (المقترح المقر):
-              الإضافات مطوية حتى يطلبها المستخدم، وطلب الفاتورة يفتحها. */}
-          <Collapse
-            title={
-              tab === 'TRANSFER'
-                ? t('tx.extrasToggleTransfer')
-                : t('tx.extrasToggle')
-            }
-            open={extrasOpen}
-            onToggle={setExtrasOpen}
-          >
-            <div className="tx-extras">
-              <div className="floating-input">
+          {tab === 'TRANSFER' && (
+            <div className="tx-fee-section">
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                }}
+              >
                 <input
-                  id="tx-notes"
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder=" "
-                  autoComplete="off"
+                  type="checkbox"
+                  checked={feeEnabled}
+                  onChange={(e) => setFeeEnabled(e.target.checked)}
                 />
-                <label htmlFor="tx-notes">{t('common.notesOptional')}</label>
-              </div>
+                <span style={{ fontSize: 14 }}>{t('tx.hasFee')}</span>
+              </label>
 
-              {tagsEnabled && (
-                <div className="tx-tags-section">
-                  <span className="filter-label">{t('tags.section')}</span>
-                  <TagPicker selected={tagIds} onChange={setTagIds} />
-                </div>
-              )}
-
-              {(tab === 'EXPENSE' || tab === 'INCOME') && (
-                <div className="tx-split-toggle">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={splitMode}
-                      onChange={(e) => {
-                        setSplitMode(e.target.checked);
-                        // بطاقات البنود هنا — فتح القسم تلقائياً.
-                        if (e.target.checked) setExtrasOpen(true);
-                      }}
+              {feeEnabled && (
+                <>
+                  <div className="tx-amount-row">
+                    <AmountField
+                      id="tx-fee"
+                      label={t('tx.feeAmount')}
+                      value={feeAmount}
+                      onValueChange={setFeeAmount}
                     />
-                    <span>{t('tx.split.toggle')}</span>
-                  </label>
-                  {splitMode && (
-                    <span className="tx-split-hint">{t('tx.split.hint')}</span>
-                  )}
-                </div>
-              )}
-
-              {splitMode && (tab === 'EXPENSE' || tab === 'INCOME') && (
-                <div className="tx-split-section">
-                  <div className="tx-split-rows">
-                    {splitRows.map((row, idx) => (
-                      /* الجولة 4 — كل بند في بطاقته (المقترح المقر):
-                         تصنيفه وملاحظته وحذفه مع مبلغه فلا يختلط بما
-                         بعده، وإجمالي الفاتورة هو الحقل الكبير فوق. */
-                      <div className="tx-split-card" key={idx}>
-                        <div className="tx-split-card-head">
-                          <span className="tx-split-card-title">
-                            {tParams('tx.split.itemN', { n: idx + 1 })}
-                          </span>
-                          {splitRows.length > 2 && (
-                            <button
-                              type="button"
-                              className="tx-split-remove"
-                              onClick={() =>
-                                setSplitRows((prev) =>
-                                  prev.filter((_, i) => i !== idx),
-                                )
-                              }
-                            >
-                              {t('tx.split.remove')}
-                            </button>
-                          )}
-                        </div>
-                        <AmountField
-                          id={`tx-split-amount-${idx}`}
-                          label={t('tx.split.itemAmount')}
-                          value={row.amount}
-                          onValueChange={(v) =>
-                            setSplitRows((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, amount: v } : r,
-                              ),
-                            )
-                          }
-                        />
-                        <select
-                          value={row.categoryId ?? ''}
-                          onChange={(e) =>
-                            setSplitRows((prev) =>
-                              prev.map((r, i) =>
-                                i === idx
-                                  ? {
-                                      ...r,
-                                      categoryId:
-                                        e.target.value === ''
-                                          ? null
-                                          : Number(e.target.value),
-                                    }
-                                  : r,
-                              ),
-                            )
-                          }
-                        >
-                          <option value="">{t('common.none')}</option>
-                          {filteredCategories.map((c) => (
-                            <option key={c.id} value={String(c.id)}>
-                              {c.name}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="text"
-                          value={row.notes}
-                          onChange={(e) =>
-                            setSplitRows((prev) =>
-                              prev.map((r, i) =>
-                                i === idx
-                                  ? { ...r, notes: e.target.value }
-                                  : r,
-                              ),
-                            )
-                          }
-                          placeholder={t('tx.split.itemNotes')}
-                          className="tx-split-notes"
-                        />
-                      </div>
-                    ))}
+                    <select
+                      value={feeCurrency}
+                      onChange={(e) =>
+                        setFeeCurrency(
+                          e.target.value as 'source' | 'destination',
+                        )
+                      }
+                      style={{
+                        padding: 12,
+                        border: '1px solid var(--color-border)',
+                        borderRadius: 6,
+                        background: 'transparent',
+                        color: 'inherit',
+                        font: 'inherit',
+                      }}
+                    >
+                      <option value="source">
+                        {sourceCurrency?.symbol ?? t('tx.sourceCurrency')}
+                      </option>
+                      <option value="destination">
+                        {destCurrency?.symbol ?? t('tx.targetCurrency')}
+                      </option>
+                    </select>
                   </div>
-                  <div className="tx-split-actions">
-                    <button
-                      type="button"
-                      className="tx-split-add"
-                      disabled={splitRows.length >= SPLIT_MAX_ITEMS}
-                      onClick={() =>
-                        setSplitRows((prev) => [
-                          ...prev,
-                          { amount: '', categoryId: null, notes: '' },
-                        ])
+
+                  <div className="form-select">
+                    <label className="form-select-label">{t('tx.feeCategory')}</label>
+                    <select
+                      value={feeCategoryId ?? ''}
+                      onChange={(e) =>
+                        setFeeCategoryId(
+                          e.target.value === ''
+                            ? null
+                            : Number(e.target.value),
+                        )
                       }
                     >
-                      {t('tx.split.add')}
-                    </button>
-                    <button
-                      type="button"
-                      className="tx-split-balance"
-                      onClick={() => {
-                        const rest = splitRemainingStored(
-                          splitTotalStored,
-                          splitRows.map((r) =>
-                            toStoredAmount(
-                              parseAmountInput(r.amount).trim() || '0',
-                            ),
-                          ),
-                        );
-                        if (rest <= 0) return;
-                        setSplitRows((prev) => {
-                          const next = [...prev];
-                          const last = next[next.length - 1];
-                          next[next.length - 1] = {
-                            ...last,
-                            // 2.34.0: كان يقسم على ١٠٠ والتخزين بمقياس
-                            // ١٠٬٠٠٠ — فكان يعبّئ قيمة منتفخة مئة ضعف.
-                            amount: formatAmountInput(
-                              String(toDisplayAmount(rest)),
-                            ),
-                          };
-                          return next;
-                        });
-                      }}
-                    >
-                      {t('tx.split.balanceLast')}
-                    </button>
-                  </div>
-                  {/* «المتبقي» ثابت أسفل قسم الفاتورة (المقترح المقر) —
-                      بعملة المحفظة ومنازلها، لا بقسمة يدوية. */}
-                  <div
-                    className={`tx-split-sum tx-split-remaining${
-                      splitRemaining === 0 && splitTotalStored > 0
-                        ? ' ok'
-                        : splitTotalStored > 0
-                          ? ' diff'
-                          : ''
-                    }`}
-                    role="status"
-                  >
-                    {splitRemaining === 0 && splitTotalStored > 0
-                      ? t('tx.split.matching')
-                      : splitRemaining > 0
-                        ? tParams('tx.split.remaining', {
-                            amount: splitRemainingText(splitRemaining),
-                          })
-                        : splitTotalStored > 0
-                          ? tParams('tx.split.overBy', {
-                              amount: splitRemainingText(-splitRemaining),
-                            })
-                          : tParams('tx.split.remaining', {
-                              amount: splitRemainingText(0),
-                            })}
-                  </div>
-                </div>
-              )}
-
-              {tab === 'TRANSFER' && (
-                <div className="tx-fee-section">
-                  <label
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 8,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={feeEnabled}
-                      onChange={(e) => setFeeEnabled(e.target.checked)}
-                    />
-                    <span style={{ fontSize: 14 }}>{t('tx.hasFee')}</span>
-                  </label>
-
-                  {feeEnabled && (
-                    <>
-                      <div className="tx-amount-row">
-                        <AmountField
-                          id="tx-fee"
-                          label={t('tx.feeAmount')}
-                          value={feeAmount}
-                          onValueChange={setFeeAmount}
-                        />
-                        <select
-                          value={feeCurrency}
-                          onChange={(e) =>
-                            setFeeCurrency(
-                              e.target.value as 'source' | 'destination',
-                            )
-                          }
-                          style={{
-                            padding: 12,
-                            border: '1px solid var(--color-border)',
-                            borderRadius: 6,
-                            background: 'transparent',
-                            color: 'inherit',
-                            font: 'inherit',
-                          }}
-                        >
-                          <option value="source">
-                            {sourceCurrency?.symbol ?? t('tx.sourceCurrency')}
+                      <option value="">{t('common.chooseDash')}</option>
+                      {(categories ?? [])
+                        .filter(
+                          (c) => c.type === 'EXPENSE' || c.type === 'BOTH',
+                        )
+                        .map((c) => (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.name}
                           </option>
-                          <option value="destination">
-                            {destCurrency?.symbol ?? t('tx.targetCurrency')}
-                          </option>
-                        </select>
-                      </div>
-
-                      <div className="form-select">
-                        <label className="form-select-label">{t('tx.feeCategory')}</label>
-                        <select
-                          value={feeCategoryId ?? ''}
-                          onChange={(e) =>
-                            setFeeCategoryId(
-                              e.target.value === ''
-                                ? null
-                                : Number(e.target.value),
-                            )
-                          }
-                        >
-                          <option value="">{t('common.chooseDash')}</option>
-                          {(categories ?? [])
-                            .filter(
-                              (c) => c.type === 'EXPENSE' || c.type === 'BOTH',
-                            )
-                            .map((c) => (
-                              <option key={c.id} value={String(c.id)}>
-                                {c.name}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                    </>
-                  )}
-                </div>
+                        ))}
+                    </select>
+                  </div>
+                </>
               )}
             </div>
-          </Collapse>
+          )}
+
+          {tab !== 'TRANSFER' && (
+            <div className="form-select">
+              <label className="form-select-label">{t('common.categoryOptional')}</label>
+              <select
+                value={categoryId ?? ''}
+                onChange={(e) =>
+                  setCategoryId(
+                    e.target.value === '' ? null : Number(e.target.value),
+                  )
+                }
+              >
+                <option value="">{t('common.none')}</option>
+                {filteredCategories.map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="floating-input">
+            <input
+              id="tx-notes"
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder=" "
+              autoComplete="off"
+            />
+            <label htmlFor="tx-notes">{t('common.notesOptional')}</label>
+          </div>
+
+          {tagsEnabled && (
+            <div className="tx-tags-section">
+              <span className="filter-label">{t('tags.section')}</span>
+              <TagPicker selected={tagIds} onChange={setTagIds} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -1173,23 +1062,21 @@ export function TransactionDialog({ open, onClose }: Props) {
       )}
 
       <div className="modal-footer">
-        {/* الجولة 4 (المقترح المقر): «حفظ» أساسي و«حفظ وإضافة أخرى»
-            ثانوي — الأغلب حركة واحدة، وكان «حفظ ومتابعة» أساسياً. */}
         <button
           type="button"
           className="modal-btn primary"
-          onClick={() => handleSave(true)}
+          onClick={() => handleSave(false)}
           disabled={busy || exceedsBalance || (splitMode && !splitBalanced)}
         >
-          {busy ? '...' : t('common.save')}
+          {busy ? '...' : t('common.saveContinue')}
         </button>
         <button
           type="button"
           className="modal-btn"
-          onClick={() => handleSave(false)}
+          onClick={() => handleSave(true)}
           disabled={busy || exceedsBalance || (splitMode && !splitBalanced)}
         >
-          {t('tx.saveAndAdd')}
+          {t('common.saveExit')}
         </button>
       </div>
     </Modal>
