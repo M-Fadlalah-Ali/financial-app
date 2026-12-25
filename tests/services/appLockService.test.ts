@@ -7,10 +7,14 @@ import { SETTINGS_KEYS } from '../../src/services/settingsService';
 import {
   PIN_MAX_LENGTH,
   PIN_MIN_LENGTH,
+  clearAppLockAttempts,
   disableAppLock,
+  getAppLockAttempts,
   isAppLockEnabled,
   isCryptoAvailable,
   isValidPinFormat,
+  lockoutMsAfterFailures,
+  recordAppLockFailure,
   setupAppLock,
   verifyAppLockPin,
 } from '../../src/services/appLockService';
@@ -156,5 +160,76 @@ describe('appLockService — قفل التطبيق (02_ui_spec_2.8.0)', () => {
       // بيئة vitest (node ≥ 16) توفر subtle دائماً
       expect(isCryptoAvailable()).toBe(true);
     });
+  });
+});
+
+describe('appLockService — سياسة محاولات الدخول المتصاعدة (الجولة 3 — 2.33.0)', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('first two wrong tries are free', () => {
+    expect(lockoutMsAfterFailures(0)).toBe(0);
+    expect(lockoutMsAfterFailures(1)).toBe(0);
+    expect(lockoutMsAfterFailures(2)).toBe(0);
+  });
+
+  it('wait escalates from the third try and caps at 10 minutes', () => {
+    expect(lockoutMsAfterFailures(3)).toBe(30_000);
+    expect(lockoutMsAfterFailures(4)).toBe(60_000);
+    expect(lockoutMsAfterFailures(5)).toBe(120_000);
+    expect(lockoutMsAfterFailures(6)).toBe(300_000);
+    expect(lockoutMsAfterFailures(7)).toBe(600_000);
+    expect(lockoutMsAfterFailures(500)).toBe(600_000);
+  });
+
+  it('records failures and a fresh read sees them (survives close)', async () => {
+    const s1 = await recordAppLockFailure();
+    expect(s1.failed).toBe(1);
+    expect(s1.lockedUntil).toBe(0);
+    await recordAppLockFailure();
+    // قراءة جديدة من القاعدة — إغلاق التطبيق لا يصفرها.
+    expect((await getAppLockAttempts()).failed).toBe(2);
+  });
+
+  it('third failure sets a future deadline', async () => {
+    await clearAppLockAttempts();
+    await recordAppLockFailure();
+    await recordAppLockFailure();
+    const s3 = await recordAppLockFailure();
+    expect(s3.failed).toBe(3);
+    expect(s3.lockedUntil).toBeGreaterThan(Date.now());
+  });
+
+  it('clear resets the state (successful unlock path)', async () => {
+    await recordAppLockFailure();
+    await recordAppLockFailure();
+    await clearAppLockAttempts();
+    const s = await getAppLockAttempts();
+    expect(s.failed).toBe(0);
+    expect(s.lockedUntil).toBe(0);
+  });
+
+  it('disableAppLock wipes the attempts too', async () => {
+    await recordAppLockFailure();
+    await recordAppLockFailure();
+    await recordAppLockFailure();
+    await disableAppLock();
+    expect((await getAppLockAttempts()).failed).toBe(0);
+  });
+
+  it('corrupt stored value reads as no attempts, without throwing', async () => {
+    await db.table('settings').put({
+      key: SETTINGS_KEYS.APP_LOCK_ATTEMPTS,
+      value: '{not json',
+      updatedAt: Date.now(),
+    });
+    const s = await getAppLockAttempts();
+    expect(s.failed).toBe(0);
+    expect(s.lockedUntil).toBe(0);
   });
 });

@@ -1,11 +1,12 @@
-import { t } from '../i18n';
+import { t, tParams } from '../i18n';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../../db/database';
 import type { Currency, Debt, DebtType, Person } from '../../db/types';
+import { debtOverdueDays } from '../../services/debtReminderService';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { formatAmount } from '../utils/format';
-import { formatDateDisplay } from '../utils/date';
+import { formatDateDisplay, todayISO } from '../utils/date';
 import '../styles/filters.css';
 import '../styles/debts.css';
 
@@ -181,6 +182,8 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
               const paid = debt.originalAmount - debt.remainingAmount;
               const dp = currency?.decimalPlaces ?? 2;
               const sym = currency?.symbol ?? currency?.code ?? '';
+              // الجولة 3 (2.33.0): شارة المتأخر — بلون ونص معاً (العيب 8).
+              const overdueDays = debtOverdueDays(debt, todayISO());
 
               return (
                 <div
@@ -201,6 +204,11 @@ export function DebtsScreen({ onBack, onOpenDebtDetails }: Props) {
                       <span className="debt-type-badge">
                         {debt.type === 'PAYABLE' ? t('debt.payable') : t('debt.receivable')}
                       </span>
+                      {overdueDays > 0 && (
+                        <span className="debt-overdue-badge">
+                          {tParams('notifications.overdueBy', { n: overdueDays })}
+                        </span>
+                      )}
                       {debt.isArchived && (
                         <span className="debt-status-tag">{t('common.archivedM')}</span>
                       )}

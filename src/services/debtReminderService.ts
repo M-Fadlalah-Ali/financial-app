@@ -12,6 +12,32 @@ import { recordBackgroundEvent } from './notificationLogService';
 import type { ReminderChannel, ReminderItem } from './reminderChannel';
 import { t } from '../app/i18n';
 
+/* ---------- أيام تأخر الدين (الجولة 3 — 2.33.0) ---------- */
+
+/**
+ * أيام تأخر الدين لعرضه في قائمة الديون: 0 = غير متأخر.
+ * نفس شرط التنبيهات (نشط، غير مؤرشف، متبقٍّ موجب، استحقاق بلغ اليوم)،
+ * فلا تتباين القائمة عن الجرس فيمن يعدّ متأخراً.
+ */
+export function debtOverdueDays(
+  debt: Pick<
+    Debt,
+    'isArchived' | 'status' | 'remainingAmount' | 'dueDate'
+  >,
+  today: string,
+): number {
+  if (
+    debt.isArchived ||
+    debt.status !== 'active' ||
+    debt.remainingAmount <= 0 ||
+    debt.dueDate === undefined
+  ) {
+    return 0;
+  }
+  const days = daysBetweenISO(debt.dueDate, today);
+  return days > 0 ? days : 0;
+}
+
 /* ---------- محرّك تذكير الديون — مواصفة 2.21.0 §9.2 ---------- */
 
 /** مساعدات قراءة/كتابة الإعدادات — بنمط appLockService (كل خدمة primitives خاصة). */

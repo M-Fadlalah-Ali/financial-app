@@ -205,7 +205,7 @@ export function OnboardingScreen({ onDone }: Props) {
 
         <div className="form-select">
           <label className="form-select-label" htmlFor="onb-currency">
-            {t('currency.primary')}
+            {t('currency.primaryLabel')}
           </label>
           <button
             type="button"

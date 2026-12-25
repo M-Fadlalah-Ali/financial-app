@@ -80,6 +80,14 @@ export const STRINGS: Record<string, Entry> = {
     ar: 'محاولة خاطئة رقم {n}',
     en: 'Wrong attempt #{n}',
   },
+  'lock.waitSeconds': {
+    ar: 'محاولات خاطئة كثيرة — حاول بعد {n} ثانية',
+    en: 'Too many wrong tries — try again in {n}s',
+  },
+  'lock.waitMinutes': {
+    ar: 'محاولات خاطئة كثيرة — حاول بعد {n} دقيقة',
+    en: 'Too many wrong tries — try again in {n}m',
+  },
   'lock.biometric': { ar: 'الدخول بالبصمة', en: 'Unlock with biometrics' },
   'lock.settingsToggle': {
     ar: 'قفل التطبيق برقم سري',
@@ -313,6 +321,7 @@ export const STRINGS: Record<string, Entry> = {
   },
   'currency.decimals': { ar: '{n} خانات', en: '{n} decimals' },
   'currency.primary': { ar: '· رئيسية', en: '· Primary' },
+  'currency.primaryLabel': { ar: 'العملة الرئيسية', en: 'Primary currency' },
   'currency.add': { ar: '+ إضافة عملة', en: '+ Add currency' },
 
   /* تبويب التصنيفات */

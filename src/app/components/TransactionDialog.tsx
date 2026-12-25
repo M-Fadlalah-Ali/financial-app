@@ -103,30 +103,79 @@ export function TransactionDialog({ open, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (قراءة تجربة
+  // المستخدم، العيب 2): لمسة خارج النافذة أو زر × تسألان قبل إضاعة
+  // ما كُتب. المقارنة على حقول البيانات وحدها دون مفاتيح العرض
+  // (التبويب ووضع الفاتورة)، وخط الأساس يُحدَّث بعد كل حفظ ناجح
+  // وبعد الاختيار البرمجي للمحفظة الافتراضية.
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      date,
+      walletId,
+      amount,
+      categoryId,
+      notes,
+      tagIds,
+      returnKind,
+      splitTotal,
+      splitRows,
+      destWalletId,
+      destAmount,
+      rate,
+      feeEnabled,
+      feeAmount,
+      feeCurrency,
+      feeCategoryId,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
-    setDate(todayISO());
-    setWalletId(null);
-    setAmount('');
-    setCategoryId(null);
-    setNotes('');
-    setDestWalletId(null);
-    setDestAmount('');
-    setRate('');
-    setFeeEnabled(false);
-    setFeeAmount('');
-    setFeeCurrency('source');
-    setFeeCategoryId(null);
-    setReturnKind('EXPENSE');
+    const initial = {
+      date: todayISO(),
+      walletId: null as number | null,
+      amount: '',
+      categoryId: null as number | null,
+      notes: '',
+      // مع سائر الحقول: الوسوم تُصفَّر عند الفتح أيضاً (كانت تبقى من
+      // جلسة سابقة أُغلقت بلا حفظ — ظاهرة مقاربة لعيب الحارس نفسه).
+      tagIds: [] as number[],
+      returnKind: 'EXPENSE' as ReturnKind,
+      splitTotal: '',
+      splitRows: [
+        { amount: '', categoryId: null, notes: '' },
+        { amount: '', categoryId: null, notes: '' },
+      ] as SplitRow[],
+      destWalletId: null as number | null,
+      destAmount: '',
+      rate: '',
+      feeEnabled: false,
+      feeAmount: '',
+      feeCurrency: 'source' as 'source' | 'destination',
+      feeCategoryId: null as number | null,
+    };
+    setDate(initial.date);
+    setWalletId(initial.walletId);
+    setAmount(initial.amount);
+    setCategoryId(initial.categoryId);
+    setNotes(initial.notes);
+    setTagIds(initial.tagIds);
+    setDestWalletId(initial.destWalletId);
+    setDestAmount(initial.destAmount);
+    setRate(initial.rate);
+    setFeeEnabled(initial.feeEnabled);
+    setFeeAmount(initial.feeAmount);
+    setFeeCurrency(initial.feeCurrency);
+    setFeeCategoryId(initial.feeCategoryId);
+    setReturnKind(initial.returnKind);
     setSplitMode(false);
-    setSplitTotal('');
-    setSplitRows([
-      { amount: '', categoryId: null, notes: '' },
-      { amount: '', categoryId: null, notes: '' },
-    ]);
+    setSplitTotal(initial.splitTotal);
+    setSplitRows(initial.splitRows);
     setError(null);
     setBusy(false);
     setSuccess(null);
+    setBaseline(JSON.stringify(initial));
   }, [open]);
 
   useEffect(() => {
@@ -151,6 +200,30 @@ export function TransactionDialog({ open, onClose }: Props) {
     if (!open || !wallets) return;
     if (walletId === null && wallets.length > 0) {
       setWalletId(wallets[0].id);
+      // اختيار برمجي للمحفظة الأولى — يُحدَّث الأساس معه.
+      setBaseline(
+        JSON.stringify({
+          date: todayISO(),
+          walletId: wallets[0].id,
+          amount: '',
+          categoryId: null,
+          notes: '',
+          tagIds: [],
+          returnKind: 'EXPENSE',
+          splitTotal: '',
+          splitRows: [
+            { amount: '', categoryId: null, notes: '' },
+            { amount: '', categoryId: null, notes: '' },
+          ],
+          destWalletId: null,
+          destAmount: '',
+          rate: '',
+          feeEnabled: false,
+          feeAmount: '',
+          feeCurrency: 'source',
+          feeCategoryId: null,
+        }),
+      );
     }
   }, [open, wallets, walletId]);
 
@@ -304,6 +377,27 @@ export function TransactionDialog({ open, onClose }: Props) {
         setAmount('');
         setNotes('');
         setTagIds([]);
+        // حُفظ — يُحدَّث الأساس إلى ما بعد الحفظ فلا يسأل الإغلاق عنه.
+        setBaseline(
+          JSON.stringify({
+            date,
+            walletId,
+            amount: '',
+            categoryId,
+            notes: '',
+            tagIds: [],
+            returnKind,
+            splitTotal,
+            splitRows,
+            destWalletId,
+            destAmount,
+            rate,
+            feeEnabled,
+            feeAmount,
+            feeCurrency,
+            feeCategoryId,
+          }),
+        );
         if (closeAfter) {
           setTimeout(() => onClose(), 400);
         } else {
@@ -406,6 +500,27 @@ export function TransactionDialog({ open, onClose }: Props) {
       setDestAmount('');
       setRate('');
       setFeeAmount('');
+      // حُفظ — يُحدَّث الأساس إلى ما بعد الحفظ فلا يسأل الإغلاق عنه.
+      setBaseline(
+        JSON.stringify({
+          date,
+          walletId,
+          amount: '',
+          categoryId,
+          notes: '',
+          tagIds: [],
+          returnKind,
+          splitTotal,
+          splitRows,
+          destWalletId,
+          destAmount: '',
+          rate: '',
+          feeEnabled,
+          feeAmount: '',
+          feeCurrency,
+          feeCategoryId,
+        }),
+      );
       if (closeAfter) {
         setTimeout(() => onClose(), 400);
       } else {
@@ -443,7 +558,7 @@ export function TransactionDialog({ open, onClose }: Props) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('events.recordTx')}>
+    <Modal open={open} onClose={onClose} dirty={dirty} title={t('events.recordTx')}>
       <div className="modal-body">
         <div className="tx-form">
           <div className="tx-tabs">

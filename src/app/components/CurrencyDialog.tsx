@@ -34,25 +34,45 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
   // 2.30.0: قائمة العملات الجاهزة (مشتركة مع شاشة الترحيب) في الإضافة وحدها
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      name,
+      code,
+      symbol,
+      fractionName,
+      decimalPlaces,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) {
       setPickerOpen(false);
       return;
     }
-    if (currency) {
-      setName(currency.name);
-      setCode(currency.code);
-      setSymbol(currency.symbol ?? '');
-      setFractionName(currency.fractionName ?? '');
-      setDecimalPlaces(currency.decimalPlaces);
-    } else {
-      setName('');
-      setCode('');
-      setSymbol('');
-      setFractionName('');
-      setDecimalPlaces(2);
-    }
+    const initial = currency
+      ? {
+          name: currency.name,
+          code: currency.code,
+          symbol: currency.symbol ?? '',
+          fractionName: currency.fractionName ?? '',
+          decimalPlaces: currency.decimalPlaces,
+        }
+      : {
+          name: '',
+          code: '',
+          symbol: '',
+          fractionName: '',
+          decimalPlaces: 2,
+        };
+    setName(initial.name);
+    setCode(initial.code);
+    setSymbol(initial.symbol);
+    setFractionName(initial.fractionName);
+    setDecimalPlaces(initial.decimalPlaces);
     setError(null);
+    setBaseline(JSON.stringify(initial));
   }, [open, currency]);
 
   const handleSave = async () => {
@@ -107,6 +127,7 @@ export function CurrencyDialog({ open, currency, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('currency.edit') : t('currency.add')}
       >
         <div className="modal-body">

@@ -134,15 +134,23 @@
 
 /* Manual schedule (2.14.0) */
 
+/* الجولة 3 (2.33.0 — قراءة تجربة المستخدم، العيب 1): سطران لكل دفعة —
+ * المبلغ بعرض كامل في الأول، والتاريخ وزر الحذف في الثاني. */
 .plan-manual-row {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .plan-manual-row .amount-field {
   flex: 1;
   min-width: 0;
+}
+
+.plan-manual-row-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .plan-manual-date {
@@ -153,6 +161,7 @@
   color: inherit;
   font: inherit;
   min-width: 0;
+  flex: 1;
 }
 
 .plan-manual-remove {

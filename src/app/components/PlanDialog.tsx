@@ -193,48 +193,103 @@ export function PlanDialog({ open, planId, onClose }: Props) {
 
   const [quickPersonOpen, setQuickPersonOpen] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2). صفوف
+  // الدفعات اليدوية للإنشاء وحدها، فتُقارن في التعديل كقائمة فارغة.
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      name,
+      type,
+      currencyId,
+      totalAmount,
+      walletSourceId,
+      walletTargetId,
+      personId,
+      notes,
+      scheduleMethod,
+      scheduleFrequency,
+      schedulePosition,
+      scheduleCount,
+      scheduleStartDate,
+      scheduleWeekStart,
+      manualRows: editing ? [] : manualRows,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
 
     if (editing && existingPlan) {
-      setName(existingPlan.name);
-      setType(existingPlan.type);
-      setCurrencyId(existingPlan.currencyId);
-      setTotalAmount(
-        formatAmountInput(
+      const initial = {
+        name: existingPlan.name,
+        type: existingPlan.type,
+        currencyId: existingPlan.currencyId,
+        totalAmount: formatAmountInput(
           String(toDisplayAmount(existingPlan.totalAmount)),
         ),
-      );
-      setWalletSourceId(existingPlan.walletSourceId ?? null);
-      setWalletTargetId(existingPlan.walletTargetId ?? null);
-      setPersonId(existingPlan.personId ?? null);
-      setNotes(existingPlan.notes ?? '');
-      setScheduleMethod(existingPlan.scheduleMethod);
-      setScheduleFrequency(existingPlan.scheduleFrequency ?? 'monthly');
-      setSchedulePosition(existingPlan.schedulePosition ?? 'first');
-      setScheduleCount(String(existingPlan.scheduleCount ?? 1));
-      setScheduleStartDate(
-        existingPlan.scheduleStartDate ?? todayISO(),
-      );
-      setScheduleWeekStart(existingPlan.scheduleWeekStart ?? 6);
+        walletSourceId: existingPlan.walletSourceId ?? null,
+        walletTargetId: existingPlan.walletTargetId ?? null,
+        personId: existingPlan.personId ?? null,
+        notes: existingPlan.notes ?? '',
+        scheduleMethod: existingPlan.scheduleMethod,
+        scheduleFrequency: existingPlan.scheduleFrequency ?? 'monthly',
+        schedulePosition: existingPlan.schedulePosition ?? 'first',
+        scheduleCount: String(existingPlan.scheduleCount ?? 1),
+        scheduleStartDate: existingPlan.scheduleStartDate ?? todayISO(),
+        scheduleWeekStart: existingPlan.scheduleWeekStart ?? 6,
+        manualRows: [] as ManualRow[],
+      };
+      setName(initial.name);
+      setType(initial.type);
+      setCurrencyId(initial.currencyId);
+      setTotalAmount(initial.totalAmount);
+      setWalletSourceId(initial.walletSourceId);
+      setWalletTargetId(initial.walletTargetId);
+      setPersonId(initial.personId);
+      setNotes(initial.notes);
+      setScheduleMethod(initial.scheduleMethod);
+      setScheduleFrequency(initial.scheduleFrequency);
+      setSchedulePosition(initial.schedulePosition);
+      setScheduleCount(initial.scheduleCount);
+      setScheduleStartDate(initial.scheduleStartDate);
+      setScheduleWeekStart(initial.scheduleWeekStart);
+      setBaseline(JSON.stringify(initial));
     } else if (!editing) {
-      setName('');
-      setType('installment');
-      setCurrencyId(null);
-      setTotalAmount('');
-      setWalletSourceId(null);
-      setWalletTargetId(null);
-      setPersonId(null);
-      setNotes('');
-      setScheduleMethod('auto');
-      setScheduleFrequency('monthly');
-      setSchedulePosition('first');
-      setScheduleCount('1');
-      setScheduleStartDate(todayISO());
-      setScheduleWeekStart(6);
-      setManualRows([{ date: todayISO(), amount: '' }]);
+      const initial = {
+        name: '',
+        type: 'installment' as PlanType,
+        currencyId: null as number | null,
+        totalAmount: '',
+        walletSourceId: null as number | null,
+        walletTargetId: null as number | null,
+        personId: null as number | null,
+        notes: '',
+        scheduleMethod: 'auto' as 'auto' | 'manual',
+        scheduleFrequency: 'monthly' as ScheduleFrequency,
+        schedulePosition: 'first' as SchedulePosition,
+        scheduleCount: '1',
+        scheduleStartDate: todayISO(),
+        scheduleWeekStart: 6,
+        manualRows: [{ date: todayISO(), amount: '' }] as ManualRow[],
+      };
+      setName(initial.name);
+      setType(initial.type);
+      setCurrencyId(initial.currencyId);
+      setTotalAmount(initial.totalAmount);
+      setWalletSourceId(initial.walletSourceId);
+      setWalletTargetId(initial.walletTargetId);
+      setPersonId(initial.personId);
+      setNotes(initial.notes);
+      setScheduleMethod(initial.scheduleMethod);
+      setScheduleFrequency(initial.scheduleFrequency);
+      setSchedulePosition(initial.schedulePosition);
+      setScheduleCount(initial.scheduleCount);
+      setScheduleStartDate(initial.scheduleStartDate);
+      setScheduleWeekStart(initial.scheduleWeekStart);
+      setManualRows(initial.manualRows);
       setTemplateSelect('');
       setTemplatesManageOpen(false);
+      setBaseline(JSON.stringify(initial));
     }
     setError(null);
     setBusy(false);
@@ -245,6 +300,27 @@ export function PlanDialog({ open, planId, onClose }: Props) {
     if (!open || editing || currencyId !== null) return;
     if (currencies && currencies.length > 0) {
       setCurrencyId(currencies[0].id);
+      // اختيار برمجي للعملة الافتراضية عند الإنشاء — يُحدَّث الأساس
+      // معه فلا يُحسب تعديلاً من المستخدم.
+      setBaseline(
+        JSON.stringify({
+          name: '',
+          type: 'installment',
+          currencyId: currencies[0].id,
+          totalAmount: '',
+          walletSourceId: null,
+          walletTargetId: null,
+          personId: null,
+          notes: '',
+          scheduleMethod: 'auto',
+          scheduleFrequency: 'monthly',
+          schedulePosition: 'first',
+          scheduleCount: '1',
+          scheduleStartDate: todayISO(),
+          scheduleWeekStart: 6,
+          manualRows: [],
+        }),
+      );
     }
   }, [open, editing, currencies, currencyId]);
 
@@ -563,6 +639,7 @@ export function PlanDialog({ open, planId, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('plan.edit') : t('plan.add')}
       >
         <div className="modal-body">
@@ -759,15 +836,9 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                   )}
                 {manualRows.map((row, idx) => (
                   <div key={idx} className="plan-manual-row">
-                    <input
-                      type="date"
-                      value={row.date}
-                      onChange={(e) =>
-                        updateManualRow(idx, { date: e.target.value })
-                      }
-                      className="plan-manual-date"
-                      aria-label={tParams('plan.paymentDateN', { n: idx + 1 })}
-                    />
+                    {/* الجولة 3 (2.33.0 — قراءة تجربة المستخدم، العيب 1):
+                        سطران لكل دفعة — المبلغ بعرض كامل أولاً، ثم التاريخ
+                        والحذف — بدل الثلاثة في سطر واحد يضغط الحقل. */}
                     <AmountField
                       id={`plan-manual-amount-${idx}`}
                       label={tParams('plan.paymentAmountN', { n: idx + 1 })}
@@ -776,20 +847,31 @@ export function PlanDialog({ open, planId, onClose }: Props) {
                         updateManualRow(idx, { amount: v })
                       }
                     />
-                    <button
-                      type="button"
-                      className="modal-btn secondary plan-manual-remove"
-                      onClick={() =>
-                        setManualRows((rows) =>
-                          rows.filter((_, i) => i !== idx),
-                        )
-                      }
-                      disabled={manualRows.length === 1}
-                      aria-label={tParams('plan.deletePaymentN', { n: idx + 1 })}
-                      title={t('tx.deleteRow')}
-                    >
-                      ×
-                    </button>
+                    <div className="plan-manual-row-meta">
+                      <input
+                        type="date"
+                        value={row.date}
+                        onChange={(e) =>
+                          updateManualRow(idx, { date: e.target.value })
+                        }
+                        className="plan-manual-date"
+                        aria-label={tParams('plan.paymentDateN', { n: idx + 1 })}
+                      />
+                      <button
+                        type="button"
+                        className="modal-btn secondary plan-manual-remove"
+                        onClick={() =>
+                          setManualRows((rows) =>
+                            rows.filter((_, i) => i !== idx),
+                          )
+                        }
+                        disabled={manualRows.length === 1}
+                        aria-label={tParams('plan.deletePaymentN', { n: idx + 1 })}
+                        title={t('tx.deleteRow')}
+                      >
+                        ×
+                      </button>
+                    </div>
                   </div>
                 ))}
                 <button

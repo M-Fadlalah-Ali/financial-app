@@ -62,22 +62,42 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      name,
+      currencyId,
+      allowNegative,
+      initialBalance,
+      notes,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
-    if (wallet) {
-      setName(wallet.name);
-      setCurrencyId(wallet.currencyId);
-      setAllowNegative(wallet.allowNegative);
-      setNotes(wallet.notes ?? '');
-      setInitialBalance('');
-    } else {
-      setName('');
-      setCurrencyId(null);
-      setAllowNegative(false);
-      setInitialBalance('');
-      setNotes('');
-    }
+    const initial = wallet
+      ? {
+          name: wallet.name,
+          currencyId: wallet.currencyId,
+          allowNegative: wallet.allowNegative,
+          initialBalance: '',
+          notes: wallet.notes ?? '',
+        }
+      : {
+          name: '',
+          currencyId: null,
+          allowNegative: false,
+          initialBalance: '',
+          notes: '',
+        };
+    setName(initial.name);
+    setCurrencyId(initial.currencyId);
+    setAllowNegative(initial.allowNegative);
+    setInitialBalance(initial.initialBalance);
+    setNotes(initial.notes);
     setError(null);
+    setBaseline(JSON.stringify(initial));
   }, [open, wallet]);
 
   useEffect(() => {
@@ -86,7 +106,19 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
     if (existingInitial === null || existingInitial === false) return;
     if (typeof existingInitial === 'object' && 'amount' in existingInitial) {
       const display = String(toDisplayAmount(existingInitial.amount));
-      setInitialBalance(formatAmountInput(display));
+      const loaded = formatAmountInput(display);
+      setInitialBalance(loaded);
+      // تحميل برمجي للرصيد الافتتاحي — يُحدَّث الأساس معه، لا يُحسب
+      // تعديلاً من المستخدم.
+      setBaseline(
+        JSON.stringify({
+          name: wallet.name,
+          currencyId: wallet.currencyId,
+          allowNegative: wallet.allowNegative,
+          initialBalance: loaded,
+          notes: wallet.notes ?? '',
+        }),
+      );
     }
   }, [open, wallet, existingInitial]);
 
@@ -175,6 +207,7 @@ export function WalletDialog({ open, wallet, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('wallet.edit') : t('wallet.add')}
       >
         <div className="modal-body">

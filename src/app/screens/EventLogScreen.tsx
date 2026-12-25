@@ -15,6 +15,10 @@ import { EditEventDialog } from '../components/EditEventDialog';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { SourceBadge } from '../components/SourceBadge';
 import { eventSourceOf } from '../../domain/eventSource';
+import {
+  isSplitInvoiceChild,
+  isSplitInvoiceHead,
+} from '../../domain/eventGrouping';
 import '../styles/recurring.css';
 import '../styles/source-badge.css';
 import { formatAmount } from '../utils/format';
@@ -482,14 +486,8 @@ export function EventLogScreen({ onBack, onOpenRecurring }: Props) {
                 categoryById={categoryById}
                 tagsById={tagById}
                 showTags={tagsEnabled}
-                isSplitFirst={
-                  event.eventGroupId !== undefined &&
-                  event.id === event.eventGroupId
-                }
-                isSplitChild={
-                  event.eventGroupId !== undefined &&
-                  event.id !== event.eventGroupId
-                }
+                isSplitFirst={isSplitInvoiceHead(event)}
+                isSplitChild={isSplitInvoiceChild(event)}
                 splitCount={
                   event.eventGroupId !== undefined
                     ? splitCounts.get(event.eventGroupId) ?? 1

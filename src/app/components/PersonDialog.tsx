@@ -28,10 +28,17 @@ export function PersonDialog({ open, person, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null && JSON.stringify({ name }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
-    setName(person ? person.name : '');
+    const initialName = person ? person.name : '';
+    setName(initialName);
     setError(null);
+    setBaseline(JSON.stringify({ name: initialName }));
   }, [open, person]);
 
   const handleSave = async () => {
@@ -78,6 +85,7 @@ export function PersonDialog({ open, person, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('people.edit') : t('people.add')}
       >
         <div className="modal-body">

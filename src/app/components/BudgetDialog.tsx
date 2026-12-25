@@ -60,25 +60,49 @@ export function BudgetDialog({ open, month, budget, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({ categoryId, currencyId, amount }) !== baseline;
+
   // العملة الأساسية هي الافتراض عند الإنشاء (§3).
   useEffect(() => {
     if (!open) return;
     setError(null);
     setConfirmKind(null);
     if (budget) {
-      setCategoryId(budget.categoryId);
-      setCurrencyId(budget.currencyId);
-      setAmount(formatAmountInput(String(toDisplayAmount(budget.amount))));
+      const initial = {
+        categoryId: budget.categoryId,
+        currencyId: budget.currencyId,
+        amount: formatAmountInput(String(toDisplayAmount(budget.amount))),
+      };
+      setCategoryId(initial.categoryId);
+      setCurrencyId(initial.currencyId);
+      setAmount(initial.amount);
+      setBaseline(JSON.stringify(initial));
     } else {
       setCategoryId(null);
       setCurrencyId(null);
       setAmount('');
+      setBaseline(
+        JSON.stringify({ categoryId: null, currencyId: null, amount: '' }),
+      );
       void db
         .table('currencies')
         .filter((c) => c.isPrimary === true && !c.isArchived)
         .first()
         .then((primary) => {
-          if (primary) setCurrencyId(primary.id);
+          if (!primary) return;
+          // اختيار برمجي للعملة الأساسية — يُحدَّث الأساس معه.
+          setCurrencyId(primary.id);
+          setBaseline(
+            JSON.stringify({
+              categoryId: null,
+              currencyId: primary.id,
+              amount: '',
+            }),
+          );
         });
     }
   }, [open, budget]);
@@ -176,6 +200,7 @@ export function BudgetDialog({ open, month, budget, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('budget.dialog.edit') : t('budget.dialog.create')}
       >
         <div className="modal-body">

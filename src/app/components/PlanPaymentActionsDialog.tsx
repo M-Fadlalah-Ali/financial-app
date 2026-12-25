@@ -58,6 +58,14 @@ export function PlanPaymentActionsDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2): نموذج
+  // التأجيل وحده فيه إدخال يُضيع بلمسة خارج النافذة (الوحدة والتاريخ
+  // المخصص)، فالحراسة تخصّه دون قوائم الأزرار.
+  const dirty =
+    action === 'deferring' &&
+    payment?.isDeferred === true &&
+    (deferUnit !== 'day' || deferCustomDate !== '');
+
   if (!open || !payment || !plan) return null;
 
   const isExecuted = payment.financialEventId !== undefined;
@@ -130,7 +138,7 @@ export function PlanPaymentActionsDialog({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('plan.paymentOptions')}>
+    <Modal open={open} onClose={onClose} dirty={dirty} title={t('plan.paymentOptions')}>
       <div className="modal-body">
         {error !== null && <InlineWarning>{error}</InlineWarning>}
 

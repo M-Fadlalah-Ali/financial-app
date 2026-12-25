@@ -163,8 +163,79 @@ export async function verifyAppLockPin(pin: string): Promise<boolean> {
   }
 }
 
-/** إطفاء القفل: يُمحى العلم والمرجع معاً (§3.1). */
+/** إطفاء القفل: يُمحى العلم والمرجع معاً (§3.1)، وحالة المحاولات معهما. */
 export async function disableAppLock(): Promise<void> {
   await db.table('settings').delete(SETTINGS_KEYS.APP_LOCK_ENABLED);
   await db.table('settings').delete(SETTINGS_KEYS.APP_LOCK_HASH);
+  await clearAppLockAttempts();
+}
+
+/* ---------- سياسة محاولات الدخول (الجولة 3 — 2.33.0) ---------- */
+
+/**
+ * انتظار متصاعد بعد المحاولات الخاطئة المتتالية (قراءة تجربة
+ * المستخدم + المراجعة العدائية ح7): المحاولتان الأوليان حرتان،
+ * ومن الثالثة يبدأ الانتظار ويتضاعف حتى سقف عشر دقائق. الحالة
+ * محفوظة في جدول الإعدادات فلا يصفرها إغلاق التطبيق، ولا تسافر
+ * مع النسخة الاحتياطية — يصفرها الدخول الصحيح أو إطفاء القفل وحده.
+ */
+export function lockoutMsAfterFailures(failed: number): number {
+  if (failed < 3) return 0;
+  if (failed === 3) return 30_000;
+  if (failed === 4) return 60_000;
+  if (failed === 5) return 120_000;
+  if (failed === 6) return 300_000;
+  return 600_000;
+}
+
+/** حالة المحاولات: العدد الخاطئ المتتالي، ولحظة انتهاء الانتظار. */
+export interface AppLockAttemptState {
+  failed: number;
+  /** 0 = لا انتظار؛ غيرها = زمن Unix بالميلي ثانية. */
+  lockedUntil: number;
+}
+
+const NO_ATTEMPTS: AppLockAttemptState = { failed: 0, lockedUntil: 0 };
+
+/** قراءة الحالة — كل قيمة غير سليمة تُقرأ «بلا محاولات» بلا رمي. */
+export async function getAppLockAttempts(): Promise<AppLockAttemptState> {
+  const raw = await readRaw(SETTINGS_KEYS.APP_LOCK_ATTEMPTS);
+  if (raw === undefined) return { ...NO_ATTEMPTS };
+  try {
+    const parsed = JSON.parse(raw) as Partial<AppLockAttemptState>;
+    if (
+      typeof parsed.failed !== 'number' ||
+      !Number.isFinite(parsed.failed) ||
+      parsed.failed < 0 ||
+      typeof parsed.lockedUntil !== 'number' ||
+      !Number.isFinite(parsed.lockedUntil) ||
+      parsed.lockedUntil < 0
+    ) {
+      return { ...NO_ATTEMPTS };
+    }
+    return { failed: parsed.failed, lockedUntil: parsed.lockedUntil };
+  } catch {
+    return { ...NO_ATTEMPTS };
+  }
+}
+
+/**
+ * تسجيل محاولة خاطئة: يزيد العدد ويضبط الانتظار المتصاعد، ويردّ
+ * الحالة المحدثة لتُعرض على شاشة القفل فوراً.
+ */
+export async function recordAppLockFailure(): Promise<AppLockAttemptState> {
+  const current = await getAppLockAttempts();
+  const failed = current.failed + 1;
+  const waitMs = lockoutMsAfterFailures(failed);
+  const state: AppLockAttemptState = {
+    failed,
+    lockedUntil: waitMs > 0 ? Date.now() + waitMs : 0,
+  };
+  await writeRaw(SETTINGS_KEYS.APP_LOCK_ATTEMPTS, JSON.stringify(state));
+  return state;
+}
+
+/** تصفير المحاولات — عند الدخول الصحيح أو إطفاء القفل. */
+export async function clearAppLockAttempts(): Promise<void> {
+  await db.table('settings').delete(SETTINGS_KEYS.APP_LOCK_ATTEMPTS);
 }

@@ -9,6 +9,7 @@ import type { ReminderChannel } from '../../src/services/reminderChannel';
 import {
   composeReminderText,
   computeDebtReminders,
+  debtOverdueDays,
   getSentMap,
   markReminded,
   runDailyCheck,
@@ -310,5 +311,41 @@ describe('runDailyCheck — الموجة 4 §3.5: كتابة أحداث الخل
     // واليوم نفسه مرة ثانية → alreadyRun → لا حدث جديد.
     await runDailyCheck(fakeChannel('granted'), '2026-12-18');
     expect(await listNotificationEvents()).toEqual([]);
+  });
+});
+
+describe('debtOverdueDays — شارة المتأخر في قائمة الديون (الجولة 3 — 2.33.0)', () => {
+  const base = {
+    isArchived: false,
+    status: 'active' as const,
+    remainingAmount: 100,
+    dueDate: '2026-12-01',
+  };
+
+  it('overdue active debt counts its days late', () => {
+    expect(debtOverdueDays(base, '2026-12-13')).toBe(12);
+  });
+
+  it('due today is not overdue yet', () => {
+    expect(debtOverdueDays(base, '2026-12-01')).toBe(0);
+  });
+
+  it('a future due date is not overdue', () => {
+    expect(debtOverdueDays(base, '2026-11-20')).toBe(0);
+  });
+
+  it('settled, archived, settled-remaining, or dateless debts are never overdue', () => {
+    expect(
+      debtOverdueDays({ ...base, status: 'settled' }, '2026-12-13'),
+    ).toBe(0);
+    expect(
+      debtOverdueDays({ ...base, isArchived: true }, '2026-12-13'),
+    ).toBe(0);
+    expect(
+      debtOverdueDays({ ...base, remainingAmount: 0 }, '2026-12-13'),
+    ).toBe(0);
+    expect(
+      debtOverdueDays({ ...base, dueDate: undefined }, '2026-12-13'),
+    ).toBe(0);
   });
 });

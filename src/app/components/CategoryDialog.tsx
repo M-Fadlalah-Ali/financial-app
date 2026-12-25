@@ -43,20 +43,28 @@ export function CategoryDialog({
   const [busy, setBusy] = useState(false);
   const [confirmKind, setConfirmKind] = useState<ConfirmKind>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({ name, type, icon, color }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
-    if (category) {
-      setName(category.name);
-      setType(category.type);
-      setIcon(category.icon ?? '');
-      setColor(category.color ?? '');
-    } else {
-      setName('');
-      setType('EXPENSE');
-      setIcon('');
-      setColor('');
-    }
+    const initial = category
+      ? {
+          name: category.name,
+          type: category.type,
+          icon: category.icon ?? '',
+          color: category.color ?? '',
+        }
+      : { name: '', type: 'EXPENSE' as CategoryType, icon: '', color: '' };
+    setName(initial.name);
+    setType(initial.type);
+    setIcon(initial.icon);
+    setColor(initial.color);
     setError(null);
+    setBaseline(JSON.stringify(initial));
   }, [open, category]);
 
   const handleSave = async () => {
@@ -170,6 +178,7 @@ export function CategoryDialog({
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('category.edit') : t('category.add')}
       >
         <div className="modal-body">

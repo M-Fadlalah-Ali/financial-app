@@ -2,10 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import '../styles/lock.css';
 import { Capacitor } from '@capacitor/core';
 import { registerPlugin } from '@capacitor/core';
-import { useT } from '../i18n';
+import { useT, tParams } from '../i18n';
 import { useBackHandler } from '../native/backButton';
-import { verifyAppLockPin } from '../../services/appLockService';
-import { toDisplayDigits } from '../i18n';
+import {
+  clearAppLockAttempts,
+  getAppLockAttempts,
+  recordAppLockFailure,
+  verifyAppLockPin,
+} from '../../services/appLockService';
+import type { AppLockAttemptState } from '../../services/appLockService';
 
 /**
  * جسر البصمة (02_ui_spec_2.8.0 §3.3): منفذان فقط، بلا تخزين.
@@ -29,7 +34,13 @@ interface Props {
 export function LockScreen({ onUnlock }: Props) {
   const t = useT();
   const [pin, setPin] = useState('');
-  const [wrongAttempts, setWrongAttempts] = useState(0);
+  // الجولة 3 (2.33.0): سياسة المحاولات المتصاعدة — الحالة محفوظة في
+  // قاعدة البيانات فلا يصفرها إغلاق التطبيق، ويصفرها الدخول الصحيح وحده.
+  const [attemptState, setAttemptState] = useState<AppLockAttemptState>({
+    failed: 0,
+    lockedUntil: 0,
+  });
+  const [nowMs, setNowMs] = useState(Date.now());
   const [shake, setShake] = useState(false);
   const [busy, setBusy] = useState(false);
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -56,16 +67,42 @@ export function LockScreen({ onUnlock }: Props) {
     };
   }, []);
 
+  // استرجاع حالة المحاولات المحفوظة: انتظار سارٍ عاد بعد إغلاق التطبيق؟
+  useEffect(() => {
+    let alive = true;
+    void getAppLockAttempts().then((state) => {
+      if (alive) setAttemptState(state);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const lockedMs = attemptState.lockedUntil - nowMs;
+  const locked = lockedMs > 0;
+
+  // نبضة كل ثانية أثناء الانتظار وحده — إذا انتهى توقف العدّاد بنفسه.
+  useEffect(() => {
+    if (!locked) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1_000);
+    return () => window.clearInterval(id);
+  }, [locked]);
+
   const handleVerify = async (candidate: string) => {
-    if (busy) return;
+    if (busy || locked) return;
     setBusy(true);
     try {
       const ok = await verifyAppLockPin(candidate);
       if (ok) {
+        void clearAppLockAttempts();
         onUnlock();
         return;
       }
-      setWrongAttempts((n) => n + 1);
+      // المحاولة الخاطئة تُسجَّل في القاعدة: الانتظار المتصاعد باقٍ ولو
+      // أُغلق التطبيق أثرها (قراءة تجربة المستخدم — الجولة 3).
+      const next = await recordAppLockFailure();
+      setAttemptState(next);
+      setNowMs(Date.now());
       setPin('');
       setShake(true);
       window.setTimeout(() => setShake(false), 400);
@@ -121,14 +158,14 @@ export function LockScreen({ onUnlock }: Props) {
             autoComplete="off"
             autoCorrect="off"
             autoFocus
-            disabled={busy}
+            disabled={busy || locked}
             value={pin}
             onChange={(e) => handleChange(e.target.value)}
             onKeyDown={handleKeyDown}
             aria-label={t('lock.subtitle')}
             placeholder="••••"
           />
-          {pin.length >= 4 && !busy && (
+          {pin.length >= 4 && !busy && !locked && (
             <button
               type="button"
               className="lock-unlock-btn"
@@ -139,13 +176,23 @@ export function LockScreen({ onUnlock }: Props) {
           )}
         </div>
 
-        {wrongAttempts > 0 && (
+        {locked ? (
           <p className="lock-attempts" role="status">
-            {wrongAttempts === 1
-              ? t('lock.wrongPin')
-              : t('lock.attempts').replace('{n}', toDisplayDigits(String(wrongAttempts)))}
+            {lockedMs > 60_000
+              ? tParams('lock.waitMinutes', {
+                  n: Math.ceil(lockedMs / 60_000),
+                })
+              : tParams('lock.waitSeconds', {
+                  n: Math.ceil(lockedMs / 1_000),
+                })}
           </p>
-        )}
+        ) : attemptState.failed > 0 ? (
+          <p className="lock-attempts" role="status">
+            {attemptState.failed === 1
+              ? t('lock.wrongPin')
+              : tParams('lock.attempts', { n: attemptState.failed })}
+          </p>
+        ) : null}
 
         {biometricAvailable && (
           <button

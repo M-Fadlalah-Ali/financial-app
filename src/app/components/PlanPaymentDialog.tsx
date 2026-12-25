@@ -107,33 +107,63 @@ export function PlanPaymentDialog({
   const [busy, setBusy] = useState(false);
   const [quickWalletOpen, setQuickWalletOpen] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      walletId,
+      nature,
+      direction,
+      categoryId,
+      amount,
+      destAmount,
+      rate,
+      feeEnabled,
+      feeAmount,
+      feeCurrency,
+      feeCategoryId,
+      date,
+      notes,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open || !payment || !plan) return;
-    setWalletId(
-      plan.walletSourceId ?? plan.walletTargetId ?? null,
-    );
-    setNature(
-      plan.accountingNature && plan.accountingNature !== 'transfer'
+    const initial = {
+      walletId: plan.walletSourceId ?? plan.walletTargetId ?? null,
+      nature: (plan.accountingNature && plan.accountingNature !== 'transfer'
         ? plan.accountingNature
-        : 'expense',
-    );
-    setDirection(plan.direction ?? 'pay');
-    setCategoryId(null);
-    setAmount(
-      formatAmountInput(
+        : 'expense') as PlanAccountingNature,
+      direction: plan.direction ?? 'pay',
+      categoryId: null as number | null,
+      amount: formatAmountInput(
         String(toDisplayAmount(payment.expectedAmount)),
       ),
-    );
-    setDestAmount('');
-    setRate('');
-    setFeeEnabled(false);
-    setFeeAmount('');
-    setFeeCurrency('source');
-    setFeeCategoryId(null);
-    setDate(todayISO());
-    setNotes(payment.notes ?? '');
+      destAmount: '',
+      rate: '',
+      feeEnabled: false,
+      feeAmount: '',
+      feeCurrency: 'source' as 'source' | 'destination',
+      feeCategoryId: null as number | null,
+      date: todayISO(),
+      notes: payment.notes ?? '',
+    };
+    setWalletId(initial.walletId);
+    setNature(initial.nature);
+    setDirection(initial.direction);
+    setCategoryId(initial.categoryId);
+    setAmount(initial.amount);
+    setDestAmount(initial.destAmount);
+    setRate(initial.rate);
+    setFeeEnabled(initial.feeEnabled);
+    setFeeAmount(initial.feeAmount);
+    setFeeCurrency(initial.feeCurrency);
+    setFeeCategoryId(initial.feeCategoryId);
+    setDate(initial.date);
+    setNotes(initial.notes);
     setError(null);
     setBusy(false);
+    setBaseline(JSON.stringify(initial));
   }, [open, payment, plan]);
 
   // Auto-clear error when any field changes.
@@ -394,7 +424,7 @@ export function PlanPaymentDialog({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title={t('tx.executePayment')}>
+      <Modal open={open} onClose={onClose} dirty={dirty} title={t('tx.executePayment')}>
         <div className="modal-body">
           <div className="tx-form">
             <div className="pp-header">

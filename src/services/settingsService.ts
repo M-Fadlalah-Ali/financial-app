@@ -18,6 +18,10 @@ export const SETTINGS_KEYS = {
   APP_LOCK_ENABLED: 'app_lock_enabled',
   APP_LOCK_HASH: 'app_lock_hash',
 
+  // الجولة 3 — 2.33.0: حالة محاولات الدخول الخاطئة (انتظار متصاعد).
+  // محفوظة على الجهاز ولا تُصدَّر مع النسخة الاحتياطية.
+  APP_LOCK_ATTEMPTS: 'app_lock_attempts',
+
   // 2.20.0 §8.3 — مفتاح تفعيل الوسوم (أمر المالك): إيقافه عرضي فقط
   // ولا يمس بيانات الوسوم إطلاقاً.
   TAGS_ENABLED: 'tags_enabled',

@@ -32,6 +32,20 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2). خط
+  // الأساس يُلتقط عند الفتح، وعند اختيار العملة الافتراضية برمجياً
+  // (ليست تعديلاً من المستخدم)، وبعد حفظ ناجح.
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      name,
+      currencyId,
+      allowNegative,
+      initialBalance,
+      notes,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
     setName('');
@@ -42,6 +56,15 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
     setError(null);
     setBusy(false);
     setSuccess(null);
+    setBaseline(
+      JSON.stringify({
+        name: '',
+        currencyId: null,
+        allowNegative: false,
+        initialBalance: '',
+        notes: '',
+      }),
+    );
   }, [open]);
 
   // Default currency.
@@ -49,6 +72,16 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
     if (!open || currencyId !== null) return;
     if (currencies && currencies.length > 0) {
       setCurrencyId(currencies[0].id);
+      // اختيار برمجي لا تعديل من المستخدم — يُحدَّث الأساس معه.
+      setBaseline(
+        JSON.stringify({
+          name: '',
+          currencyId: currencies[0].id,
+          allowNegative: false,
+          initialBalance: '',
+          notes: '',
+        }),
+      );
     }
   }, [open, currencies, currencyId]);
 
@@ -77,6 +110,15 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
       setSuccess(
         t('common.addedEditLater'),
       );
+      setBaseline(
+        JSON.stringify({
+          name,
+          currencyId,
+          allowNegative,
+          initialBalance,
+          notes,
+        }),
+      );
     } catch (e) {
       setError(e instanceof Error ? resolveServiceError(e.message) : t('common.unexpectedError'));
     } finally {
@@ -85,7 +127,7 @@ export function QuickAddWalletDialog({ open, onCreated, onClose }: Props) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('wallet.add')}>
+    <Modal open={open} onClose={onClose} dirty={dirty} title={t('wallet.add')}>
       <div className="modal-body">
         {success !== null && <div className="tx-success">{success}</div>}
         {error !== null && <div className="form-error">{error}</div>}

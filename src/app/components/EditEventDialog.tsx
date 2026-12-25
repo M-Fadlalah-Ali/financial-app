@@ -189,27 +189,35 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2): خط
+  // الأساس يُبنى من الحركة المحمَّلة، ويُكمَّل عند وصول الرسوم وبنود
+  // الفاتورة (تحميل برمجي، لا تعديلاً من المستخدم).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      amount,
+      date,
+      walletId,
+      categoryId,
+      notes,
+      tagIds,
+      direction,
+      adjustmentNote,
+      destWalletId,
+      destAmount,
+      rate,
+      feeEnabled,
+      feeAmount,
+      feeCategoryId,
+      splitRows,
+    }) !== baseline;
+
   // Populate form when event loads.
   useEffect(() => {
     if (!open || !event || event.id !== eventId) return;
     const e = event;
-    setFeeEnabled(false);
-    setFeeAmount('');
-    setFeeCategoryId(null);
-    setAmount(formatAmountInput(String(toDisplayAmount(e.amount))));
-    setDate(e.date ?? todayISO());
-    setWalletId(e.sourceWalletId);
-    setCategoryId(e.categoryId ?? null);
-    setNotes(e.notes ?? '');
-    setTagIds(e.tagIds ?? []);
-    setDirection(e.adjustmentDirection ?? 'INCREASE');
-    setAdjustmentNote(e.adjustmentNote ?? '');
-    setDestWalletId(e.destinationWalletId ?? null);
-    setDestAmount(
-      e.destinationAmount !== undefined
-        ? formatAmountInput(String(toDisplayAmount(e.destinationAmount)))
-        : '',
-    );
+    let loadedRate = '';
     if (
       e.exchangeRateValue !== undefined &&
       e.exchangeRateScale !== undefined
@@ -217,16 +225,47 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
       // R1 (2.23.0): toFixed يضمن صيغة عشرية ثابتة — String() قد يعطي
       // صيغة علمية للأسعار الصغيرة (6.9e-9) فتظهر خربشة في الحقل،
       // ثم تُقلَّم الأصفار الزائدة (144.9000000000 → 144.9).
-      setRate(
-        (e.exchangeRateValue / 10 ** e.exchangeRateScale)
-          .toFixed(e.exchangeRateScale)
-          .replace(/(\.\d*?)0+$/, '$1')
-          .replace(/\.$/, ''),
-      );
-    } else {
-      setRate('');
+      loadedRate = (e.exchangeRateValue / 10 ** e.exchangeRateScale)
+        .toFixed(e.exchangeRateScale)
+        .replace(/(\.\d*?)0+$/, '$1')
+        .replace(/\.$/, '');
     }
+    const initial = {
+      amount: formatAmountInput(String(toDisplayAmount(e.amount))),
+      date: e.date ?? todayISO(),
+      walletId: e.sourceWalletId,
+      categoryId: e.categoryId ?? null,
+      notes: e.notes ?? '',
+      tagIds: e.tagIds ?? [],
+      direction: e.adjustmentDirection ?? 'INCREASE',
+      adjustmentNote: e.adjustmentNote ?? '',
+      destWalletId: e.destinationWalletId ?? null,
+      destAmount:
+        e.destinationAmount !== undefined
+          ? formatAmountInput(String(toDisplayAmount(e.destinationAmount)))
+          : '',
+      rate: loadedRate,
+      feeEnabled: false,
+      feeAmount: '',
+      feeCategoryId: null,
+      splitRows: [] as { amount: string; categoryId: number | null; notes: string }[],
+    };
+    setFeeEnabled(initial.feeEnabled);
+    setFeeAmount(initial.feeAmount);
+    setFeeCategoryId(initial.feeCategoryId);
+    setAmount(initial.amount);
+    setDate(initial.date);
+    setWalletId(initial.walletId);
+    setCategoryId(initial.categoryId);
+    setNotes(initial.notes);
+    setTagIds(initial.tagIds);
+    setDirection(initial.direction);
+    setAdjustmentNote(initial.adjustmentNote);
+    setDestWalletId(initial.destWalletId);
+    setDestAmount(initial.destAmount);
+    setRate(initial.rate);
     setError(null);
+    setBaseline(JSON.stringify(initial));
   }, [open, event, eventId]);
 
   // Populate fee when loaded.
@@ -234,11 +273,24 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     if (!open || !event || event.type !== 'TRANSFER') return;
     if (transferFee === undefined) return;
     if (transferFee.eventGroupId !== (event.eventGroupId ?? event.id)) return;
-    setFeeEnabled(true);
-    setFeeAmount(
-      formatAmountInput(String(toDisplayAmount(transferFee.amount))),
+    const loadedFee = formatAmountInput(
+      String(toDisplayAmount(transferFee.amount)),
     );
-    setFeeCategoryId(transferFee.categoryId ?? null);
+    const loadedFeeCategory = transferFee.categoryId ?? null;
+    setFeeEnabled(true);
+    setFeeAmount(loadedFee);
+    setFeeCategoryId(loadedFeeCategory);
+    // تحميل برمجي للرسوم — يُكمَّل الأساس بها.
+    setBaseline((b) =>
+      b === null
+        ? b
+        : JSON.stringify({
+            ...JSON.parse(b),
+            feeEnabled: true,
+            feeAmount: loadedFee,
+            feeCategoryId: loadedFeeCategory,
+          }),
+    );
   }, [open, event, transferFee]);
 
   const walletById = useMemo(() => {
@@ -267,14 +319,19 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
     if (!open || kind !== 'split') return;
     if (splitGroupRows === undefined || splitGroupRows.length === 0) return;
     if (splitLoadedFor === splitGroupRows[0].eventGroupId) return;
-    setSplitRows(
-      splitGroupRows.map((r) => ({
-        amount: formatAmountInput(String(toDisplayAmount(r.amount))),
-        categoryId: r.categoryId ?? null,
-        notes: r.notes ?? '',
-      })),
-    );
+    const loadedRows = splitGroupRows.map((r) => ({
+      amount: formatAmountInput(String(toDisplayAmount(r.amount))),
+      categoryId: r.categoryId ?? null,
+      notes: r.notes ?? '',
+    }));
+    setSplitRows(loadedRows);
     setSplitLoadedFor(splitGroupRows[0].eventGroupId ?? null);
+    // تحميل برمجي لبنود الفاتورة — يُكمَّل الأساس بها.
+    setBaseline((b) =>
+      b === null
+        ? b
+        : JSON.stringify({ ...JSON.parse(b), splitRows: loadedRows }),
+    );
   }, [open, kind, splitGroupRows, splitLoadedFor]);
 
 
@@ -482,7 +539,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title={titleMap[kind]}>
+      <Modal open={open} onClose={onClose} dirty={dirty} title={titleMap[kind]}>
         <div className="modal-body">
           <div className="tx-form">
             {error !== null && <div className="form-error">{error}</div>}

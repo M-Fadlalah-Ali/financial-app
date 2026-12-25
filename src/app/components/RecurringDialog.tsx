@@ -108,23 +108,55 @@ export function RecurringDialog({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      name,
+      type,
+      walletId,
+      amount,
+      categoryId,
+      frequency,
+      position,
+      startDate,
+      weekStart,
+      notes,
+      isActive,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
     setError(null);
     setConfirmDelete(false);
     setBusy(false);
     if (ruleId === undefined) {
-      setName('');
-      setType('INCOME');
-      setWalletId('');
-      setAmount('');
-      setCategoryId('');
-      setFrequency('monthly');
-      setPosition('first');
-      setStartDate(todayISO());
-      setWeekStart(6);
-      setNotes('');
-      setIsActive(true);
+      const initial = {
+        name: '',
+        type: 'INCOME' as RecurringTransaction['type'],
+        walletId: '',
+        amount: '',
+        categoryId: '',
+        frequency: 'monthly' as ScheduleFrequency,
+        position: 'first' as SchedulePosition,
+        startDate: todayISO(),
+        weekStart: 6,
+        notes: '',
+        isActive: true,
+      };
+      setName(initial.name);
+      setType(initial.type);
+      setWalletId(initial.walletId);
+      setAmount(initial.amount);
+      setCategoryId(initial.categoryId);
+      setFrequency(initial.frequency);
+      setPosition(initial.position);
+      setStartDate(initial.startDate);
+      setWeekStart(initial.weekStart);
+      setNotes(initial.notes);
+      setIsActive(initial.isActive);
+      setBaseline(JSON.stringify(initial));
       return;
     }
     void (async () => {
@@ -135,19 +167,31 @@ export function RecurringDialog({
         setError(t('svc.recurring.notFound'));
         return;
       }
-      setName(rule.name);
-      setType(rule.type);
-      setWalletId(String(rule.walletSourceId));
-      setAmount(
-        formatAmountInput(String(toDisplayAmount(rule.amount))),
-      );
-      setCategoryId(String(rule.categoryId));
-      setFrequency(rule.frequency);
-      setPosition(rule.position);
-      setStartDate(rule.startDate);
-      setWeekStart(rule.weekStart ?? 6);
-      setNotes(rule.notes ?? '');
-      setIsActive(rule.isActive);
+      const initial = {
+        name: rule.name,
+        type: rule.type,
+        walletId: String(rule.walletSourceId),
+        amount: formatAmountInput(String(toDisplayAmount(rule.amount))),
+        categoryId: String(rule.categoryId),
+        frequency: rule.frequency,
+        position: rule.position,
+        startDate: rule.startDate,
+        weekStart: rule.weekStart ?? 6,
+        notes: rule.notes ?? '',
+        isActive: rule.isActive,
+      };
+      setName(initial.name);
+      setType(initial.type);
+      setWalletId(initial.walletId);
+      setAmount(initial.amount);
+      setCategoryId(initial.categoryId);
+      setFrequency(initial.frequency);
+      setPosition(initial.position);
+      setStartDate(initial.startDate);
+      setWeekStart(initial.weekStart);
+      setNotes(initial.notes);
+      setIsActive(initial.isActive);
+      setBaseline(JSON.stringify(initial));
     })();
   }, [open, ruleId]);
 
@@ -218,7 +262,7 @@ export function RecurringDialog({
   );
 
   return (
-    <Modal open={open} onClose={onClose} title={ruleId === undefined ? t('recurring.add') : t('recurring.edit')}>
+    <Modal open={open} onClose={onClose} dirty={dirty} title={ruleId === undefined ? t('recurring.add') : t('recurring.edit')}>
       <div className="modal-body">
         {error !== null && <InlineWarning>{error}</InlineWarning>}
 

@@ -778,9 +778,11 @@ function GeneralTab() {
             {t('tags.manageTitle')}
           </div>
 
-          <div className="settings-field">
-            <div className="settings-field-hint">{t('tags.empty')}</div>
-          </div>
+          {tagsAll.length === 0 && (
+            <div className="settings-field">
+              <div className="settings-field-hint">{t('tags.empty')}</div>
+            </div>
+          )}
 
           {tagFormOpen && (
             <div className="tag-picker-new">

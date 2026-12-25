@@ -80,24 +80,60 @@ export function DebtDialog({ open, debt, onClose }: Props) {
 
   const [quickPersonOpen, setQuickPersonOpen] = useState(false);
 
+  // الجولة 3 (2.33.0) — حارس التعديلات غير المحفوظة (العيب 2). خط
+  // الأساس يُلتقط عند الفتح، ويُحدَّث مع كل تحميل برمجي لاحق
+  // (محفظة الدين وتاريخه، أو المحفظة الافتراضية عند الإنشاء).
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const dirty =
+    baseline !== null &&
+    JSON.stringify({
+      personId,
+      type,
+      walletId,
+      amount,
+      date,
+      dueDate,
+      notes,
+    }) !== baseline;
+
   useEffect(() => {
     if (!open) return;
     if (debt) {
-      setPersonId(debt.personId);
-      setType(debt.type);
-      setAmount(
-        formatAmountInput(String(toDisplayAmount(debt.originalAmount))),
-      );
-      setDueDate(debt.dueDate ?? '');
-      setNotes(debt.notes ?? '');
+      const initial = {
+        personId: debt.personId,
+        type: debt.type,
+        walletId: null as number | null,
+        amount: formatAmountInput(
+          String(toDisplayAmount(debt.originalAmount)),
+        ),
+        date: todayISO(),
+        dueDate: debt.dueDate ?? '',
+        notes: debt.notes ?? '',
+      };
+      setPersonId(initial.personId);
+      setType(initial.type);
+      setAmount(initial.amount);
+      setDueDate(initial.dueDate);
+      setNotes(initial.notes);
+      setBaseline(JSON.stringify(initial));
     } else {
-      setPersonId(null);
-      setType('PAYABLE');
-      setWalletId(null);
-      setAmount('');
-      setDate(todayISO());
-      setDueDate('');
-      setNotes('');
+      const initial = {
+        personId: null as number | null,
+        type: 'PAYABLE' as DebtType,
+        walletId: null as number | null,
+        amount: '',
+        date: todayISO(),
+        dueDate: '',
+        notes: '',
+      };
+      setPersonId(initial.personId);
+      setType(initial.type);
+      setWalletId(initial.walletId);
+      setAmount(initial.amount);
+      setDate(initial.date);
+      setDueDate(initial.dueDate);
+      setNotes(initial.notes);
+      setBaseline(JSON.stringify(initial));
     }
     setError(null);
   }, [open, debt]);
@@ -110,8 +146,24 @@ export function DebtDialog({ open, debt, onClose }: Props) {
         .table('financialEvents')
         .get(debt.creationEventId!);
       if (!mounted || !ev) return;
-      setWalletId(ev.sourceWalletId);
-      if (ev.date) setDate(ev.date);
+      const loadedWalletId = ev.sourceWalletId ?? null;
+      const loadedDate = ev.date ?? todayISO();
+      setWalletId(loadedWalletId);
+      setDate(loadedDate);
+      // تحميل برمجي للمحفظة والتاريخ — يُحدَّث الأساس معه.
+      setBaseline(
+        JSON.stringify({
+          personId: debt.personId,
+          type: debt.type,
+          walletId: loadedWalletId,
+          amount: formatAmountInput(
+            String(toDisplayAmount(debt.originalAmount)),
+          ),
+          date: loadedDate,
+          dueDate: debt.dueDate ?? '',
+          notes: debt.notes ?? '',
+        }),
+      );
     })();
     return () => {
       mounted = false;
@@ -122,6 +174,18 @@ export function DebtDialog({ open, debt, onClose }: Props) {
     if (!open || debt || !wallets) return;
     if (walletId === null && wallets.length > 0) {
       setWalletId(wallets[0].id);
+      // المحفظة الأولى اختيار برمجي عند الإنشاء — يُحدَّث الأساس معه.
+      setBaseline(
+        JSON.stringify({
+          personId: null,
+          type: 'PAYABLE',
+          walletId: wallets[0].id,
+          amount: '',
+          date: todayISO(),
+          dueDate: '',
+          notes: '',
+        }),
+      );
     }
   }, [open, debt, wallets, walletId]);
 
@@ -256,6 +320,7 @@ export function DebtDialog({ open, debt, onClose }: Props) {
       <Modal
         open={open}
         onClose={onClose}
+        dirty={dirty}
         title={editing ? t('debt.edit') : t('debt.add')}
       >
         <div className="modal-body">

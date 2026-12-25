@@ -147,11 +147,13 @@ export async function exportBackup(
       wallets,
       categories,
       people,
-      // لا تُصدَّر بصمة الـPIN داخل ملف غير مشفّر.
+      // لا تُصدَّر بصمة الـPIN داخل ملف غير مشفّر، ولا حالة محاولات
+      // الدخول — الانتظار المتصاعد متعلق بجهازه وحده (الجولة 3).
       settings: settings.filter(
         (r) =>
           r.key !== SETTINGS_KEYS.APP_LOCK_ENABLED &&
-          r.key !== SETTINGS_KEYS.APP_LOCK_HASH,
+          r.key !== SETTINGS_KEYS.APP_LOCK_HASH &&
+          r.key !== SETTINGS_KEYS.APP_LOCK_ATTEMPTS,
       ),
       financialEvents,
       debts,
@@ -431,7 +433,9 @@ export async function importBackup(input: unknown): Promise<void> {
   const d = backup.data;
   assertBackupRows(d);
   const isLockKey = (k: string) =>
-    k === SETTINGS_KEYS.APP_LOCK_ENABLED || k === SETTINGS_KEYS.APP_LOCK_HASH;
+    k === SETTINGS_KEYS.APP_LOCK_ENABLED ||
+    k === SETTINGS_KEYS.APP_LOCK_HASH ||
+    k === SETTINGS_KEYS.APP_LOCK_ATTEMPTS;
 
     await runInTransaction(async () => {
       // Clear in a safe order; foreign keys are not enforced by Dexie,
