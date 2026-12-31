@@ -995,6 +995,11 @@ export const STRINGS: Record<string, Entry> = {
   'common.categoryOptional': { ar: 'التصنيف (اختياري)', en: 'Category (optional)' },
   'common.chooseDash': { ar: '— اختر —', en: '— Choose —' },
   'common.clearAmount': { ar: 'مسح المبلغ', en: 'Clear amount' },
+  /* تحذير سقف التخزين الحي في حقل المبلغ (2.37.0) — الحد هو حد التخزين نفسه */
+  'amount.overSafeLimit': {
+    ar: 'القيمة أكبر من الحد الآمن للحفظ الدقيق وسيُرفض حفظها. اكتب رقماً أصغر.',
+    en: 'Value is above the safe limit for exact storage and will be rejected on save. Enter a smaller number.',
+  },
   /* الحاسبة بجوار زر المسح (الموجة 5 — 2.29.0)؛ 2.30.0: «=» للناتج
    * وزر إدراج منفصل يكتبه في المبلغ */
   'calc.title': { ar: 'الحاسبة', en: 'Calculator' },

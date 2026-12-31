@@ -303,3 +303,22 @@ export function roundStoredToDisplay(
       10n ** BigInt(decimalPlaces)
     );
 }
+
+/**
+ * توحيد نظام الأرقام (بند ب3 من ملاحظات صاحب المشروع):
+ * يقبل أي أرقام (إنكليزية/عربية مشرقية/فارسية) ويحولها دائماً
+ * إلى أرقام إنكليزية (اللاتينية) — وهو ما يُخزَّن.
+ * يُحوَّل أيضاً الفاصل العشري العربي «٫» إلى النقطة، ويُحذف فاصل
+ * الآلاف العربي «٬» كما نحذف الفواصل الإنجليزية لاحقاً.
+ *
+ * 2.37.0: انتقل من app/utils/amountInput إلى هنا (طبقة المجال) لأن
+ * parseExchangeRate صار يطبّقه بعد توحيد تنسيق حقل السعر — والمجال
+ * لا يستورد من طبقة الواجهة. amountInput يعيد تصديره كما هو.
+ */
+export function normalizeDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.')
+    .replace(/٬/g, '');
+}

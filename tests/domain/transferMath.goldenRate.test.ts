@@ -42,7 +42,7 @@ describe('parseExchangeRate — عقد الترميز الدقيق (R1)', () => 
     expect(parsed.scale).toBe(0);
   });
 
-  it('الأسعار الصغيرة جداً: 0.0001 → 1/10⁴', () => 	{
+  it('الأسعار الصغيرة جداً: 0.0001 → 1/10⁴', () =>      {
     const parsed = parseExchangeRate('0.0001');
     expect(parsed.value).toBe(1);
     ratesAreInts(parsed);
@@ -67,9 +67,12 @@ describe('parseExchangeRate — عقد الترميز الدقيق (R1)', () => 
     expect(() => parseExchangeRate('0')).toThrow(ValidationError);
   });
 
-  it('يرفض الفواصل الآلاف: "1,234" (سلوك قائم محفوظ — حقل السعر plain)', () => {
-    expect(() => parseExchangeRate('1,234')).toThrow(ValidationError);
-    // الحقول تمنع وصولها أصلاً: formatPlainInput يمسح الفواصل.
+  it('يقبل فواصل الآلاف وأنظمة الأرقام (2.37.0 — توحيد تنسيق حقل السعر مع المبالغ)', () => {
+    // الحقل صار يُنسَّق كالمبالغ (فواصل الآلاف)، فعلى المحلل قبولها بنفسه.
+    expect(parseExchangeRate('1,234')).toEqual({ value: 1234, scale: 0 });
+    expect(parseExchangeRate('1,234.50')).toEqual({ value: 12345, scale: 1 });
+    expect(parseExchangeRate('١٬٢٣٤٫٥')).toEqual({ value: 12345, scale: 1 });
+    expect(parseExchangeRate(1500.5)).toEqual({ value: 15005, scale: 1 });
   });
 });
 

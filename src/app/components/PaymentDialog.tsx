@@ -494,7 +494,6 @@ export function PaymentDialog({
                 label={t('tx.exchangeRate')}
                 value={rateInput}
                 onValueChange={setRateInput}
-                plain
               />
             )}
 

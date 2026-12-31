@@ -13,6 +13,7 @@
  */
 
 import { ValidationError } from '../db/errors';
+import { normalizeDigits } from './mathService';
 
 /* ---------- Types ---------- */
 
@@ -74,15 +75,20 @@ export function computeExchangeRateScale(amountStored: number): number {
 }
 
 /**
- * Parse a user-provided exchange rate (e.g. 13000 or 13.5) into
- * value + scale, preserving the entered precision.
+ * Parse a user-provided exchange rate (e.g. 13000, "13,000" or 13.5) into
+ * value + scale, preserving the entered precision. Thousand separators and
+ * any digit system are accepted here since 2.37.0: the rate field now
+ * shares the unified amount formatting instead of a comma-less mode.
  * Reference: 03 §6.2
  */
 export function parseExchangeRate(input: number | string): {
   value: number;
   scale: number;
 } {
-  const str = (typeof input === 'number' ? String(input) : input).trim();
+  // 2.37.0 — توحيد التنسيق: حقل السعر يُنسَّق كالمبالغ (فواصل الآلاف
+  // وأي نظام أرقام) فيُطبَّع هنا بالطريق نفسه قبل التحقق.
+  const raw = typeof input === 'number' ? String(input) : input;
+  const str = normalizeDigits(raw).replace(/,/g, '').trim();
 
   const match = /^(\d+)(?:\.(\d+))?$/.exec(str);
   if (!match) {

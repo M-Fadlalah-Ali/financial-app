@@ -12,8 +12,8 @@
 //  4) لوحة المفاتيح الفعلية: الكتابة، وEnter يُظهر الناتج ثم يؤكده
 //     بالإدراج في الضغطة الثانية.
 //  5) الإغلاق بـ× وEscape يغلق الحاسبة وحدها وتبقى نافذة الحركة.
-//  6) حقل سعر الصرف (plain) يكتب الناتج بلا فواصل آلاف (دالة التنسيق نفسها
-//     التي يستعملها الحقل).
+//  6) حقل سعر الصرف يكتب الناتج بتنسيق المبالغ الموحّد (فواصل الآلاف) منذ
+//     2.37.0، والتحذير الحي لسقف التخزين يصحّ فوق الحد نفسه فقط.
 //  7) الأسماء في الإنجليزية للقارئ الشاشة والعنوان.
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -304,14 +304,18 @@ await page.locator('.modal-close').first().click();
 await page.waitForTimeout(300);
 check('زر × يغلق نافذة الحركة بعدها', (await amountInput().count()) === 0);
 
-// ---------- 6) حقل سعر الصرف (plain) ----------
+// ---------- 6) حقل سعر الصرف والتحذير الحي (2.37.0 — تنسيق موحّد) ----------
 {
-  const plain = await page.evaluate(async () => {
+  const unified = await page.evaluate(async () => {
     const f = await import('/src/app/utils/amountInput.ts');
-    return { plain: f.formatPlainInput(String(1500.5)), amount: f.formatAmountInput(String(1500.5)) };
+    return {
+      amount: f.formatAmountInput('1500.5'),
+      over: f.exceedsSafeStorageLimit('900,719,925,474.0992'),
+      ok: f.exceedsSafeStorageLimit('1,500'),
+    };
   });
-  check('حقل سعر الصرف يكتب الناتج بلا فواصل: 1500.5 (والحقل العادي 1,500.5)',
-    plain.plain === '1500.5' && plain.amount === '1,500.5', JSON.stringify(plain));
+  check('حقل سعر الصرف يكتب الناتج بتنسيق المبلغ الموحّد: 1,500.5، والتحذير الحي يصحّ فوق سقف التخزين فقط',
+    unified.amount === '1,500.5' && unified.over === true && unified.ok === false, JSON.stringify(unified));
 }
 
 // ---------- 7) الإنجليزية ----------

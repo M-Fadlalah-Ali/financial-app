@@ -150,6 +150,18 @@
   cursor: default;
 }
 
+/* تحذير سقف التخزين الحي (2.37.0): تحت الحقل مباشرة بأسلوب التحذير الموحّد
+ * نفسه (.inline-warning أحادي اللون). متموضع مطلقاً كي لا يحرّك زرّي الحقل
+ * ولا لاحقة العملة المجاورة؛ والحقل يحجز هامشاً سفلياً حين يظهر (نمط
+ * مضمن في المكوّن) فلا يغطي ما بعده في صفوف المبلغ التي بلا هامش. */
+.amount-field-warning {
+  position: absolute;
+  top: 100%;
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  margin-top: 4px;
+}
+
 .floating-input input:focus {
   outline: none;
   border-color: var(--color-fg-muted);

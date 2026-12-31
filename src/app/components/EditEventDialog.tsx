@@ -722,7 +722,6 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
                       label={t('tx.exchangeRate')}
                       value={rate}
                       onValueChange={setRate}
-                      plain
                     />
                   </>
                 )}
