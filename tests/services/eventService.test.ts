@@ -718,7 +718,10 @@ describe('concurrency guard — 2.38.0', () => {
     // الشاشة الأولى فتحت الصف (نسختها القديمة).
     const staleLoaded = await getEvent(eventId);
 
-    // «شاشة أخرى» حفظت تعديلها قبل الشاشة الأولى.
+    // «شاشة أخرى» حفظت تعديلها قبل الشاشة الأولى — فاصل زمني يضمن
+    // توقيتاً أحدث فعلاً (بدونه قد يتطابق التوقيتان في الميلي ثانية
+    // نفسها فينطفي الحارس بحق — لا تغيير لا تعارض).
+    await new Promise((r) => setTimeout(r, 30));
     await updateStandardEvent(eventId, { notes: 'الأحدث' });
 
     // حفظ الشاشة الأولى يُرفض — لا كتابة فوق النسخة الأحدث بصمت.
@@ -757,6 +760,8 @@ describe('concurrency guard — 2.38.0', () => {
       date: DATE,
     });
     const staleLoaded = await getEvent(eventId);
+    // فاصل زمني كالاختبار أعلاه — توقيت «حفظ الآخر» أحدث قطعاً.
+    await new Promise((r) => setTimeout(r, 30));
     await updateAdjustment(eventId, { adjustmentNote: 'الأحدث' });
 
     await expect(
