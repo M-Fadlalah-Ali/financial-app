@@ -1409,6 +1409,8 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'decimalPlaces must be an integer between 0 and 3.': { ar: 'الخانات العشرية يجب أن تكون صحيحاً بين 0 و3.', en: 'decimalPlaces must be an integer between 0 and 3.' },
   'Delete debt events through the debt service.': { ar: 'حركات الديون تُحذف من خدمة الديون.', en: 'Delete debt events through the debt service.' },
   'Delete transfer events through the transfer service.': { ar: 'حركات التحويل تُحذف من خدمة التحويل.', en: 'Delete transfer events through the transfer service.' },
+  /* رسالة امتلاء التخزين — 2.38.0 (البند 4 من مراجعة الجودة) */
+  'Device storage is full — nothing was saved, existing data is intact. Export a backup before freeing space, then try again.': { ar: 'مساحة جهازك ممتلئة — لم يُحفظ شيء وبياناتك القائمة سليمة. صدّر نسخة احتياطية قبل حذف أي شيء، ثم حرّر مساحة وأعد المحاولة.', en: 'Your device storage is full — nothing was saved and your existing data is intact. Export a backup before deleting anything, then free up space and try again.' },
   'Edit debt creation through the debt service.': { ar: 'إنشاء الديون يُعدَّل من خدمة الديون.', en: 'Edit debt creation through the debt service.' },
   'Edit debt payments through the debt service.': { ar: 'دفعات الديون تُعدَّل من خدمة الديون.', en: 'Edit debt payments through the debt service.' },
   'Edit transfers through the transfer service.': { ar: 'التحويلات تُعدَّل من خدمة التحويل.', en: 'Edit transfers through the transfer service.' },

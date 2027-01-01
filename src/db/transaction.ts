@@ -1,4 +1,5 @@
 import { db } from './database';
+import { StorageFullError } from './errors';
 
 /**
  * Executes a composite database operation atomically.
@@ -16,11 +17,47 @@ type TransactionFn = <T>(
   fn: () => Promise<T>
 ) => Promise<T>;
 
+/**
+ * 2.38.0 — رسالة امتلاء التخزين (البند 4 من مراجعة الجودة، بأمر المالك).
+ * تُرمى حيثما فشل الحفظ لامتلاء مساحة الجهاز، وتُترجم في الواجهة عبر
+ * SERVICE_MESSAGES. الصياغة عمداً: (1) لم يُحفظ شيء — المعاملة ذرية فلا
+ * نصف كتابة، (2) بياناتك القائمة سليمة، (3) صدّر نسخة احتياطية قبل
+ * حذف أي شيء — لأن المستخدم الذي يحرر المساحة بحذف التطبيق يفقد كل
+ * شيء (allowBackup=false لا شبكة أمان خلفه).
+ */
+export const STORAGE_FULL_MESSAGE =
+  'Device storage is full — nothing was saved, existing data is intact. Export a backup before freeing space, then try again.';
+
+/** التعرف على خطأ الحصة عبر الأسماء المعيارية أو نص الرسالة —
+ *  المتصفحات ترمي DOMException بالاسم QuotaExceededError، وDexie قد
+ *  يلفه في inner، وسفاري القديم يخفيه خلف رسالة نصية فقط. */
+function isQuotaError(e: unknown): boolean {
+  const err = e as
+    | { name?: string; inner?: { name?: string }; message?: string }
+    | undefined;
+  const name = err?.name ?? err?.inner?.name ?? '';
+  if (name === 'QuotaExceededError' || name === 'QuotaExceeded') {
+    return true;
+  }
+  return /quota/i.test(String(err?.message ?? ''));
+}
+
 export async function runInTransaction<T>(
   fn: () => Promise<T>
 ): Promise<T> {
   const tx = db.transaction.bind(db) as unknown as TransactionFn;
-  return tx('rw', db.tables, fn);
+  try {
+    return await tx('rw', db.tables, fn);
+  } catch (e) {
+    // 2.38.0: كل حفظ مالي في التطبيق يمر من هنا — نقطة واحدة تلتقط
+    // الامتلاء أياً كان مصدره (منطق المعاملة أو لحظة إثباتها) وتحوله
+    // إلى رسالة واضحة بدل انفجار عام عبر حاجز الأخطاء. ما عدا ذلك
+    // يُعاد كما هو حرفياً.
+    if (isQuotaError(e)) {
+      throw new StorageFullError(STORAGE_FULL_MESSAGE);
+    }
+    throw e;
+  }
 }
 
 /**

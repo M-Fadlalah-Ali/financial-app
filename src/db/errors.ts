@@ -55,3 +55,13 @@ export class ConcurrencyError extends DomainError {
     super(message);
   }
 }
+
+/**
+ * Used when a save fails because device storage is full.
+ * Reference: 2.38.0 — QA review item 4 (owner-approved round).
+ */
+export class StorageFullError extends DomainError {
+  constructor(message: string) {
+    super(message);
+  }
+}
