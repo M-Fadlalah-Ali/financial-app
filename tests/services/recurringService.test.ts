@@ -232,42 +232,54 @@ describe('recurringService — 2.18.0 §6.2', () => {
   });
 
   it('catch-up records month by month — review before every entry', async () => {
+    // تاريخ مرجعي ثابت لا يتبع ساعة الجهاز: قراءة «اليوم» الحقيقي كانت
+    // تجعل الاختبار ينفجر في مطالع الشهور، لأن نافذة السبعين يوماً
+    // تحوي عندها أولات ثلاثة لا اثنين. الخدمة تستقبل «اليوم» معطىً،
+    // فتثبيته في المعطيات وحدها يكفي — بلا ساعة وهمية عامة.
+    const TODAY = '2026-06-15';
+
     const id = await createRecurringTransaction({
       ...VALID_INPUT,
-      startDate: d(-70),
+      startDate: addDaysISO(TODAY, -70),
     });
 
-    // استحقاقان فائتان: كل تسجيل يسجل واحداً بقراءة واحدة.
-    await recordDueRecurring(id, todayISO());
+    // استحقاقان فائتان (1 مايو و1 يونيو): كل تسجيل يسجل واحداً بقراءة واحدة.
+    await recordDueRecurring(id, TODAY);
     const afterFirst = (await listRecurringTransactions())[0];
-    expect(afterFirst.nextDate <= todayISO()).toBe(true);
+    expect(afterFirst.nextDate <= TODAY).toBe(true);
 
-    await recordDueRecurring(id, todayISO());
+    await recordDueRecurring(id, TODAY);
     const afterSecond = (await listRecurringTransactions())[0];
-    expect(afterSecond.nextDate > todayISO()).toBe(true);
+    expect(afterSecond.nextDate > TODAY).toBe(true);
 
     const events = await db.table('financialEvents').toArray();
     expect(events).toHaveLength(2);
     for (const e of events) {
-      expect(e.date! <= todayISO()).toBe(true);
+      expect(e.date! <= TODAY).toBe(true);
     }
 
     // لم يعد مستحقة — التسجيل الثالث يرفض صراحة.
-    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+    await expect(recordDueRecurring(id, TODAY)).rejects.toThrow(
       ValidationError,
     );
   });
 
   it('rejects recording a missing, inactive or not-yet-due rule', async () => {
-    const id = await createRecurringTransaction(VALID_INPUT);
-    await expect(recordDueRecurring(999, todayISO())).rejects.toThrow(
+    // تاريخ مرجعي ثابت كالاختبار السابق: قاعدة تبدأ قبل ثلاثة أيام من
+    // منتصف شهر مضمونة «غير مستحقة بعد» مهما كان يوم تشغيل الاختبار.
+    const TODAY = '2026-06-15';
+    const id = await createRecurringTransaction({
+      ...VALID_INPUT,
+      startDate: addDaysISO(TODAY, -3),
+    });
+    await expect(recordDueRecurring(999, TODAY)).rejects.toThrow(
       ValidationError,
     );
-    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+    await expect(recordDueRecurring(id, TODAY)).rejects.toThrow(
       ValidationError,
     );
     await setRecurringActive(id, false);
-    await expect(recordDueRecurring(id, todayISO())).rejects.toThrow(
+    await expect(recordDueRecurring(id, TODAY)).rejects.toThrow(
       ValidationError,
     );
   });
