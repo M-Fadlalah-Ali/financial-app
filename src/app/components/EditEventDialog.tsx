@@ -393,7 +393,7 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           })),
           notes: notes.trim() || undefined,
           tagIds,
-        });
+        }, event.updatedAt);
       } else if (kind === 'standard') {
         if (walletId === null) {
           throw new Error(t('tx.chooseWalletDot'));
@@ -404,6 +404,8 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           date,
           categoryId: categoryId,
           notes: notes.trim(),
+          // 2.38.0 — حارس التعديل المتزامن: توقيت الصف كما فُتح.
+          expectedUpdatedAt: event.updatedAt,
         });
       } else if (kind === 'adjustment') {
         if (walletId === null) {
@@ -419,6 +421,8 @@ export function EditEventDialog({ open, eventId, onClose }: Props) {
           adjustmentNote: adjustmentNote.trim(),
           date,
           notes: notes.trim(),
+          // 2.38.0 — حارس التعديل المتزامن: توقيت الصف كما فُتح.
+          expectedUpdatedAt: event.updatedAt,
         });
       } else if (kind === 'transfer') {
         if (walletId === null || destWalletId === null) {

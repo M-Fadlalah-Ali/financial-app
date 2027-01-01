@@ -1,7 +1,11 @@
 import { db } from '../db/database';
 import { listEventsTouchingWallet } from '../db/walletEventsQuery';
 import type { Category, FinancialEvent, Wallet } from '../db/types';
-import { ArchivedEntityError, ValidationError } from '../db/errors';
+import {
+  ArchivedEntityError,
+  ConcurrencyError,
+  ValidationError,
+} from '../db/errors';
 import { runInTransaction } from '../db/transaction';
 import { validateHistoricalBalance } from '../domain/balanceService';
 import { recordLastEventType } from './settingsService';
@@ -203,8 +207,29 @@ export async function getSplitGroup(
 export async function updateSplitTransaction(
   groupId: number,
   input: CreateSplitInput,
+  /**
+   * 2.38.0 — حارس التعديل المتزامن: قيمة updatedAt لصفوف المجموعة
+   * كما رأتها الشاشة عند الفتح. التعديل يستبدل الصفوف كلها، فلو
+   * حُفظت المجموعة من مكان آخر (أو حُذفت) بعد الفتح، رُفض التعديل
+   * قبل مسح أي صف — لا كتابة فوق نسخة أحدث ولا إحياء لمجموعة
+   * محذوفة. اختياري: من لا يمرره لا يتأثر.
+   */
+  expectedUpdatedAt?: number,
 ): Promise<number> {
   return runInTransaction(async () => {
+    // 2.38.0 — الفحص قبل الحذف: صفوف المجموعة الواحدة تُكتب معاً
+    // بتوقيت واحد، فاختلاف أي صف عن القيمة المفتوحة يعني تغيّرها.
+    if (expectedUpdatedAt !== undefined) {
+      const current = await getSplitGroup(groupId);
+      if (
+        current.length === 0 ||
+        current.some((r) => r.updatedAt !== expectedUpdatedAt)
+      ) {
+        throw new ConcurrencyError(
+          'Event was modified elsewhere. Reopen it to edit the latest version.',
+        );
+      }
+    }
     const old = await removeSplitRows(groupId);
     // 2.32.0: الصفوف البديلة ترث توقيت إنشاء الأصل، فلا يتغير الترتيب
     // الزمني ولا يُرفض تعديل بريء (كتعديل الملاحظة وحدها).

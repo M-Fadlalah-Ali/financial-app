@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../../src/db/database';
 import {
   ArchivedEntityError,
+  ConcurrencyError,
   HistoricalNegativeBalanceError,
   ValidationError,
 } from '../../src/db/errors';
@@ -672,5 +673,100 @@ describe('updateStandardEvent — ج7 (01 §559, §927)', () => {
     await updateStandardEvent(eventId, { notes: 'معدَّلة' });
     const e = await getEvent(eventId);
     expect(e?.notes).toBe('معدَّلة');
+  });
+});
+/* ---------- حارس التعديل المتزامن — 2.38.0 (03 §6.16) ---------- */
+
+describe('concurrency guard — 2.38.0', () => {
+  beforeEach(async () => {
+    await db.open();
+  });
+
+  afterEach(async () => {
+    await Promise.all(db.tables.map((table) => table.clear()));
+  });
+
+  it('passes silently when the row is unchanged since the screen opened it', async () => {
+    const f = await setupFixture();
+    const eventId = await createStandardEvent({
+      type: 'INCOME',
+      walletId: f.walletA,
+      amountStored: 100_000,
+      date: DATE,
+      categoryId: f.incomeCategoryId,
+    });
+    const loaded = await getEvent(eventId);
+
+    // التعديل الطبيعي: الشاشة فتحت الصف وعدّلته ولم يلمسه أحد — لا رفض.
+    await updateStandardEvent(eventId, {
+      notes: 'تعديل طبيعي',
+      expectedUpdatedAt: loaded!.updatedAt,
+    });
+    const after = await getEvent(eventId);
+    expect(after?.notes).toBe('تعديل طبيعي');
+  });
+
+  it('rejects a stale edit and keeps the newer version intact', async () => {
+    const f = await setupFixture();
+    const eventId = await createStandardEvent({
+      type: 'INCOME',
+      walletId: f.walletA,
+      amountStored: 100_000,
+      date: DATE,
+      categoryId: f.incomeCategoryId,
+    });
+    // الشاشة الأولى فتحت الصف (نسختها القديمة).
+    const staleLoaded = await getEvent(eventId);
+
+    // «شاشة أخرى» حفظت تعديلها قبل الشاشة الأولى.
+    await updateStandardEvent(eventId, { notes: 'الأحدث' });
+
+    // حفظ الشاشة الأولى يُرفض — لا كتابة فوق النسخة الأحدث بصمت.
+    await expect(
+      updateStandardEvent(eventId, {
+        notes: 'الأقدم',
+        expectedUpdatedAt: staleLoaded!.updatedAt,
+      }),
+    ).rejects.toThrow(ConcurrencyError);
+
+    const after = await getEvent(eventId);
+    expect(after?.notes).toBe('الأحدث');
+  });
+
+  it('leaves callers that do not pass the reference untouched', async () => {
+    const f = await setupFixture();
+    const eventId = await createStandardEvent({
+      type: 'INCOME',
+      walletId: f.walletA,
+      amountStored: 100_000,
+      date: DATE,
+      categoryId: f.incomeCategoryId,
+    });
+    await updateStandardEvent(eventId, { notes: 'ملاحظة' });
+    const e = await getEvent(eventId);
+    expect(e?.notes).toBe('ملاحظة');
+  });
+
+  it('guards adjustments the same way', async () => {
+    const f = await setupFixture();
+    const eventId = await createAdjustment({
+      walletId: f.walletA,
+      amountStored: 50_000,
+      direction: 'INCREASE',
+      adjustmentNote: 'تسوية',
+      date: DATE,
+    });
+    const staleLoaded = await getEvent(eventId);
+    await updateAdjustment(eventId, { adjustmentNote: 'الأحدث' });
+
+    await expect(
+      updateAdjustment(eventId, {
+        adjustmentNote: 'الأقدم',
+        expectedUpdatedAt: staleLoaded!.updatedAt,
+      }),
+    ).rejects.toThrow(ConcurrencyError);
+
+    const after = await getEvent(eventId);
+    expect(after?.adjustmentNote).toBe('الأحدث');
   });
 });

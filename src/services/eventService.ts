@@ -10,6 +10,7 @@ import type {
 } from '../db/types';
 import {
   ArchivedEntityError,
+  ConcurrencyError,
   ValidationError,
 } from '../db/errors';
 import { runInTransaction } from '../db/transaction';
@@ -58,6 +59,13 @@ export interface UpdateStandardEventInput {
   date?: string;
   categoryId?: number | null;
   notes?: string;
+  /**
+   * 2.38.0 — حارس التعديل المتزامن: قيمة updatedAt كما رأتها الشاشة
+   * عند الفتح. إن تغيّر الصف بعدها (تحرير من نافذة/تبويب آخر) رُفض
+   * التعديل قبل كتابة أي شيء بدل الكتابة فوق نسخة أحدث بصمت.
+   * اختياري عمداً: من لا يمرره (المسارات الداخلية) لا يتأثر إطلاقاً.
+   */
+  expectedUpdatedAt?: number;
 }
 
 export interface UpdateAdjustmentInput {
@@ -67,6 +75,8 @@ export interface UpdateAdjustmentInput {
   adjustmentNote?: string;
   date?: string;
   notes?: string;
+  /** 2.38.0 — حارس التعديل المتزامن (انظر UpdateStandardEventInput). */
+  expectedUpdatedAt?: number;
 }
 
 /* ---------- Helpers ---------- */
@@ -302,6 +312,19 @@ export async function updateStandardEvent(
       throw new ValidationError(`Event ${eventId} not found.`);
     }
 
+    // 2.38.0 — حارس التعديل المتزامن (03 §6.16): إن كان الصف تغيّر بعد
+    // أن فتحت الشاشة نسختها، فالرفض قبل أي كتابة — لا كتابة فوق الأحدث
+    // بصمت. في الاستعمال العادي بنافذة واحدة لا يشتعل أبداً: القيمة
+    // الممرَّرة تُقرأ من الصف نفسه لحظة الفتح.
+    if (
+      patch.expectedUpdatedAt !== undefined &&
+      patch.expectedUpdatedAt !== existing.updatedAt
+    ) {
+      throw new ConcurrencyError(
+        'Event was modified elsewhere. Reopen it to edit the latest version.',
+      );
+    }
+
     if (
       existing.type !== 'INCOME' &&
       existing.type !== 'EXPENSE' &&
@@ -410,6 +433,17 @@ export async function updateAdjustment(
     if (existing.type !== 'ADJUSTMENT') {
       throw new ValidationError('Event is not an adjustment.');
     }
+
+    // 2.38.0 — حارس التعديل المتزامن: نفس عقد updateStandardEvent.
+    if (
+      patch.expectedUpdatedAt !== undefined &&
+      patch.expectedUpdatedAt !== existing.updatedAt
+    ) {
+      throw new ConcurrencyError(
+        'Event was modified elsewhere. Reopen it to edit the latest version.',
+      );
+    }
+
     await rejectIfManagedElsewhere(existing);
 
     const newWalletId = patch.walletId ?? existing.sourceWalletId;

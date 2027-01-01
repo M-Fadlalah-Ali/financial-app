@@ -1414,6 +1414,8 @@ export const SERVICE_MESSAGES: Record<string, { ar: string; en: string }> = {
   'Edit transfers through the transfer service.': { ar: 'التحويلات تُعدَّل من خدمة التحويل.', en: 'Edit transfers through the transfer service.' },
   'Event is not an adjustment.': { ar: 'الحركة ليست تسوية.', en: 'Event is not an adjustment.' },
   'Event type does not support this operation.': { ar: 'نوع الحركة لا يدعم هذه العملية.', en: 'Event type does not support this operation.' },
+  /* حارس التعديل المتزامن — 2.38.0 (03 §6.16: ConcurrencyError توصل أخيراً) */
+  'Event was modified elsewhere. Reopen it to edit the latest version.': { ar: 'هذه الحركة عُدّلت من مكان آخر — أغلق النافذة وافتحها من جديد لتعديل النسخة الأحدث.', en: 'This entry was changed somewhere else. Close it and reopen to edit the latest version.' },
   'Fee category is archived.': { ar: 'تصنيف الرسوم مؤرشف.', en: 'Fee category is archived.' },
   'Fee category is required when fee > 0.': { ar: 'تصنيف الرسوم مطلوب عندما تكون الرسوم أكبر من صفر.', en: 'Fee category is required when fee > 0.' },
   'Fee category must be EXPENSE or BOTH.': { ar: 'تصنيف الرسوم يجب أن يكون مصروفاً أو مشتركاً.', en: 'Fee category must be EXPENSE or BOTH.' },

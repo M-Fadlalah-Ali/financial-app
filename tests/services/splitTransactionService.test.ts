@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/db/database';
+import { ConcurrencyError } from '../../src/db/errors';
 import {
   createSplitTransaction,
   deleteSplitTransaction,
@@ -354,5 +355,70 @@ describe('isSplitGroupEvent — مساعد العرض', () => {
     expect(isSplitGroupEvent({ eventGroupId: 5 } as FinancialEvent)).toBe(true);
     expect(isSplitGroupEvent({} as FinancialEvent)).toBe(false);
     expect(isSplitGroupEvent({ eventGroupId: undefined } as FinancialEvent)).toBe(false);
+  });
+});
+
+describe('2.38.0 — حارس التعديل المتزامن للفاتورة المقسمة', () => {
+  // بنود بلا ملاحظات خاصة كي تحمل الصفوف ملاحظة الفاتورة نفسها —
+  // النمط نفسه الذي أثبتته جولة 2.32.0 في هذا الملف.
+  const input = (notes: string) => ({
+    type: 'EXPENSE' as const,
+    walletId: 1,
+    date: TODAY,
+    totalAmountStored: 15_000,
+    items: [
+      { amountStored: 10_000, categoryId: 2 },
+      { amountStored: 5_000, categoryId: 3 },
+    ],
+    notes,
+  });
+
+  it('التعديل بتوقيت المجموعة كما فُتحت ينجح بصمت', async () => {
+    await fundWallet();
+    const groupId = await createSplitTransaction(input('قبل'));
+    const loaded = await getSplitGroup(groupId);
+
+    const newGroup = await updateSplitTransaction(
+      groupId,
+      input('تعديل طبيعي'),
+      loaded[0].updatedAt,
+    );
+    const rows = await getSplitGroup(newGroup);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.notes === 'تعديل طبيعي')).toBe(true);
+  });
+
+  it('حفظ نسخة قديمة بعد حفظ أحدث يُرفض والأحدث يبقى سليماً', async () => {
+    await fundWallet();
+    const groupId = await createSplitTransaction(input('قبل'));
+    const staleUpdatedAt = (await getSplitGroup(groupId))[0].updatedAt;
+
+    // «شاشة أخرى» حفظت تعديلها أولاً — المجموعة استُبدلت بمجموعة أحدث.
+    await new Promise((r) => setTimeout(r, 30));
+    const newerGroup = await updateSplitTransaction(
+      groupId,
+      input('الأحدث'),
+    );
+
+    // حفظ الشاشة القديمة يُرفض قبل مسح أي صف أو إحياء مجموعة قديمة.
+    await expect(
+      updateSplitTransaction(groupId, input('الأقدم'), staleUpdatedAt),
+    ).rejects.toThrow(ConcurrencyError);
+
+    // المجموعة الأحدث باقية كما حفظها الآخر — لا كتابة فوقها.
+    const rows = await getSplitGroup(newerGroup);
+    expect(rows.every((r) => r.notes === 'الأحدث')).toBe(true);
+  });
+
+  it('تعديل مجموعة حُذفت من مكان آخر يُرفض بدل إحيائها', async () => {
+    await fundWallet();
+    const groupId = await createSplitTransaction(input('قبل'));
+    const loaded = await getSplitGroup(groupId);
+    await deleteSplitTransaction(groupId);
+
+    await expect(
+      updateSplitTransaction(groupId, input('بعد'), loaded[0].updatedAt),
+    ).rejects.toThrow(ConcurrencyError);
+    expect(await getSplitGroup(groupId)).toHaveLength(0);
   });
 });
