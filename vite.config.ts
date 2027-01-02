@@ -43,8 +43,8 @@ export default defineConfig({
       injectRegister: null,
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'التطبيق المالي',
-        short_name: 'المالية',
+        name: 'دفّة',
+        short_name: 'دفّة',
         description: 'إدارة الأموال الشخصية محلياً على الجهاز',
         lang: 'ar',
         dir: 'rtl',

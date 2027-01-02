@@ -4,10 +4,13 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * إعدادات Capacitor (تطبيق أندرويد).
  *
  * appId: معرّف الحزمة داخل APK — لا يمكن تغييره بعد التثبيت أو النشر.
+ * «دفّة» (2.39.0): المعرّف الجديد me.mfdlali.daffah بقرار المالك — وهو
+ * الآن النهائي إلى الأبد؛ سابقه com.mfdla.financialapp انقضى قبل أول
+ * نشر علني (نافذة التغيير الوحيدة في حياة التطبيق).
  */
 const config: CapacitorConfig = {
-  appId: 'com.mfdla.financialapp',
-  appName: 'التطبيق المالي',
+  appId: 'me.mfdlali.daffah',
+  appName: 'دفّة',
   webDir: 'dist',
   plugins: {
     SystemBars: {

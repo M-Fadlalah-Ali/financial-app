@@ -46,7 +46,7 @@ describe('TopBar — الموجة 2', () => {
     setCurrentLanguage('ar');
     const html = render();
     expect(html).toContain('top-bar-title');
-    expect(html).toContain('التطبيق المالي');
+    expect(html).toContain('دفّة');
   });
 
   it('ثلاثة مداخل بترتيب [الإعدادات، التنبيهات، البحث]', () => {
@@ -116,7 +116,7 @@ describe('TopBar — الموجة 2', () => {
   it('الإنجليزية: العنوان والمداخل بأسمائها الإنجليزية ورقم لاتيني', () => {
     setCurrentLanguage('en');
     const html = render(3);
-    expect(html).toContain('Financial App');
+    expect(html).toContain('Daffah');
     const buttons = actionButtons(html);
     expect(buttons.map(ariaLabel)).toEqual(['Settings', 'Alerts: 3', 'Search']);
     expect(visibleText(buttons[1])).toBe('3');

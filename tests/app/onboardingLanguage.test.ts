@@ -65,7 +65,7 @@ describe('OnboardingScreen — صف اللغة (الموجة 5)', () => {
     resetOnboardingDraft();
     const html = render();
     expect(html).toMatch(/class="onb-lang-btn active" lang="en" aria-pressed="true"/);
-    expect(html).toContain('Welcome to the Financial App');
+    expect(html).toContain('Welcome to Daffah');
     expect(html).toMatch(/id="onb-wallet-name"[^>]*value="Cash box"/);
     setCurrentLanguage('ar');
     resetOnboardingDraft();

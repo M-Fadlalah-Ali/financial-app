@@ -1,4 +1,4 @@
-# دليل إخراج APK — التطبيق المالي
+# دليل إخراج APK — دفّة
 
 هذا الملف يشرح كيف يُبنى ملف APK للتطبيق ويعمل على الهاتف **بلا اتصال بالإنترنت**.
 لا يحتوي أي قاعدة عمل؛ المرجع الأساس يبقى مجلد `الوثائق/2.7.4/`.
@@ -176,8 +176,8 @@ cd android
 
 | البند | القيمة | المصدر |
 |---|---|---|
-| معرّف الحزمة | `com.mfdla.financialapp` | `capacitor.config.ts` |
-| اسم التطبيق | التطبيق المالي | `android/app/src/main/res/values/strings.xml` |
+| معرّف الحزمة | `me.mfdlali.daffah` | `capacitor.config.ts` |
+| اسم التطبيق | دفّة | `android/app/src/main/res/values/strings.xml` |
 | أقل إصدار أندرويد | 7.0 (API 24) | `android/variables.gradle` |
 | إصدار البناء والهدف | 36 (أندرويد 16) | `android/variables.gradle` |
 | Android Gradle Plugin | 8.13.0 | `android/build.gradle` |

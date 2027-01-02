@@ -361,7 +361,7 @@ await p2.waitForTimeout(900);
 {
   const st = await onbState();
   check('الضغط على English يقلب الشاشة فوراً: ltr والعنوان مترجم والزر الإنجليزي مختار',
-    st.dir === 'ltr' && st.title === 'Welcome to the Financial App' && st.pressed.join() === 'ar=false,en=true',
+    st.dir === 'ltr' && st.title === 'Welcome to Daffah' && st.pressed.join() === 'ar=false,en=true',
     `dir=${st.dir}, title=${st.title}, pressed=${st.pressed}`);
   check('الاختيارات بقيت بعد قلب اللغة: أول الأسبوع والعملة والاسم والرصيد',
     st.firstDay === '0' && st.currency.includes('SAR') && st.walletName === 'مطعم البيت' && st.balance === '1,250',

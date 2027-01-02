@@ -70,7 +70,7 @@ export const STRINGS: Record<string, Entry> = {
   },
 
   /* قفل التطبيق (مغلق ع1 — 02_ui_spec_2.8.0 §4) */
-  'lock.title': { ar: 'التطبيق المالي', en: 'Financial App' },
+  'lock.title': { ar: 'دفّة', en: 'Daffah' },
   'lock.subtitle': {
     ar: 'أدخل رقمك السري لفتح التطبيق',
     en: 'Enter your PIN to unlock',
@@ -194,7 +194,7 @@ export const STRINGS: Record<string, Entry> = {
 
   /* الشريط العلوي (الموجة 2 — القضبان والنقل): الأيقونات الثلاث بلا
      اسم مكتوب؛ هذه النصوص لقارئ الشاشة وحده. */
-  'topbar.appName': { ar: 'التطبيق المالي', en: 'Financial App' },
+  'topbar.appName': { ar: 'دفّة', en: 'Daffah' },
   'topbar.notificationsCount': { ar: 'التنبيهات: {n}', en: 'Alerts: {n}' },
 
   /* الشريط السفلي (الموجة 2): الميزانية تبويب، والإعدادات انتقلت إلى
@@ -692,7 +692,7 @@ export const STRINGS: Record<string, Entry> = {
   'onboarding.languageLabel': { ar: 'لغة العرض', en: 'Display language' },
   'onboarding.enPartialNote': { ar: 'الإنجليزية متاحة بتغطية جزئية.', en: 'English is available with partial coverage.' },
   'onboarding.txHint': { ar: 'سجّل ما صرفته وما قبضته لتتابع أموالك بدقة', en: 'Record what you spend and receive to track your money precisely' },
-  'onboarding.welcome': { ar: 'مرحباً بك في التطبيق المالي', en: 'Welcome to the Financial App' },
+  'onboarding.welcome': { ar: 'مرحباً بك في دفّة', en: 'Welcome to Daffah' },
   'people.add': { ar: 'إضافة شخص', en: 'Add person' },
   'people.addNew': { ar: 'إضافة شخص جديد', en: 'Add a new person' },
   'people.edit': { ar: 'تعديل شخص', en: 'Edit person' },

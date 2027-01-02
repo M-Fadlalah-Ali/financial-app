@@ -23,10 +23,10 @@ if (packageJsonFile.exists()) {
 }
 
 android {
-    namespace = "com.mfdla.financialapp"
+    namespace = "me.mfdlali.daffah"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.mfdla.financialapp"
+        applicationId "me.mfdlali.daffah"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode appVersionCode

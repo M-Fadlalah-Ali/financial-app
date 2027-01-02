@@ -1,9 +1,9 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">التطبيق المالي</string>
-    <string name="title_activity_main">التطبيق المالي</string>
-    <string name="package_name">com.mfdla.financialapp</string>
-    <string name="custom_url_scheme">com.mfdla.financialapp</string>
+    <string name="app_name">دفّة</string>
+    <string name="title_activity_main">دفّة</string>
+    <string name="package_name">me.mfdlali.daffah</string>
+    <string name="custom_url_scheme">me.mfdlali.daffah</string>
     <!-- قفل التطبيق (مغلق ع1): زر البديل الرقمي في حوار البصمة -->
     <string name="lock_use_pin">استخدام الرقم السري</string>
 </resources>

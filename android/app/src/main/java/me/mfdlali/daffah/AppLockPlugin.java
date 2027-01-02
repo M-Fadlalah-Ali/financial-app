@@ -1,4 +1,4 @@
-package com.mfdla.financialapp;
+package me.mfdlali.daffah;
 
 import android.app.Activity;
 import android.content.Context;
@@ -67,7 +67,7 @@ public class AppLockPlugin extends Plugin {
     /** طلب المصادقة بالبصمة. resolve عند النجاح، reject عند أي فشل. */
     @PluginMethod
     public void authenticate(PluginCall call) {
-        String reason = call.getString("reason", "التطبيق المالي");
+        String reason = call.getString("reason", "دفّة");
         Activity activity = getActivity();
         if (activity == null || !(activity instanceof FragmentActivity)) {
             call.reject("activity-unavailable");

@@ -88,7 +88,7 @@ const goHome = async () => {
 
 // ---------- 1) الشريط العلوي ----------
 check('الشريط العلوي ظاهر في الرئيسية', await page.locator('.top-bar').isVisible());
-check('اسم التطبيق عنوان الشريط', (await text('.top-bar-title')) === 'التطبيق المالي');
+check('اسم التطبيق عنوان الشريط', (await text('.top-bar-title')) === 'دفّة');
 const actions = page.locator('.top-bar-action');
 check('ثلاثة مداخل بالأيقونات', (await actions.count()) === 3);
 const labels = await actions.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
@@ -240,7 +240,7 @@ await page.evaluate(async () => {
 });
 await goHome();
 check('الاتجاه انقلب إلى ltr', (await page.evaluate(() => document.documentElement.dir)) === 'ltr');
-check('اسم التطبيق بالإنجليزية', (await text('.top-bar-title')) === 'Financial App');
+check('اسم التطبيق بالإنجليزية', (await text('.top-bar-title')) === 'Daffah');
 const tabsEn = await page.locator('.bar-item').evaluateAll((els) =>
   els.map((e) => ({ tab: e.dataset.tab, label: (e.textContent || '').trim(), x: e.getBoundingClientRect().x })),
 );
@@ -418,7 +418,7 @@ await page.evaluate(async () => {
   await s.setLanguage('ar');
 });
 await goHome();
-check('العودة إلى العربية بعد الجولة', (await page.evaluate(() => document.documentElement.dir)) === 'rtl' && (await text('.top-bar-title')) === 'التطبيق المالي');
+check('العودة إلى العربية بعد الجولة', (await page.evaluate(() => document.documentElement.dir)) === 'rtl' && (await text('.top-bar-title')) === 'دفّة');
 
 if (QA_DIR) {
   await goHome();

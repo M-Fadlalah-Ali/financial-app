@@ -1,4 +1,4 @@
-package com.mfdla.financialapp;
+package me.mfdlali.daffah;
 
 import android.os.Bundle;
 
